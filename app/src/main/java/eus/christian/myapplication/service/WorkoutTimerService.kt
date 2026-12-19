@@ -262,6 +262,9 @@ class WorkoutTimerService : Service() {
         val setReps = if (resting) snapshot.restReps else snapshot.reps
         val setWeight = if (resting) snapshot.restWeightKg else snapshot.weightKg
         val details = buildList {
+            if (setTotal > 0) {
+                add(getString(R.string.workout_notification_set_progress, setNumber, setTotal))
+            }
             if (setReps != null) {
                 val weightText = setWeight?.let { " × ${formatWeight(it)} kg" } ?: ""
                 add("$setReps$weightText")
@@ -279,17 +282,7 @@ class WorkoutTimerService : Service() {
             .ifBlank { getString(R.string.workout_notification_active) }
         val exerciseName = snapshot.exerciseName.ifBlank { snapshot.sessionName }
         val title = if (snapshot.exerciseIndex > 0 && snapshot.exerciseTotal > 0) {
-            if (setTotal > 0) {
-                getString(
-                    R.string.workout_notification_progress_compact,
-                    snapshot.exerciseIndex,
-                    snapshot.exerciseTotal,
-                    setNumber,
-                    setTotal,
-                )
-            } else {
-                getString(R.string.workout_exercise_progress, snapshot.exerciseIndex, snapshot.exerciseTotal)
-            }
+            "${getString(R.string.app_name)} ${snapshot.exerciseIndex}/${snapshot.exerciseTotal}"
         } else {
             getString(R.string.app_name)
         }
@@ -336,20 +329,56 @@ class WorkoutTimerService : Service() {
             } else {
                 setViewVisibility(R.id.notif_progress_row, View.GONE)
             }
+            setInt(R.id.notif_action_sep1, "setBackgroundColor", style.dividerColor)
+            setInt(R.id.notif_action_sep2, "setBackgroundColor", style.dividerColor)
+            setViewVisibility(R.id.notif_action_adjust, View.VISIBLE)
+            setViewVisibility(R.id.notif_action_sep1, View.VISIBLE)
+            if (resting) {
+                setViewVisibility(R.id.notif_action_skip, View.VISIBLE)
+                setViewVisibility(R.id.notif_action_sep2, View.VISIBLE)
+                setTextViewText(R.id.notif_action_adjust, getString(R.string.workout_notification_adjust_rest))
+                setTextViewText(R.id.notif_action_skip, getString(R.string.workout_notification_skip_rest))
+                setOnClickPendingIntent(R.id.notif_action_adjust, serviceAction(ACTION_ADJUST_REST, 10))
+                setOnClickPendingIntent(R.id.notif_action_skip, serviceAction(ACTION_SKIP_REST, 11))
+            } else {
+                setViewVisibility(R.id.notif_action_skip, View.GONE)
+                setViewVisibility(R.id.notif_action_sep2, View.GONE)
+                setTextViewText(R.id.notif_action_adjust, getString(R.string.workout_notification_complete_set))
+                setOnClickPendingIntent(R.id.notif_action_adjust, serviceAction(ACTION_COMPLETE_SET, 13))
+            }
+            setTextColor(R.id.notif_action_adjust, style.primaryColor)
+            setTextColor(R.id.notif_action_skip, style.primaryColor)
+            setTextColor(R.id.notif_action_pause, style.primaryColor)
+            setTextViewText(
+                R.id.notif_action_pause,
+                (if (snapshot.sessionPaused) "▶ " else "❚❚ ") +
+                    getString(
+                        if (snapshot.sessionPaused) R.string.workout_notification_resume
+                        else R.string.workout_notification_pause,
+                    ),
+            )
+            setOnClickPendingIntent(R.id.notif_action_pause, serviceAction(ACTION_TOGGLE_PAUSE, 12))
         }
         val builder = NotificationCompat.Builder(this, NotificationChannels.WORKOUT_TIMER)
-            .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle(title)
-            .setContentText(if (exerciseName.isBlank()) statusLine else "$exerciseName · $statusLine")
+            .setSmallIcon(R.drawable.ic_stat_workout_runner)
             .setCustomContentView(fullViews)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
+    }
+
+    private fun serviceAction(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, WorkoutTimerService::class.java).setAction(action)
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     private fun stopServiceWork() {
