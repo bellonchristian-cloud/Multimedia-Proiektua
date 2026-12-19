@@ -237,26 +237,21 @@ object MuscleActivationEngine {
      * la flexión/aducción del hombro en dominadas y tracciones.
      */
     private fun bicepsDistribution(name: String): Map<String, Double> {
-        val coraco = when {
+        val (longHead, coraco, brachialis) = when {
+            containsAny(name, "overhead", "behind head", "incline", "stretch") ->
+                Triple(0.42, 0.20, 0.15)
             containsAny(
-                name, "overhead", "behind head", "incline", "front raise", "shoulder",
-                "press", "pull up", "pull-up", "pullup", "chin up", "chin-up", "chinup",
-                "pulldown", "lat ", "row", "front lever",
-            ) -> 0.18
-            else -> 0.07
+                name, "front raise", "shoulder", "press", "pull up", "pull-up", "pullup",
+                "chin up", "chin-up", "chinup", "pulldown", "lat ", "row", "front lever",
+            ) -> Triple(0.34, 0.24, 0.12)
+            containsAny(name, "hammer", "neutral", "reverse", "pronat", "rope") ->
+                Triple(0.35, 0.07, 0.26)
+            containsAny(name, "concentration", "preacher", "drag", "spider") ->
+                Triple(0.28, 0.07, 0.22)
+            else -> Triple(0.35, 0.07, 0.18)
         }
-        val brachialis = when {
-            containsAny(name, "hammer", "neutral", "reverse", "pronat", "rope") -> 0.26
-            containsAny(name, "concentration", "preacher", "drag", "spider") -> 0.22
-            else -> 0.18
-        }
-        val longHead = when {
-            containsAny(name, "overhead", "behind head", "incline", "stretch") -> 0.42
-            containsAny(name, "concentration", "preacher", "drag", "spider") -> 0.28
-            else -> 0.35
-        }
-        val shortHead = (1.0 - coraco - brachialis - longHead).coerceAtLeast(0.15)
-        val total = coraco + brachialis + longHead + shortHead
+        val shortHead = (1.0 - longHead - coraco - brachialis).coerceAtLeast(0.15)
+        val total = longHead + shortHead + brachialis + coraco
         return mapOf(
             "biceps-long-head" to longHead / total,
             "biceps-short-head" to shortHead / total,
@@ -294,14 +289,14 @@ object MuscleActivationEngine {
     private fun forearmDistribution(name: String): Map<String, Double> {
         val weights = when {
             containsAny(
+                name, "reverse wrist", "wrist extension", "palms down", "palm down",
+                "extensor", "finger extension",
+            ) -> Triple(0.20, 0.60, 0.20)
+            containsAny(
                 name, "wrist curl", "palms up", "palm up", "wrist flexion", "pronation", "pronat",
                 "finger roll", "plate pinch", "gripper", "farmer", "farmers", "dead hang", "hang",
                 "carry",
             ) -> Triple(0.55, 0.25, 0.20)
-            containsAny(
-                name, "wrist extension", "palms down", "palm down", "reverse wrist", "extensor",
-                "finger extension",
-            ) -> Triple(0.20, 0.60, 0.20)
             containsAny(
                 name, "hammer", "neutral grip", "reverse curl", "reverse grip curl", "supination",
                 "supinat", "radial", "brachioradialis",

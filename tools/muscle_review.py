@@ -15,15 +15,20 @@ ROLE_COEFF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 DEFAULT_REVIEW_PATH = Path(__file__).resolve().with_name("exercise_muscle_review.json")
 
-# Taxonomía de 36 músculos/subgrupos de MuscleMap (assets/muscles/muscles.json).
+# Taxonomía de 52 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
+# `feet` queda fuera del seguimiento; las guías `biceps`, `triceps`… solo se usan
+# como respaldo de importación, ya que la revisión ya apunta a sus subpartes.
 ALLOWED_MUSCLE_IDS = {
-    "abs", "adductors", "ankles", "biceps", "calves", "central-quad", "chest",
-    "deltoids", "feet", "forearm", "front-deltoid", "gluteal", "hamstring",
-    "hip-flexors", "inner-quad", "knees", "lateral-deltoid", "lower-abs",
-    "lower-back", "lower-chest", "lower-trapezius", "neck", "obliques",
-    "outer-quad", "quadriceps", "rear-deltoid", "rhomboids", "rotator-cuff",
-    "serratus", "tibialis", "trapezius", "triceps", "upper-abs", "upper-back",
-    "upper-chest", "upper-trapezius",
+    "abs", "biceps", "calves", "chest", "deltoids", "forearm", "gluteal", "hamstring", "knees",
+    "lower-back", "obliques", "quadriceps", "tibialis", "trapezius", "triceps", "upper-back",
+    "rotator-cuff", "serratus", "rhomboids", "ankles", "adductors", "neck", "hip-flexors",
+    "upper-chest", "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
+    "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius", "central-quad",
+    "lateral-deltoid", "semitendinosus", "semimembranosus", "biceps-femoris-long-head",
+    "biceps-femoris-short-head", "biceps-long-head", "biceps-short-head", "brachialis",
+    "coracobrachialis", "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+    "forearm-anterior", "forearm-posterior", "forearm-lateral", "gluteus-maximus",
+    "gluteus-medius", "gluteus-minimus",
 }
 
 
