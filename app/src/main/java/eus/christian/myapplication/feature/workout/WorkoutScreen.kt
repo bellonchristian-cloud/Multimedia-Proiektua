@@ -592,13 +592,34 @@ fun WorkoutScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (selected.exercise.restSec > 0) {
-                                Text(
-                                    text = stringResource(R.string.session_rest_summary, selected.exercise.restSec),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textTertiary,
-                                    modifier = Modifier.padding(start = 4.dp),
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selected.exercise.restSec > 0) {
+                                    Text(
+                                        text = stringResource(R.string.session_rest_summary, selected.exercise.restSec),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                    IconButton(
+                                        onClick = viewModel::startRestNow,
+                                        enabled = !state.restRunning,
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Timer,
+                                            contentDescription = stringResource(R.string.workout_start_rest),
+                                            tint = if (state.restRunning) colors.textTertiary else colors.accent,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = stringResource(R.string.session_rest_no_timer),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.padding(start = 4.dp),
+                                    )
+                                }
                             }
                             TextButton(onClick = { viewModel.addExtraSet(selected.exercise.id) }) {
                                 Text(stringResource(R.string.session_add_set))

@@ -77,6 +77,12 @@
     <string name="settings_sound_subtitle">Sonido al pulsar botones y controles, y al terminar un descanso</string>
     <string name="settings_haptics">Vibración al pulsar</string>
     <string name="settings_haptics_subtitle">Respuesta háptica en botones y controles, y al terminar un descanso</string>
+    <string name="settings_timers">Temporizadores</string>
+    <string name="settings_timers_default_rest">Descanso predeterminado</string>
+    <string name="settings_timers_default_rest_subtitle">Duración que se aplica a los ejercicios nuevos; después puedes ajustarla por ejercicio.</string>
+    <string name="settings_timers_auto_start">Iniciar descanso automáticamente</string>
+    <string name="settings_timers_auto_start_subtitle">Al completar una serie se inicia la cuenta atrás del descanso.</string>
+    <string name="settings_timers_no_rest">Sin temporizador</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Idioma del sistema</string>
     <string name="settings_language_spanish">Español</string>
@@ -287,6 +293,10 @@
     <string name="session_exercises_section">Ejercicios</string>
     <string name="session_exercises_empty">Añade ejercicios a esta sesión.</string>
     <string name="session_rest_summary">Descanso: %1$d s</string>
+    <string name="session_rest_specific_title">Temporizador específico del ejercicio</string>
+    <string name="session_rest_specific_subtitle">Elige un descanso propio para este ejercicio o usa el predeterminado.</string>
+    <string name="session_rest_default_option">Predeterminado (%1$d s)</string>
+    <string name="session_rest_no_timer">Sin temporizador</string>
     <string name="session_exercise_settings">Ajustes del ejercicio</string>
     <string name="session_add_set">Añadir serie</string>
     <string name="session_add_exercise">Añadir ejercicio</string>
@@ -346,6 +356,7 @@
     <string name="workout_complete_set">Completar serie</string>
     <string name="workout_rest_title">Descanso</string>
     <string name="workout_rest_skip">Omitir</string>
+    <string name="workout_start_rest">Iniciar descanso</string>
     <string name="workout_finish">Finalizar sesión</string>
     <string name="workout_discard">Descartar sesión</string>
     <string name="workout_finish_title">Finalizar sesión</string>

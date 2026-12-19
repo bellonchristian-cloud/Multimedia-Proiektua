@@ -60,6 +60,8 @@ fun SettingsScreen(
     language: AppLanguage,
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
+    defaultRestSec: Int,
+    restAutoStart: Boolean,
     checkinReminderEnabled: Boolean,
     workoutNotificationsEnabled: Boolean,
     sessionReminderEnabled: Boolean,
@@ -69,6 +71,8 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onSoundEnabledChange: (Boolean) -> Unit,
     onHapticsEnabledChange: (Boolean) -> Unit,
+    onDefaultRestSecChange: (Int) -> Unit,
+    onRestAutoStartChange: (Boolean) -> Unit,
     onCheckinReminderEnabledChange: (Boolean) -> Unit,
     onWorkoutNotificationsEnabledChange: (Boolean) -> Unit,
     onSessionReminderEnabledChange: (Boolean) -> Unit,
@@ -112,6 +116,12 @@ fun SettingsScreen(
     val soundSubtitle = stringResource(R.string.settings_sound_subtitle)
     val hapticsTitle = stringResource(R.string.settings_haptics)
     val hapticsSubtitle = stringResource(R.string.settings_haptics_subtitle)
+    val timersTitle = stringResource(R.string.settings_timers)
+    val defaultRestTitle = stringResource(R.string.settings_timers_default_rest)
+    val defaultRestSubtitle = stringResource(R.string.settings_timers_default_rest_subtitle)
+    val autoStartTitle = stringResource(R.string.settings_timers_auto_start)
+    val autoStartSubtitle = stringResource(R.string.settings_timers_auto_start_subtitle)
+    val noRestLabel = stringResource(R.string.settings_timers_no_rest)
     val checkinTitle = stringResource(R.string.settings_notif_checkin)
     val checkinSubtitle = stringResource(R.string.settings_notif_checkin_subtitle)
     val workoutTitle = stringResource(R.string.settings_notif_workout)
@@ -153,6 +163,7 @@ fun SettingsScreen(
         "language" to stringResource(R.string.settings_language),
         "cycle" to cycleTitle,
         "feedback" to stringResource(R.string.settings_feedback),
+        "timers" to timersTitle,
         "steps" to stepsTitle,
         "notifications" to stringResource(R.string.settings_notifications),
         "data" to dataTitle,
@@ -167,6 +178,7 @@ fun SettingsScreen(
     val visibleSounds = matches(soundTitle, soundSubtitle)
     val visibleHaptics = matches(hapticsTitle, hapticsSubtitle)
     val visibleFeedback = visibleSounds || visibleHaptics || matches(groupTitles.getValue("feedback"))
+    val visibleTimers = matches(timersTitle, defaultRestTitle, defaultRestSubtitle, autoStartTitle, autoStartSubtitle, noRestLabel)
     val visibleCheckin = matches(checkinTitle, checkinSubtitle)
     val visibleWorkout = matches(workoutTitle, workoutSubtitle)
     val visibleSessionReminder = matches(sessionReminderTitle, sessionReminderSubtitle, sessionReminderHourLabel)
@@ -187,6 +199,7 @@ fun SettingsScreen(
         visibleLanguages.isNotEmpty() || languageTitleMatch,
         visibleCycle,
         visibleFeedback,
+        visibleTimers,
         visibleSteps,
         visibleNotifications,
         visibleData,
@@ -342,8 +355,32 @@ fun SettingsScreen(
             }
         }
 
-        // Conteo de pasos
+        // Temporizadores
         if (visibleGroups[4]) {
+            SettingsGroupHeader(
+                title = groupTitles.getValue("timers"),
+                expanded = isExpanded("timers"),
+                onToggle = {
+                    expandedGroups = if (expandedGroups.contains("timers")) {
+                        expandedGroups - "timers"
+                    } else {
+                        expandedGroups + "timers"
+                    }
+                },
+            )
+            if (isExpanded("timers")) {
+                TimerSettingsCard(
+                    defaultRestSec = defaultRestSec,
+                    autoStart = restAutoStart,
+                    onDefaultRestChange = onDefaultRestSecChange,
+                    onAutoStartChange = onRestAutoStartChange,
+                )
+                GroupSeparator()
+            }
+        }
+
+        // Conteo de pasos
+        if (visibleGroups[5]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("steps"),
                 expanded = isExpanded("steps"),
@@ -362,7 +399,7 @@ fun SettingsScreen(
         }
 
         // Notificaciones
-        if (visibleGroups[5]) {
+        if (visibleGroups[6]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("notifications"),
                 expanded = isExpanded("notifications"),
@@ -415,7 +452,7 @@ fun SettingsScreen(
         }
 
         // Datos locales
-        if (visibleGroups[6]) {
+        if (visibleGroups[7]) {
             SettingsGroupHeader(
                 title = dataTitle,
                 expanded = isExpanded("data"),
@@ -620,7 +657,7 @@ fun SettingsScreen(
         }
 
         // Social
-        if (visibleGroups[7]) {
+        if (visibleGroups[8]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("social"),
                 expanded = isExpanded("social"),
@@ -646,7 +683,7 @@ fun SettingsScreen(
         }
 
         // Acerca de
-        if (visibleGroups[8]) {
+        if (visibleGroups[9]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("about"),
                 expanded = isExpanded("about"),
@@ -740,6 +777,59 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun TimerSettingsCard(
+    defaultRestSec: Int,
+    autoStart: Boolean,
+    onDefaultRestChange: (Int) -> Unit,
+    onAutoStartChange: (Boolean) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.settings_timers_default_rest_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_timers_default_rest),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onDefaultRestChange((defaultRestSec - 15).coerceAtLeast(0)) }) {
+                        Text("−15")
+                    }
+                    Text(
+                        text = if (defaultRestSec <= 0) {
+                            stringResource(R.string.settings_timers_no_rest)
+                        } else {
+                            "$defaultRestSec s"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                    )
+                    TextButton(onClick = { onDefaultRestChange((defaultRestSec + 15).coerceAtMost(1800)) }) {
+                        Text("+15")
+                    }
+                }
+            }
+            ToggleSettingRow(
+                title = stringResource(R.string.settings_timers_auto_start),
+                subtitle = stringResource(R.string.settings_timers_auto_start_subtitle),
+                checked = autoStart,
+                onCheckedChange = onAutoStartChange,
+            )
+        }
     }
 }
 

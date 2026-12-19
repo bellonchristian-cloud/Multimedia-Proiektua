@@ -140,7 +140,11 @@ fun SessionEditorScreen(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = stringResource(R.string.session_rest_summary, item.exercise.restSec),
+                                    text = if (item.exercise.restSec > 0) {
+                                        stringResource(R.string.session_rest_summary, item.exercise.restSec)
+                                    } else {
+                                        stringResource(R.string.session_rest_no_timer)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                 )
@@ -350,6 +354,7 @@ fun SessionEditorScreen(
     exerciseSettingsTarget?.let { exercise ->
         ExerciseSettingsDialog(
             exercise = exercise,
+            defaultRestSec = state.defaultRestSec,
             onDismiss = { exerciseSettingsTarget = null },
             onConfirm = { updated ->
                 viewModel.updateExercise(updated)
@@ -531,16 +536,46 @@ private fun SetDialog(
 @Composable
 private fun ExerciseSettingsDialog(
     exercise: PlanExerciseEntity,
+    defaultRestSec: Int,
     onDismiss: () -> Unit,
     onConfirm: (PlanExerciseEntity) -> Unit,
 ) {
+    val colors = LocalExtendedColors.current
     var restSec by remember(exercise.id) { mutableStateOf(exercise.restSec.toString()) }
     var rir by remember(exercise.id) { mutableStateOf(exercise.targetRir?.toString().orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.session_exercise_settings)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.session_rest_specific_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.session_rest_specific_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { restSec = defaultRestSec.toString() }) {
+                        Text(stringResource(R.string.session_rest_default_option, defaultRestSec))
+                    }
+                    listOf(60, 90).forEach { seconds ->
+                        TextButton(onClick = { restSec = seconds.toString() }) { Text("$seconds s") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(120, 180).forEach { seconds ->
+                        TextButton(onClick = { restSec = seconds.toString() }) { Text("$seconds s") }
+                    }
+                    TextButton(onClick = { restSec = "0" }) {
+                        Text(stringResource(R.string.session_rest_no_timer))
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = restSec,
                     onValueChange = { restSec = it.filter(Char::isDigit) },

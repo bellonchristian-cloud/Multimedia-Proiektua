@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.AppDatabase
 import eus.christian.myapplication.core.database.entity.BodyWeightLogEntity
 import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.data.repository.PlanRepositoryImpl
 import eus.christian.myapplication.data.repository.WorkoutRepositoryImpl
@@ -46,6 +47,7 @@ class WorkoutFlowTest {
     private lateinit var clock: FakeClock
     private lateinit var plans: PlanRepositoryImpl
     private lateinit var workouts: WorkoutRepositoryImpl
+    private lateinit var preferences: AppPreferences
 
     @Before
     fun setUp() {
@@ -54,13 +56,15 @@ class WorkoutFlowTest {
             .allowMainThreadQueries()
             .build()
         clock = FakeClock(Instant.parse("2026-12-18T10:00:00Z"))
-        plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock)
+        preferences = AppPreferences(context)
+        plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock, preferences)
         workouts = WorkoutRepositoryImpl(
             database,
             database.planDao(),
             database.workoutDao(),
             database.exerciseDao(),
             clock,
+            preferences,
             context,
         )
     }
@@ -208,6 +212,16 @@ class WorkoutFlowTest {
         val stateAfterSecondSkip = plans.getCycleState(planId)
         assertEquals(2, stateAfterSecondSkip?.nextStepIndex)
         assertEquals(today, stateAfterSecondSkip?.nextDate)
+    }
+
+    @Test
+    fun defaultRestSettingAppliesToNewPlanExercises() = runBlocking {
+        preferences.setDefaultRestSec(90)
+        seedExercise()
+        val planId = plans.createPlan("Fuerza", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Sesión", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        assertEquals(90, plans.getPlanExercises(sessionId).single().restSec)
     }
 
     @Test

@@ -12,6 +12,7 @@ import eus.christian.myapplication.core.database.entity.CardioTemplateEntity
 import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
 import eus.christian.myapplication.core.database.entity.PlanSessionEntity
 import eus.christian.myapplication.core.database.entity.PlanSetEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.util.TextNormalizer
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ data class SessionEditorUiState(
     val session: PlanSessionEntity? = null,
     val exercises: List<PlanExerciseUi> = emptyList(),
     val cardioTemplates: List<CardioTemplateEntity> = emptyList(),
+    val defaultRestSec: Int = 120,
 )
 
 data class ExercisePickerState(
@@ -57,6 +60,7 @@ data class ExercisePickerState(
 class SessionEditorViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val exerciseDao: ExerciseDao,
+    private val preferences: AppPreferences,
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -93,6 +97,7 @@ class SessionEditorViewModel @Inject constructor(
             session = session,
             exercises = exercises,
             cardioTemplates = planRepository.getCardioTemplates(sessionId),
+            defaultRestSec = preferences.defaultRestSec.first(),
         )
     }
 

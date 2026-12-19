@@ -77,6 +77,12 @@
     <string name="settings_sound_subtitle">Sound when tapping buttons and controls, and when rest ends</string>
     <string name="settings_haptics">Haptic feedback on tap</string>
     <string name="settings_haptics_subtitle">Haptic feedback on buttons and controls, and when rest ends</string>
+    <string name="settings_timers">Timers</string>
+    <string name="settings_timers_default_rest">Default rest</string>
+    <string name="settings_timers_default_rest_subtitle">Duration applied to new exercises; you can then adjust it per exercise.</string>
+    <string name="settings_timers_auto_start">Start rest automatically</string>
+    <string name="settings_timers_auto_start_subtitle">Completing a set starts the rest countdown.</string>
+    <string name="settings_timers_no_rest">No timer</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System language</string>
     <string name="settings_language_spanish">Spanish</string>
@@ -287,6 +293,10 @@
     <string name="session_exercises_section">Exercises</string>
     <string name="session_exercises_empty">Add exercises to this session.</string>
     <string name="session_rest_summary">Rest: %1$d s</string>
+    <string name="session_rest_specific_title">Exercise-specific timer</string>
+    <string name="session_rest_specific_subtitle">Choose a rest duration for this exercise or use the default.</string>
+    <string name="session_rest_default_option">Default (%1$d s)</string>
+    <string name="session_rest_no_timer">No timer</string>
     <string name="session_exercise_settings">Exercise settings</string>
     <string name="session_add_set">Add set</string>
     <string name="session_add_exercise">Add exercise</string>
@@ -346,6 +356,7 @@
     <string name="workout_complete_set">Complete set</string>
     <string name="workout_rest_title">Rest</string>
     <string name="workout_rest_skip">Skip</string>
+    <string name="workout_start_rest">Start rest</string>
     <string name="workout_finish">Finish session</string>
     <string name="workout_discard">Discard session</string>
     <string name="workout_finish_title">Finish session</string>

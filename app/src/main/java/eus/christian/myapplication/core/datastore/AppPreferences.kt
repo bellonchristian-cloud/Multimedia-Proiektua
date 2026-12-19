@@ -34,6 +34,8 @@ class AppPreferences @Inject constructor(
         val ACTIVE_REST_END = longPreferencesKey("active_rest_end_ms")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val DEFAULT_REST_SEC = intPreferencesKey("default_rest_sec")
+        val REST_AUTO_START = booleanPreferencesKey("rest_auto_start")
         val STEP_TRACKER_DAY = stringPreferencesKey("step_tracker_day")
         val STEP_TRACKER_LAST_RAW = longPreferencesKey("step_tracker_last_raw")
         val STEP_TRACKER_STEPS = intPreferencesKey("step_tracker_steps")
@@ -109,6 +111,14 @@ class AppPreferences @Inject constructor(
 
     val hapticsEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.HAPTICS_ENABLED] ?: true
+    }
+
+    val defaultRestSec: Flow<Int> = context.dataStore.data.map { prefs ->
+        (prefs[Keys.DEFAULT_REST_SEC] ?: 120).coerceIn(0, 1800)
+    }
+
+    val restAutoStart: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.REST_AUTO_START] ?: true
     }
 
     val autoPublicStats: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -188,6 +198,14 @@ class AppPreferences @Inject constructor(
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setDefaultRestSec(seconds: Int) {
+        context.dataStore.edit { it[Keys.DEFAULT_REST_SEC] = seconds.coerceIn(0, 1800) }
+    }
+
+    suspend fun setRestAutoStart(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.REST_AUTO_START] = enabled }
     }
 
     suspend fun setAutoPublicStats(enabled: Boolean) {

@@ -193,6 +193,8 @@ fun AppNavHost(
                 val language by mainViewModel.language.collectAsStateWithLifecycle()
                 val soundEnabled by mainViewModel.soundEnabled.collectAsStateWithLifecycle()
                 val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
+                val defaultRestSec by mainViewModel.defaultRestSec.collectAsStateWithLifecycle()
+                val restAutoStart by mainViewModel.restAutoStart.collectAsStateWithLifecycle()
                 val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
                 val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
                 val sessionReminderEnabled by mainViewModel.sessionReminderEnabled.collectAsStateWithLifecycle()
@@ -203,6 +205,8 @@ fun AppNavHost(
                     language = language,
                     soundEnabled = soundEnabled,
                     hapticsEnabled = hapticsEnabled,
+                    defaultRestSec = defaultRestSec,
+                    restAutoStart = restAutoStart,
                     checkinReminderEnabled = checkinReminderEnabled,
                     workoutNotificationsEnabled = workoutNotificationsEnabled,
                     sessionReminderEnabled = sessionReminderEnabled,
@@ -212,6 +216,8 @@ fun AppNavHost(
                     onLanguageChange = mainViewModel::setLanguage,
                     onSoundEnabledChange = mainViewModel::setSoundEnabled,
                     onHapticsEnabledChange = mainViewModel::setHapticsEnabled,
+                    onDefaultRestSecChange = mainViewModel::setDefaultRestSec,
+                    onRestAutoStartChange = mainViewModel::setRestAutoStart,
                     onCheckinReminderEnabledChange = mainViewModel::setCheckinReminderEnabled,
                     onWorkoutNotificationsEnabledChange = mainViewModel::setWorkoutNotificationsEnabled,
                     onSessionReminderEnabledChange = mainViewModel::setSessionReminderEnabled,

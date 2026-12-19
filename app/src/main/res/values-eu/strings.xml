@@ -77,6 +77,12 @@
     <string name="settings_sound_subtitle">Soinua botoiak eta kontrolak sakatzean, eta atsedena amaitzean</string>
     <string name="settings_haptics">Sakatzean dardara</string>
     <string name="settings_haptics_subtitle">Erantzun haptikoa botoietan eta kontrolak sakatzean, eta atsedena amaitzean</string>
+    <string name="settings_timers">Tenporizadoreak</string>
+    <string name="settings_timers_default_rest">Atseden lehenetsia</string>
+    <string name="settings_timers_default_rest_subtitle">Ariketa berriei aplikatzen zaien iraupena; gero ariketa bakoitzeko egokitu dezakezu.</string>
+    <string name="settings_timers_auto_start">Atsedena automatikoki hasi</string>
+    <string name="settings_timers_auto_start_subtitle">Serie bat osatzean, atsedenaren atzerako kontaketa hasten da.</string>
+    <string name="settings_timers_no_rest">Tenporizadorerik gabe</string>
     <string name="settings_language">Hizkuntza</string>
     <string name="settings_language_system">Sistemaren hizkuntza</string>
     <string name="settings_language_spanish">Gaztelania</string>
@@ -287,6 +293,10 @@
     <string name="session_exercises_section">Ariketak</string>
     <string name="session_exercises_empty">Gehitu ariketak saio honi.</string>
     <string name="session_rest_summary">Atsedena: %1$d s</string>
+    <string name="session_rest_specific_title">Ariketaren tenporizadore espezifikoa</string>
+    <string name="session_rest_specific_subtitle">Aukeratu atseden propioa ariketa honentzat edo erabili lehenetsia.</string>
+    <string name="session_rest_default_option">Lehenetsia (%1$d s)</string>
+    <string name="session_rest_no_timer">Tenporizadorerik gabe</string>
     <string name="session_exercise_settings">Ariketaren ezarpenak</string>
     <string name="session_add_set">Seriea gehitu</string>
     <string name="session_add_exercise">Ariketa gehitu</string>
@@ -346,6 +356,7 @@
     <string name="workout_complete_set">Seriea osatu</string>
     <string name="workout_rest_title">Atsedena</string>
     <string name="workout_rest_skip">Utzi</string>
+    <string name="workout_start_rest">Atsedena hasi</string>
     <string name="workout_finish">Saioa amaitu</string>
     <string name="workout_discard">Saioa baztertu</string>
     <string name="workout_finish_title">Saioa amaitu</string>

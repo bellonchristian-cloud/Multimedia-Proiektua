@@ -16,6 +16,7 @@ import eus.christian.myapplication.core.database.entity.SessionExerciseEntity
 import eus.christian.myapplication.core.database.entity.SessionSetEntity
 import eus.christian.myapplication.core.database.entity.SetLogEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.util.TextNormalizer
@@ -47,6 +48,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 @Singleton
 class WorkoutRepositoryImpl @Inject constructor(
@@ -55,6 +57,7 @@ class WorkoutRepositoryImpl @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val exerciseDao: ExerciseDao,
     private val clock: AppClock,
+    private val preferences: AppPreferences,
     @ApplicationContext private val context: Context,
 ) : WorkoutRepository {
     private val contentLang: String
@@ -466,7 +469,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         exerciseId = exerciseId,
                         nameSnapshot = localizedExerciseName(exerciseId, exercise.nameOriginal),
                         orderIndex = orderIndex,
-                        restSec = 120,
+                        restSec = preferences.defaultRestSec.first(),
                     ),
                 ),
             )
@@ -659,7 +662,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         exerciseId = exerciseId,
                         nameSnapshot = name,
                         orderIndex = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1,
-                        restSec = 120,
+                        restSec = preferences.defaultRestSec.first(),
                         notes = null,
                     ),
                 ),

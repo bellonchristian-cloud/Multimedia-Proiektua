@@ -110,6 +110,8 @@ class DataBackupTest {
         preferences.setLanguage(AppLanguage.SYSTEM)
         preferences.setSoundEnabled(true)
         preferences.setHapticsEnabled(true)
+        preferences.setDefaultRestSec(120)
+        preferences.setRestAutoStart(true)
         preferences.setCheckinReminderEnabled(true)
         preferences.setWorkoutNotificationsEnabled(true)
         preferences.setSessionReminderEnabled(true)

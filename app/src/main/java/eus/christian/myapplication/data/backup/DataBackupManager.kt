@@ -206,6 +206,8 @@ class DataBackupManager @Inject constructor(
         put("language", preferences.language.first().name)
         put("soundEnabled", preferences.soundEnabled.first())
         put("hapticsEnabled", preferences.hapticsEnabled.first())
+        put("defaultRestSec", preferences.defaultRestSec.first())
+        put("restAutoStart", preferences.restAutoStart.first())
         put("checkinReminderEnabled", preferences.checkinReminderEnabled.first())
         put("workoutNotificationsEnabled", preferences.workoutNotificationsEnabled.first())
         put("sessionReminderEnabled", preferences.sessionReminderEnabled.first())
@@ -235,6 +237,8 @@ class DataBackupManager @Inject constructor(
             ?.let { preferences.setLanguage(it) }
         settings.bool("soundEnabled")?.let { preferences.setSoundEnabled(it) }
         settings.bool("hapticsEnabled")?.let { preferences.setHapticsEnabled(it) }
+        settings.int("defaultRestSec")?.let { preferences.setDefaultRestSec(it) }
+        settings.bool("restAutoStart")?.let { preferences.setRestAutoStart(it) }
         settings.bool("checkinReminderEnabled")?.let { preferences.setCheckinReminderEnabled(it) }
         settings.bool("workoutNotificationsEnabled")?.let { preferences.setWorkoutNotificationsEnabled(it) }
         settings.bool("sessionReminderEnabled")?.let { preferences.setSessionReminderEnabled(it) }

@@ -387,7 +387,7 @@ class WorkoutViewModel @Inject constructor(
             )
             refreshDetail()
             val effectiveRest = (restSec * cycleRestMultiplier()).roundToInt()
-            if (effectiveRest > 0) {
+            if (effectiveRest > 0 && preferences.restAutoStart.first()) {
                 startRest(
                     sessionId = sessionId,
                     seconds = effectiveRest,
@@ -618,6 +618,28 @@ class WorkoutViewModel @Inject constructor(
                 setTotal = setTotal,
                 reps = reps,
                 weightKg = weightKg,
+            )
+        }
+    }
+
+    fun startRestNow() {
+        viewModelScope.launch {
+            val detail = _state.value.detail ?: return@launch
+            val selected = detail.exercises.firstOrNull {
+                it.exercise.id == _state.value.selectedExerciseId
+            } ?: detail.exercises.firstOrNull() ?: return@launch
+            val restSec = selected.exercise.restSec
+            if (restSec <= 0) return@launch
+            resumeIfPaused()
+            val effectiveRest = (restSec * cycleRestMultiplier()).roundToInt()
+            if (effectiveRest <= 0) return@launch
+            startRest(
+                sessionId = detail.session.id,
+                seconds = effectiveRest,
+                setNumber = selected.sets.count { it.log?.completed == true },
+                setTotal = selected.sets.size,
+                reps = null,
+                weightKg = null,
             )
         }
     }

@@ -53,6 +53,18 @@ class MainViewModel @Inject constructor(
         initialValue = true,
     )
 
+    val defaultRestSec: StateFlow<Int> = preferences.defaultRestSec.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 120,
+    )
+
+    val restAutoStart: StateFlow<Boolean> = preferences.restAutoStart.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
     val checkinReminderEnabled: StateFlow<Boolean> = preferences.checkinReminderEnabled.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -113,6 +125,14 @@ class MainViewModel @Inject constructor(
 
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setHapticsEnabled(enabled) }
+    }
+
+    fun setDefaultRestSec(seconds: Int) {
+        viewModelScope.launch { preferences.setDefaultRestSec(seconds) }
+    }
+
+    fun setRestAutoStart(enabled: Boolean) {
+        viewModelScope.launch { preferences.setRestAutoStart(enabled) }
     }
 
     fun setCheckinReminderEnabled(enabled: Boolean) {

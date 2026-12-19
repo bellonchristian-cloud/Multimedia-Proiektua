@@ -42,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
@@ -199,7 +200,7 @@ class WorkoutTimerService : Service() {
             )
         }
         val restSec = setData.set.restSec ?: exerciseData.exercise.restSec
-        if (restSec > 0) {
+        if (restSec > 0 && preferences.restAutoStart.first()) {
             preferences.saveActiveRest(
                 sessionId = sessionId,
                 endEpochMs = System.currentTimeMillis() + restSec * 1000L,

@@ -12,6 +12,7 @@ import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
 import eus.christian.myapplication.core.database.entity.PlanScheduleDayEntity
 import eus.christian.myapplication.core.database.entity.PlanSessionEntity
 import eus.christian.myapplication.core.database.entity.PlanSetEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
@@ -24,6 +25,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 @Singleton
 class PlanRepositoryImpl @Inject constructor(
@@ -31,6 +33,7 @@ class PlanRepositoryImpl @Inject constructor(
     private val planDao: PlanDao,
     private val workoutDao: WorkoutDao,
     private val clock: AppClock,
+    private val preferences: AppPreferences,
 ) : PlanRepository {
 
     override fun observePlans(): Flow<List<PlanEntity>> = planDao.observePlans()
@@ -218,7 +221,7 @@ class PlanRepositoryImpl @Inject constructor(
                     planSessionId = sessionId,
                     exerciseId = exerciseId,
                     orderIndex = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1,
-                    restSec = 120,
+                    restSec = preferences.defaultRestSec.first(),
                     targetRir = 2,
                     progressionEnabled = true,
                     progressionMode = ProgressionMode.AUTO,

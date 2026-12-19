@@ -73,13 +73,14 @@ class ComposePlanUiTest {
         preferences.setCheckinReminderEnabled(false)
         preferences.setSoundEnabled(false)
         preferences.setHapticsEnabled(false)
-        plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock)
+        plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock, preferences)
         workouts = WorkoutRepositoryImpl(
             database = database,
             planDao = database.planDao(),
             workoutDao = database.workoutDao(),
             exerciseDao = database.exerciseDao(),
             clock = clock,
+            preferences = preferences,
             context = context,
         )
     }
