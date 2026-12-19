@@ -21,6 +21,7 @@ import eus.christian.myapplication.domain.model.SetType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -222,6 +223,19 @@ class WorkoutFlowTest {
         val sessionId = plans.addSession(planId, "Sesión", SessionType.STRENGTH)
         plans.addExerciseToSession(sessionId, "ex1")
         assertEquals(90, plans.getPlanExercises(sessionId).single().restSec)
+    }
+
+    @Test
+    fun exerciseRestOverrideAppliesToNewPlanExercises() = runBlocking {
+        preferences.setDefaultRestSec(120)
+        preferences.setExerciseRestOverride("ex1", 75)
+        seedExercise()
+        val planId = plans.createPlan("Fuerza", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Sesión", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        assertEquals(75, plans.getPlanExercises(sessionId).single().restSec)
+        preferences.setExerciseRestOverride("ex1", 120)
+        assertEquals(null, preferences.exerciseRestOverrides.first()["ex1"])
     }
 
     @Test

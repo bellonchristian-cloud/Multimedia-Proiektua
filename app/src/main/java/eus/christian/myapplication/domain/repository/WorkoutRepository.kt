@@ -40,6 +40,8 @@ interface WorkoutRepository {
     suspend fun updateSetType(setId: String, setType: SetType, restSec: Int?)
     suspend fun updateSetNotes(setId: String, notes: String?)
     suspend fun updateExerciseOrder(sessionId: String, orderedExerciseIds: List<String>)
+
+    suspend fun updateExerciseRest(sessionExerciseId: String, restSec: Int)
     suspend fun addExerciseToSession(sessionId: String, exerciseId: String): String?
     suspend fun removeSessionExercise(sessionExerciseId: String)
     suspend fun swapSessionExercise(sessionExerciseId: String, newExerciseId: String): Boolean

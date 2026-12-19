@@ -305,6 +305,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             workoutDao.updateOccurrence(occurrence.copy(status = OccurrenceStatus.IN_PROGRESS, updatedAt = now))
         }
         val planExercises = planDao.getExercises(planSessionId)
+        val restOverrides = preferences.exerciseRestOverrides.first()
         var order = 0
         planExercises.forEach { planExercise ->
             val exercise = exerciseDao.getById(planExercise.exerciseId)
@@ -321,7 +322,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         exerciseId = planExercise.exerciseId,
                         nameSnapshot = snapshotName,
                         orderIndex = order++,
-                        restSec = planExercise.restSec,
+                        restSec = restOverrides[planExercise.exerciseId] ?: planExercise.restSec,
                     ),
                 ),
             )
@@ -469,7 +470,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         exerciseId = exerciseId,
                         nameSnapshot = localizedExerciseName(exerciseId, exercise.nameOriginal),
                         orderIndex = orderIndex,
-                        restSec = preferences.defaultRestSec.first(),
+                        restSec = preferences.effectiveRestSec(exerciseId),
                     ),
                 ),
             )
@@ -634,6 +635,13 @@ class WorkoutRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateExerciseRest(sessionExerciseId: String, restSec: Int) {
+        val current = workoutDao.getSessionExercise(sessionExerciseId) ?: return
+        workoutDao.updateSessionExercises(
+            listOf(current.copy(restSec = restSec.coerceIn(0, 1800))),
+        )
+    }
+
     override suspend fun updateExerciseOrder(sessionId: String, orderedExerciseIds: List<String>) {
         val current = workoutDao.getSessionExercises(sessionId)
         val byId = current.associateBy { it.id }
@@ -662,7 +670,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         exerciseId = exerciseId,
                         nameSnapshot = name,
                         orderIndex = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1,
-                        restSec = preferences.defaultRestSec.first(),
+                        restSec = preferences.effectiveRestSec(exerciseId),
                         notes = null,
                     ),
                 ),

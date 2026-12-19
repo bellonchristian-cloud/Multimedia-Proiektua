@@ -59,6 +59,7 @@ data class WorkoutUiState(
     val exerciseSearchLoading: Boolean = false,
     val comparison: SessionVolumeComparison? = null,
     val bodyWeightKg: Double? = null,
+    val defaultRestSec: Int = 120,
     val error: String? = null,
 )
 
@@ -85,6 +86,11 @@ class WorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             profileDao.observeLatestWeight().collect { log ->
                 _state.update { it.copy(bodyWeightKg = log?.weightKg) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.defaultRestSec.collect { value ->
+                _state.update { it.copy(defaultRestSec = value) }
             }
         }
     }
@@ -326,6 +332,14 @@ class WorkoutViewModel @Inject constructor(
                     exerciseInfo = it.exerciseInfo - (it.detail?.exercises?.firstOrNull { ex -> ex.exercise.id == sessionExerciseId }?.exercise?.exerciseId ?: ""),
                 )
             }
+            refreshDetail()
+        }
+    }
+
+    fun updateExerciseRest(sessionExerciseId: String, exerciseId: String, seconds: Int) {
+        viewModelScope.launch {
+            workoutRepository.updateExerciseRest(sessionExerciseId, seconds)
+            preferences.setExerciseRestOverride(exerciseId, seconds)
             refreshDetail()
         }
     }

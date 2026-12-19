@@ -53,6 +53,7 @@ import eus.christian.myapplication.data.backup.BackupImportMode
 import eus.christian.myapplication.domain.model.AppLanguage
 import eus.christian.myapplication.domain.model.ThemeMode
 import eus.christian.myapplication.feature.common.BackHeader
+import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 
 @Composable
 fun SettingsScreen(
@@ -86,6 +87,8 @@ fun SettingsScreen(
     val cycleViewModel: CycleSettingsViewModel = hiltViewModel()
     val cycleState by cycleViewModel.state.collectAsStateWithLifecycle()
     val stepsViewModel: StepsSettingsViewModel = hiltViewModel()
+    val timerSettingsViewModel: TimerSettingsViewModel = hiltViewModel()
+    val timerSettingsState by timerSettingsViewModel.state.collectAsStateWithLifecycle()
     val importViewModel: GymManeImportViewModel = hiltViewModel()
     val importState by importViewModel.state.collectAsStateWithLifecycle()
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -372,8 +375,10 @@ fun SettingsScreen(
                 TimerSettingsCard(
                     defaultRestSec = defaultRestSec,
                     autoStart = restAutoStart,
+                    overrideState = timerSettingsState,
                     onDefaultRestChange = onDefaultRestSecChange,
                     onAutoStartChange = onRestAutoStartChange,
+                    onAdjustOverride = timerSettingsViewModel::setExerciseRest,
                 )
                 GroupSeparator()
             }
@@ -784,10 +789,14 @@ fun SettingsScreen(
 private fun TimerSettingsCard(
     defaultRestSec: Int,
     autoStart: Boolean,
+    overrideState: TimerSettingsUiState,
     onDefaultRestChange: (Int) -> Unit,
     onAutoStartChange: (Boolean) -> Unit,
+    onAdjustOverride: (String, Int) -> Unit,
 ) {
     val colors = LocalExtendedColors.current
+    var overridesExpanded by remember { mutableStateOf(false) }
+    var editingOverride by remember { mutableStateOf<ExerciseTimerOverrideUi?>(null) }
     EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -829,7 +838,81 @@ private fun TimerSettingsCard(
                 checked = autoStart,
                 onCheckedChange = onAutoStartChange,
             )
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .feedbackClick { overridesExpanded = !overridesExpanded }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_timers_exercises, overrideState.overrides.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = if (overridesExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                )
+            }
+            if (overridesExpanded) {
+                if (overrideState.overrides.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_timers_no_exercise_overrides),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    overrideState.overrides.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .feedbackClick { editingOverride = item }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textPrimary,
+                                )
+                                Text(
+                                    text = if (item.restSec <= 0) {
+                                        stringResource(R.string.settings_timers_no_rest)
+                                    } else {
+                                        "${item.restSec} s"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.common_edit),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+    val editing = editingOverride
+    if (editing != null) {
+        ExerciseTimerDialog(
+            title = stringResource(R.string.session_rest_specific_title),
+            currentRestSec = editing.restSec,
+            baseRestSec = overrideState.defaultRestSec,
+            onDismiss = { editingOverride = null },
+            onConfirm = { seconds ->
+                onAdjustOverride(editing.exerciseId, seconds)
+                editingOverride = null
+            },
+        )
     }
 }
 

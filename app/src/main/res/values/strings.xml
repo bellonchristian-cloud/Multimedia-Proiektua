@@ -83,6 +83,8 @@
     <string name="settings_timers_auto_start">Iniciar descanso automáticamente</string>
     <string name="settings_timers_auto_start_subtitle">Al completar una serie se inicia la cuenta atrás del descanso.</string>
     <string name="settings_timers_no_rest">Sin temporizador</string>
+    <string name="settings_timers_exercises">Temporizadores específicos por ejercicio (%1$d)</string>
+    <string name="settings_timers_no_exercise_overrides">No hay temporizadores específicos distintos del predeterminado.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Idioma del sistema</string>
     <string name="settings_language_spanish">Español</string>
@@ -505,6 +507,8 @@
     <string name="section_expand">Desplegar sección</string>
     <string name="section_collapse">Plegar sección</string>
     <string name="recovery_all_muscles">Todos los músculos</string>
+    <string name="recovery_all_muscles_expand">Mostrar todos los músculos</string>
+    <string name="recovery_all_muscles_collapse">Ocultar todos los músculos</string>
     <string name="recovery_history_title">Historial de check-ins</string>
     <string name="recovery_history_empty">Aún no hay check-ins registrados.</string>
     <string name="recovery_history_predicted">Predicho: %1$d %%</string>

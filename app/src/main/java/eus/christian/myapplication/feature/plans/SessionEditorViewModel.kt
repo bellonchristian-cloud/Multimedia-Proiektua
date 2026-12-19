@@ -163,15 +163,32 @@ class SessionEditorViewModel @Inject constructor(
 
     fun updateExercise(planExercise: PlanExerciseEntity) {
         viewModelScope.launch {
+            val previous = planRepository.getPlanExercises(sessionId)
+                .firstOrNull { it.id == planExercise.id }
+                ?.restSec
             planRepository.updatePlanExercise(planExercise)
+            if (previous != planExercise.restSec) {
+                syncExerciseRestOverride(planExercise.exerciseId, planExercise.restSec)
+            }
             reload()
         }
     }
 
     fun updateExerciseRest(planExercise: PlanExerciseEntity, restSec: Int) {
         viewModelScope.launch {
-            planRepository.updatePlanExercise(planExercise.copy(restSec = restSec.coerceIn(0, 1800)))
+            val normalized = restSec.coerceIn(0, 1800)
+            planRepository.updatePlanExercise(planExercise.copy(restSec = normalized))
+            syncExerciseRestOverride(planExercise.exerciseId, normalized)
             reload()
+        }
+    }
+
+    private suspend fun syncExerciseRestOverride(exerciseId: String, restSec: Int) {
+        val base = preferences.defaultRestSec.first()
+        if (restSec == base) {
+            preferences.removeExerciseRestOverride(exerciseId)
+        } else {
+            preferences.setExerciseRestOverride(exerciseId, restSec)
         }
     }
 

@@ -36,6 +36,7 @@ class AppPreferences @Inject constructor(
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val DEFAULT_REST_SEC = intPreferencesKey("default_rest_sec")
         val REST_AUTO_START = booleanPreferencesKey("rest_auto_start")
+        val EXERCISE_REST_OVERRIDES = stringPreferencesKey("exercise_rest_overrides")
         val STEP_TRACKER_DAY = stringPreferencesKey("step_tracker_day")
         val STEP_TRACKER_LAST_RAW = longPreferencesKey("step_tracker_last_raw")
         val STEP_TRACKER_STEPS = intPreferencesKey("step_tracker_steps")
@@ -121,6 +122,10 @@ class AppPreferences @Inject constructor(
         prefs[Keys.REST_AUTO_START] ?: true
     }
 
+    val exerciseRestOverrides: Flow<Map<String, Int>> = context.dataStore.data.map { prefs ->
+        parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES])
+    }
+
     val autoPublicStats: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.AUTO_PUBLIC_STATS] ?: true
     }
@@ -201,11 +206,67 @@ class AppPreferences @Inject constructor(
     }
 
     suspend fun setDefaultRestSec(seconds: Int) {
-        context.dataStore.edit { it[Keys.DEFAULT_REST_SEC] = seconds.coerceIn(0, 1800) }
+        context.dataStore.edit { prefs ->
+            val normalized = seconds.coerceIn(0, 1800)
+            prefs[Keys.DEFAULT_REST_SEC] = normalized
+            val pruned = parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES])
+                .filterValues { it != normalized }
+            writeExerciseRestOverrides(prefs, pruned)
+        }
     }
 
     suspend fun setRestAutoStart(enabled: Boolean) {
         context.dataStore.edit { it[Keys.REST_AUTO_START] = enabled }
+    }
+
+    suspend fun setExerciseRestOverride(exerciseId: String, seconds: Int) {
+        context.dataStore.edit { prefs ->
+            val normalized = seconds.coerceIn(0, 1800)
+            val base = (prefs[Keys.DEFAULT_REST_SEC] ?: 120).coerceIn(0, 1800)
+            val overrides = parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES]).toMutableMap()
+            if (normalized == base) {
+                overrides.remove(exerciseId)
+            } else {
+                overrides[exerciseId] = normalized
+            }
+            writeExerciseRestOverrides(prefs, overrides)
+        }
+    }
+
+    suspend fun removeExerciseRestOverride(exerciseId: String) {
+        context.dataStore.edit { prefs ->
+            val overrides = parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES]).toMutableMap()
+            overrides.remove(exerciseId)
+            writeExerciseRestOverrides(prefs, overrides)
+        }
+    }
+
+    suspend fun effectiveRestSec(exerciseId: String): Int {
+        val prefs = context.dataStore.data.first()
+        val base = (prefs[Keys.DEFAULT_REST_SEC] ?: 120).coerceIn(0, 1800)
+        return parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES])[exerciseId] ?: base
+    }
+
+    private fun parseExerciseRestOverrides(raw: String?): Map<String, Int> =
+        raw.orEmpty().split(',').mapNotNull { entry ->
+            val separator = entry.lastIndexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            val id = entry.substring(0, separator)
+            val seconds = entry.substring(separator + 1).toIntOrNull() ?: return@mapNotNull null
+            id to seconds.coerceIn(0, 1800)
+        }.toMap()
+
+    private fun writeExerciseRestOverrides(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        overrides: Map<String, Int>,
+    ) {
+        if (overrides.isEmpty()) {
+            prefs.remove(Keys.EXERCISE_REST_OVERRIDES)
+        } else {
+            prefs[Keys.EXERCISE_REST_OVERRIDES] = overrides.entries
+                .sortedBy { it.key }
+                .joinToString(",") { (id, seconds) -> "$id=$seconds" }
+        }
     }
 
     suspend fun setAutoPublicStats(enabled: Boolean) {

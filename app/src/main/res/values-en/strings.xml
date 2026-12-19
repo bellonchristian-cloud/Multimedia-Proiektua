@@ -83,6 +83,8 @@
     <string name="settings_timers_auto_start">Start rest automatically</string>
     <string name="settings_timers_auto_start_subtitle">Completing a set starts the rest countdown.</string>
     <string name="settings_timers_no_rest">No timer</string>
+    <string name="settings_timers_exercises">Exercise-specific timers (%1$d)</string>
+    <string name="settings_timers_no_exercise_overrides">No exercise-specific timers differ from the default.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System language</string>
     <string name="settings_language_spanish">Spanish</string>
@@ -505,6 +507,8 @@
     <string name="section_expand">Expand section</string>
     <string name="section_collapse">Collapse section</string>
     <string name="recovery_all_muscles">All muscles</string>
+    <string name="recovery_all_muscles_expand">Show all muscles</string>
+    <string name="recovery_all_muscles_collapse">Hide all muscles</string>
     <string name="recovery_history_title">Check-in history</string>
     <string name="recovery_history_empty">No check-ins recorded yet.</string>
     <string name="recovery_history_predicted">Predicted: %1$d %%</string>

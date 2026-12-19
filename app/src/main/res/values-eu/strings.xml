@@ -83,6 +83,8 @@
     <string name="settings_timers_auto_start">Atsedena automatikoki hasi</string>
     <string name="settings_timers_auto_start_subtitle">Serie bat osatzean, atsedenaren atzerako kontaketa hasten da.</string>
     <string name="settings_timers_no_rest">Tenporizadorerik gabe</string>
+    <string name="settings_timers_exercises">Ariketa bakoitzeko tenporizadore espezifikoak (%1$d)</string>
+    <string name="settings_timers_no_exercise_overrides">Ez dago lehenetsitik desberdina den tenporizadorerik.</string>
     <string name="settings_language">Hizkuntza</string>
     <string name="settings_language_system">Sistemaren hizkuntza</string>
     <string name="settings_language_spanish">Gaztelania</string>
@@ -505,6 +507,8 @@
     <string name="section_expand">Atala zabaldu</string>
     <string name="section_collapse">Atala tolestu</string>
     <string name="recovery_all_muscles">Muskulu guztiak</string>
+    <string name="recovery_all_muscles_expand">Erakutsi muskulu guztiak</string>
+    <string name="recovery_all_muscles_collapse">Ezkutatu muskulu guztiak</string>
     <string name="recovery_history_title">Check-in-en historia</string>
     <string name="recovery_history_empty">Oraindik ez dago check-in erregistrorik.</string>
     <string name="recovery_history_predicted">Aurreikusita: %1$d %%</string>

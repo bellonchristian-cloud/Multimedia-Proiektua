@@ -8,6 +8,7 @@ import eus.christian.myapplication.core.database.dao.ExerciseDao
 import eus.christian.myapplication.core.database.entity.ExerciseEntity
 import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
@@ -17,6 +18,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class ExerciseMusclePartUi(
@@ -36,12 +38,15 @@ data class ExerciseDetailUiState(
     val equipmentLabels: Map<String, String> = emptyMap(),
     val muscleLabels: Map<String, Map<String, String>> = emptyMap(),
     val targetLabels: Map<String, String> = emptyMap(),
+    val defaultRestSec: Int = 120,
+    val restOverrideSec: Int? = null,
 )
 
 @HiltViewModel
 class ExerciseDetailViewModel @Inject constructor(
     private val exerciseDao: ExerciseDao,
     private val taxonomy: Taxonomy,
+    private val preferences: AppPreferences,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val exerciseId: String = savedStateHandle.get<String>("exerciseId").orEmpty()
@@ -49,6 +54,16 @@ class ExerciseDetailViewModel @Inject constructor(
     val state: StateFlow<ExerciseDetailUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            combine(preferences.defaultRestSec, preferences.exerciseRestOverrides) { base, overrides ->
+                base to overrides[exerciseId]
+            }.collect { (base, overrideSec) ->
+                _state.value = _state.value.copy(
+                    defaultRestSec = base,
+                    restOverrideSec = overrideSec,
+                )
+            }
+        }
         viewModelScope.launch {
             val exercise = exerciseDao.getById(exerciseId)
             if (exercise == null) {
@@ -90,7 +105,7 @@ class ExerciseDetailViewModel @Inject constructor(
                     taxonomy.targetLabel(exercise.target, lang)
                 }
             }
-            _state.value = ExerciseDetailUiState(
+            _state.value = _state.value.copy(
                 loading = false,
                 exercise = exercise,
                 translations = translations,
@@ -101,6 +116,12 @@ class ExerciseDetailViewModel @Inject constructor(
                 muscleLabels = muscleLabels,
                 targetLabels = targetLabels,
             )
+        }
+    }
+
+    fun setExerciseRest(seconds: Int) {
+        viewModelScope.launch {
+            preferences.setExerciseRestOverride(exerciseId, seconds)
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -88,6 +89,7 @@ import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.feature.common.ConfirmDialog
+import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 import eus.christian.myapplication.feature.exercises.ExerciseThumbnail
 import eus.christian.myapplication.feature.plans.cardioTypeLabel
 import eus.christian.myapplication.feature.plans.intensityLabel
@@ -139,6 +141,7 @@ fun WorkoutScreen(
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var showCardioDialog by remember { mutableStateOf(false) }
     var showExerciseSheet by remember { mutableStateOf(false) }
+    var showExerciseTimerDialog by remember { mutableStateOf(false) }
     var showSetOptionsId by remember { mutableStateOf<String?>(null) }
     var showComparison by remember { mutableStateOf(false) }
     var showRirEditId by remember { mutableStateOf<String?>(null) }
@@ -612,6 +615,17 @@ fun WorkoutScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
+                                    IconButton(
+                                        onClick = { showExerciseTimerDialog = true },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Edit,
+                                            contentDescription = stringResource(R.string.session_rest_specific_title),
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
                                 } else {
                                     Text(
                                         text = stringResource(R.string.session_rest_no_timer),
@@ -871,6 +885,22 @@ fun WorkoutScreen(
             onConfirm = { type, distance, duration, hr, intensity, notes ->
                 viewModel.logCardio(type, distance, duration, hr, intensity, notes)
                 showCardioDialog = false
+            },
+        )
+    }
+    if (showExerciseTimerDialog && selected != null) {
+        ExerciseTimerDialog(
+            title = stringResource(R.string.session_rest_specific_title),
+            currentRestSec = selected.exercise.restSec,
+            baseRestSec = state.defaultRestSec,
+            onDismiss = { showExerciseTimerDialog = false },
+            onConfirm = { seconds ->
+                viewModel.updateExerciseRest(
+                    sessionExerciseId = selected.exercise.id,
+                    exerciseId = selected.exercise.exerciseId,
+                    seconds = seconds,
+                )
+                showExerciseTimerDialog = false
             },
         )
     }

@@ -103,6 +103,7 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
     }
     val overview = state.overview
     val selected = state.selectedMuscleId?.let { overview?.muscles?.get(it) }
+    var allMusclesExpanded by remember { mutableStateOf(false) }
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
     var historyExpanded by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DailyCheckinEntity?>(null) }
@@ -291,7 +292,29 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
         }
 
         Spacer(Modifier.height(18.dp))
-        SectionLabel(stringResource(R.string.recovery_all_muscles))
+        EmberCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .feedbackClick { allMusclesExpanded = !allMusclesExpanded },
+            padding = 12.dp,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.recovery_all_muscles),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = if (allMusclesExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = stringResource(
+                        if (allMusclesExpanded) R.string.recovery_all_muscles_collapse else R.string.recovery_all_muscles_expand,
+                    ),
+                    tint = colors.textSecondary,
+                )
+            }
+        }
+        if (allMusclesExpanded) {
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             muscleListSections.forEach { section ->
@@ -370,6 +393,7 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                     }
                 }
             }
+        }
         }
 
         Spacer(Modifier.height(18.dp))

@@ -20,7 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +39,12 @@ import eus.christian.myapplication.R
 import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.components.TextButton
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.feature.common.BackHeader
+import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -81,6 +85,7 @@ fun ExerciseDetailScreen(
     val primaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }
     val secondaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.SECONDARY }
     val stabilizerParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.STABILIZER }
+    var showTimerDialog by remember { mutableStateOf(false) }
     val steps = remember(translation?.instructionStepsJson) {
         val raw = translation?.instructionStepsJson?.takeIf { it.isNotBlank() && it != "[]" } ?: return@remember emptyList()
         runCatching {
@@ -166,6 +171,41 @@ fun ExerciseDetailScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
+        val effectiveRestSec = state.restOverrideSec ?: state.defaultRestSec
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel(stringResource(R.string.session_rest_specific_title))
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (effectiveRestSec > 0) {
+                            stringResource(R.string.session_rest_summary, effectiveRestSec)
+                        } else {
+                            stringResource(R.string.session_rest_no_timer)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showTimerDialog = true }) {
+                        Text(stringResource(R.string.common_edit))
+                    }
+                }
+                Text(
+                    text = if (state.restOverrideSec != null) {
+                        stringResource(R.string.session_rest_specific_title)
+                    } else {
+                        stringResource(R.string.session_rest_default_option, state.defaultRestSec)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 val instructions = translation?.instructions?.takeIf { it.isNotBlank() }
@@ -207,6 +247,18 @@ fun ExerciseDetailScreen(
             color = colors.textTertiary,
         )
         Spacer(Modifier.height(20.dp))
+    }
+    if (showTimerDialog) {
+        ExerciseTimerDialog(
+            title = stringResource(R.string.session_rest_specific_title),
+            currentRestSec = state.restOverrideSec ?: state.defaultRestSec,
+            baseRestSec = state.defaultRestSec,
+            onDismiss = { showTimerDialog = false },
+            onConfirm = { seconds ->
+                viewModel.setExerciseRest(seconds)
+                showTimerDialog = false
+            },
+        )
     }
 }
 
