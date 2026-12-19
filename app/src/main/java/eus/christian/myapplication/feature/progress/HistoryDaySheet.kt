@@ -1,7 +1,11 @@
 package eus.christian.myapplication.feature.progress
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,14 +42,20 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,6 +77,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private data class HistorySetDraft(
     val weightKg: Double?,
@@ -134,15 +146,59 @@ fun HistoryDaySheet(
 
     val colors = LocalExtendedColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var resetDragJob by remember { mutableStateOf<Job?>(null) }
+    val dismissThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val maxDragPx = LocalWindowInfo.current.containerSize.height.toFloat().coerceAtLeast(1f)
+    val dismissSheet: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onDismiss()
+        }
+    }
+    val resetDrag: () -> Unit = {
+        if (dragOffsetPx > 0f) {
+            resetDragJob = scope.launch {
+                animate(
+                    initialValue = dragOffsetPx,
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) { value, _ -> dragOffsetPx = value }
+            }
+        }
+    }
+    val handleDragEnd: () -> Unit = {
+        if (dragOffsetPx >= dismissThresholdPx) dismissSheet() else resetDrag()
+    }
+    val maxContentHeight = (LocalWindowInfo.current.containerDpSize.height * 0.85f - 36.dp)
+        .coerceAtLeast(200.dp)
     ModalBottomSheet(
+        modifier = Modifier.graphicsLayer { translationY = dragOffsetPx },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetGesturesEnabled = false,
+        dragHandle = {
+            HistorySheetHandle(
+                onDragStart = {
+                    resetDragJob?.cancel()
+                    resetDragJob = null
+                },
+                onDrag = { delta ->
+                    dragOffsetPx = (dragOffsetPx + delta).coerceIn(0f, maxDragPx)
+                },
+                onDragEnd = handleDragEnd,
+                onDragCancel = resetDrag,
+            )
+        },
         containerColor = colors.bgRaised,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxContentHeight)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
@@ -314,6 +370,41 @@ fun HistoryDaySheet(
 }
 
 @Composable
+private fun HistorySheetHandle(
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { onDragStart() },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        onDrag(dragAmount)
+                    },
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragCancel() },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(36.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(colors.textTertiary),
+        )
+    }
+}
+
+@Composable
 private fun HistoryLooseExercisePickerDialog(
     picker: HistoryExercisePickerState,
     onQueryChange: (String) -> Unit,
@@ -460,15 +551,59 @@ private fun ExerciseHistoryEditSheet(
         }
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var resetDragJob by remember { mutableStateOf<Job?>(null) }
+    val dismissThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val maxDragPx = LocalWindowInfo.current.containerSize.height.toFloat().coerceAtLeast(1f)
+    val dismissSheet: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onDismiss()
+        }
+    }
+    val resetDrag: () -> Unit = {
+        if (dragOffsetPx > 0f) {
+            resetDragJob = scope.launch {
+                animate(
+                    initialValue = dragOffsetPx,
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) { value, _ -> dragOffsetPx = value }
+            }
+        }
+    }
+    val handleDragEnd: () -> Unit = {
+        if (dragOffsetPx >= dismissThresholdPx) dismissSheet() else resetDrag()
+    }
+    val maxContentHeight = (LocalWindowInfo.current.containerDpSize.height * 0.85f - 36.dp)
+        .coerceAtLeast(200.dp)
     ModalBottomSheet(
+        modifier = Modifier.graphicsLayer { translationY = dragOffsetPx },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         sheetGesturesEnabled = false,
+        dragHandle = {
+            HistorySheetHandle(
+                onDragStart = {
+                    resetDragJob?.cancel()
+                    resetDragJob = null
+                },
+                onDrag = { delta ->
+                    dragOffsetPx = (dragOffsetPx + delta).coerceIn(0f, maxDragPx)
+                },
+                onDragEnd = handleDragEnd,
+                onDragCancel = resetDrag,
+            )
+        },
         containerColor = colors.bgRaised,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxContentHeight)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
