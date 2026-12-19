@@ -291,6 +291,19 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
+    fun uncompleteSet(
+        setId: String,
+        weightKg: Double?,
+        reps: Int?,
+        rir: Int?,
+        notes: String? = null,
+    ) {
+        viewModelScope.launch {
+            workoutRepository.logSet(setId, weightKg, reps, rir, completed = false, now = clock.now(), notes = notes)
+            refreshDetail()
+        }
+    }
+
     fun updateSetOptions(
         setId: String,
         setType: SetType,

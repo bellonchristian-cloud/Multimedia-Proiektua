@@ -469,14 +469,24 @@ fun WorkoutScreen(
                                 onDraftChange = { drafts[setData.set.id] = it },
                                 onOpenOptions = { showSetOptionsId = setData.set.id },
                                 onComplete = {
-                                    viewModel.completeSet(
-                                        setId = setData.set.id,
-                                        weightKg = draft.weightKg,
-                                        reps = draft.reps,
-                                        rir = draft.rir,
-                                        restSec = setData.set.restSec ?: selected.exercise.restSec,
-                                        notes = draft.notes,
-                                    )
+                                    if (setData.log?.completed == true) {
+                                        viewModel.uncompleteSet(
+                                            setId = setData.set.id,
+                                            weightKg = draft.weightKg,
+                                            reps = draft.reps,
+                                            rir = draft.rir,
+                                            notes = draft.notes,
+                                        )
+                                    } else {
+                                        viewModel.completeSet(
+                                            setId = setData.set.id,
+                                            weightKg = draft.weightKg,
+                                            reps = draft.reps,
+                                            rir = draft.rir,
+                                            restSec = setData.set.restSec ?: selected.exercise.restSec,
+                                            notes = draft.notes,
+                                        )
+                                    }
                                 },
                             )
                         }

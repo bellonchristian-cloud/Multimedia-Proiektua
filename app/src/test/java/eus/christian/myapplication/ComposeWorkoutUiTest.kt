@@ -27,6 +27,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -150,6 +151,17 @@ class ComposeWorkoutUiTest {
         assertEquals(8, log?.reps)
         assertEquals(2, log?.rir)
         assertTrue(viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true)
+
+        // Pulsar de nuevo el tick desmarca la serie como hecha.
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        composeRule.waitUntilIdle {
+            viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == false
+        }
+        assertFalse(database.workoutDao().getSetLog(setId)?.completed == true)
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        composeRule.waitUntilIdle {
+            viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true
+        }
 
         composeRule.onAllNodesWithContentDescription("Opciones de la serie")[0].performClick()
         composeRule.waitUntilIdle { composeRule.onAllNodesWithContentDescription("Opciones de la serie").fetchSemanticsNodes().isNotEmpty() }
