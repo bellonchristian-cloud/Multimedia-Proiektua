@@ -28,6 +28,7 @@ import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.engine.MuscleEffectiveSetEngine
 import eus.christian.myapplication.domain.engine.MuscleSetShare
 import eus.christian.myapplication.domain.engine.MuscleVolumeEngine
+import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.engine.ConsistencyEngine
 import eus.christian.myapplication.domain.engine.CycleEngine
@@ -388,7 +389,11 @@ class ProgressViewModel @Inject constructor(
                     val totalReps = if (it.isPerSide) left + right else left
                     MuscleVolumeEngine.VolumeSet(
                         exerciseId = it.exerciseId,
-                        weightKg = it.weightKg,
+                        weightKg = BodyWeightLoad.effectiveWeightKg(
+                            enteredWeightKg = it.weightKg,
+                            bodyWeightKg = bodyWeight,
+                            isBodyWeight = BodyWeightLoad.isBodyWeightExercise(it.equipment),
+                        ),
                         reps = totalReps,
                         isPerSide = false,
                     )
@@ -721,27 +726,35 @@ class ProgressViewModel @Inject constructor(
     }
 
     private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail {
+        val bodyWeightKg = profileDao.getWeightHistory().firstOrNull()?.weightKg
         val sessions = workoutRepository.getCompletedSessionsForDate(date).mapNotNull { session ->
             val detail = workoutRepository.getSessionDetail(session.id) ?: return@mapNotNull null
+            val bodyWeightByExercise = detail.exercises.associate { item ->
+                item.exercise.exerciseId to BodyWeightLoad.isBodyWeightExercise(
+                    exerciseDao.getById(item.exercise.exerciseId)?.equipment,
+                )
+            }
             val exercises = detail.exercises.map { item ->
                 DayHistoryExercise(
                     sessionExerciseId = item.exercise.id,
                     exerciseId = item.exercise.exerciseId,
                     displayName = item.displayName,
                     sets = item.sets,
+                    isBodyWeight = bodyWeightByExercise[item.exercise.exerciseId] == true,
                 )
             }
             val completedSets = detail.exercises.sumOf { item ->
                 item.sets.count { it.log?.completed == true && it.set.setType != SetType.WARMUP }
             }
             val volume = detail.exercises.sumOf { item ->
+                val isBodyWeight = bodyWeightByExercise[item.exercise.exerciseId] == true
                 item.sets.sumOf { setData ->
                     val log = setData.log
                     if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
                         val left = log.reps ?: 0
                         val right = log.repsRight ?: left
                         val totalReps = if (setData.set.isPerSide) left + right else left
-                        (log.weightKg ?: 0.0) * totalReps
+                        BodyWeightLoad.effectiveWeightKg(log.weightKg, bodyWeightKg, isBodyWeight) * totalReps
                     } else {
                         0.0
                     }

@@ -294,6 +294,8 @@
     <string name="set_rep_min">Repeticiones mínimas</string>
     <string name="set_rep_max">Repeticiones máximas</string>
     <string name="set_target_weight">Peso objetivo (kg)</string>
+    <string name="set_target_added_weight">Lastre objetivo (kg)</string>
+    <string name="set_added_weight_short">lastre %1$s kg</string>
     <string name="set_target_rir">RIR objetivo</string>
     <string name="set_rest_seconds">Descanso (segundos)</string>
 
@@ -321,6 +323,7 @@
     <string name="workout_no_session">No hay sesión activa</string>
     <string name="workout_no_session_body">Inicia una sesión desde Inicio o crea un plan y activa el día de hoy.</string>
     <string name="workout_col_weight">Peso</string>
+    <string name="workout_lastre">Lastre</string>
     <string name="workout_col_reps">Reps</string>
     <string name="workout_col_rir">RIR</string>
     <string name="workout_generic_rir">RIR general</string>
@@ -392,6 +395,9 @@
     <string name="workout_no_results">Sin resultados</string>
     <string name="workout_pick_hint">Elige un ejercicio del catálogo</string>
     <string name="workout_col_weight_kg">PESO (KG)</string>
+    <string name="workout_col_added_weight_kg">LASTRE (KG)</string>
+    <string name="workout_bodyweight_base_hint">Peso corporal base: %1$s kg. El peso que introduzcas es lastre.</string>
+    <string name="workout_bodyweight_no_base_hint">Configura tu peso corporal para usarlo como base. El peso que introduzcas es lastre.</string>
     <string name="workout_set_options">Opciones de la serie</string>
     <string name="workout_rest_change">Cambiar</string>
     <string name="workout_comparison_title">Frente a tu última sesión</string>
@@ -435,6 +441,7 @@
     <string name="history_rir_label">RIR</string>
     <string name="history_edit_reps_title">Repeticiones</string>
     <string name="history_edit_weight_title">Peso (kg)</string>
+    <string name="history_edit_added_weight_title">Lastre (kg)</string>
     <string name="history_edit_rir_title">RIR</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes siguiente</string>

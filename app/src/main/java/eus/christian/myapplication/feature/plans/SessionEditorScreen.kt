@@ -174,7 +174,13 @@ fun SessionEditorScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.set_reps_range, planSet.repMin, planSet.repMax) +
-                                            (planSet.targetWeightKg?.let { " · $it kg" } ?: "") +
+                                            (planSet.targetWeightKg?.let {
+                                                if (item.isBodyWeight) {
+                                                    " · " + stringResource(R.string.set_added_weight_short, it.toString())
+                                                } else {
+                                                    " · $it kg"
+                                                }
+                                            } ?: "") +
                                             (planSet.targetRir?.let { " · RIR $it" } ?: "") +
                                             (if (planSet.isWarmup) " · ${stringResource(R.string.set_warmup)}" else "") +
                                             (if (planSet.isPerSide) " · ${stringResource(R.string.set_per_side)}" else ""),
@@ -310,9 +316,13 @@ fun SessionEditorScreen(
             repMin = 8,
             repMax = 12,
         )
+        val isBodyWeightExercise = state.exercises
+            .firstOrNull { it.exercise.id == planExerciseId }
+            ?.isBodyWeight == true
         SetDialog(
             initial = initial,
             isNew = targetSet == null,
+            isBodyWeight = isBodyWeightExercise,
             onDismiss = {
                 setDialogTarget = null
                 setDialogPlanExerciseId = null
@@ -425,6 +435,7 @@ private fun CardioTemplateRow(template: CardioTemplateEntity, onDelete: () -> Un
 private fun SetDialog(
     initial: PlanSetEntity,
     isNew: Boolean,
+    isBodyWeight: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (PlanSetEntity) -> Unit,
 ) {
@@ -463,7 +474,13 @@ private fun SetDialog(
                 OutlinedTextField(
                     value = weight,
                     onValueChange = { weight = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                    label = { Text(stringResource(R.string.set_target_weight)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isBodyWeight) R.string.set_target_added_weight else R.string.set_target_weight,
+                            ),
+                        )
+                    },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

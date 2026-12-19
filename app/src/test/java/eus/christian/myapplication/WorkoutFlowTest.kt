@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.AppDatabase
+import eus.christian.myapplication.core.database.entity.BodyWeightLogEntity
 import eus.christian.myapplication.core.database.entity.ExerciseEntity
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.data.repository.PlanRepositoryImpl
@@ -415,6 +416,61 @@ class WorkoutFlowTest {
         val last = workouts.getLastExercisePerformance("ex1").single()
         assertEquals(8, last.reps)
         assertEquals(10, last.repsRight)
+    }
+
+    @Test
+    fun bodyWeightExerciseUsesProfileWeightAsBaseAndEnteredWeightAsAddedLoad() = runBlocking {
+        seedExercise()
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "bw1",
+                    nameOriginal = "pull-up",
+                    category = "back",
+                    bodyPart = "back",
+                    equipment = "body weight",
+                    target = "lats",
+                ),
+            ),
+        )
+        database.profileDao().insertBodyWeight(
+            BodyWeightLogEntity(
+                id = "w1",
+                measuredAt = clock.now(),
+                localDate = clock.today(),
+                weightKg = 80.0,
+            ),
+        )
+        val planId = plans.createPlan("Pull", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Tirón", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "bw1")
+        plans.updateSet(
+            plans.getPlanSets(planExerciseId).first().copy(repMin = 10, repMax = 10, targetWeightKg = 5.0),
+        )
+        plans.setScheduleDay(planId, clock.today().dayOfWeek.value, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val setId = workouts.getSessionDetail(runId)!!.exercises.single().sets.first().set.id
+
+        workouts.logSet(setId, 5.0, 10, 2, completed = true, now = clock.now())
+
+        assertEquals(5.0, database.workoutDao().getSetLog(setId)?.weightKg)
+        val prs = database.progressDao().getPrsForExercise("bw1")
+        val maxWeight = prs.first { it.type == PrType.MAX_WEIGHT }
+        assertEquals(85.0, maxWeight.value, 0.001)
+        assertEquals(85.0, maxWeight.weightKg, 0.001)
+        val maxReps = prs.first { it.type == PrType.MAX_REPS }
+        assertEquals(85.0, maxReps.weightKg, 0.001)
+        assertEquals(850.0, database.workoutDao().totalVolumeKg(), 0.001)
+        assertEquals(850.0, database.workoutDao().volumeKgForSession(runId), 0.001)
+
+        workouts.finishSession(runId, today, clock.now())
+        assertEquals(850.0, database.workoutDao().volumeKgBetween(today, today), 0.001)
+        val volumeRow = database.workoutDao().getVolumeSetRows().single()
+        assertEquals("body weight", volumeRow.equipment)
+        assertEquals(850.0, workouts.getSessionVolumeComparison(runId).currentKg, 0.001)
     }
 
     @Test

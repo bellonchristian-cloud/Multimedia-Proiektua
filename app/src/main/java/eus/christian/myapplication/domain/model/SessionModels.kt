@@ -37,6 +37,7 @@ data class ExerciseChoice(
     val gifAsset: String,
     val target: String,
     val primaryMuscleId: String?,
+    val equipment: String = "",
 )
 
 data class LastPerformanceSet(

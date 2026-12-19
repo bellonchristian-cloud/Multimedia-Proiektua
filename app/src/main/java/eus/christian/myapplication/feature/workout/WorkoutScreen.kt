@@ -72,6 +72,7 @@ import coil3.compose.AsyncImage
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.database.entity.CardioLogEntity
 import eus.christian.myapplication.domain.model.ExerciseChoice
+import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.model.LastPerformanceSet
 import eus.christian.myapplication.domain.model.SessionExerciseData
 import eus.christian.myapplication.domain.model.SessionSetData
@@ -208,6 +209,7 @@ fun WorkoutScreen(
         ?: exercises.firstOrNull()
     val selectedIndex = exercises.indexOfFirst { it.exercise.id == selected?.exercise?.id }
     val selectedInfo = selected?.let { state.exerciseInfo[it.exercise.exerciseId] }
+    val selectedIsBodyWeight = BodyWeightLoad.isBodyWeightExercise(selectedInfo?.equipment)
     val activeSet = selected?.sets?.firstOrNull { it.log?.completed != true }
     val session = detail.session
 
@@ -331,11 +333,19 @@ fun WorkoutScreen(
                 )
                 Text(
                     text = formatWeight(detail.exercises.sumOf { ex ->
+                        val isBodyWeight = BodyWeightLoad.isBodyWeightExercise(
+                            state.exerciseInfo[ex.exercise.exerciseId]?.equipment,
+                        )
                         ex.sets.sumOf { s ->
                             if (s.log?.completed == true && s.set.setType != SetType.WARMUP) {
                                 val left = s.log.reps ?: 0
                                 val right = s.log.repsRight ?: left
-                                (s.log.weightKg ?: 0.0) * if (s.set.isPerSide) left + right else left
+                                val effectiveWeight = BodyWeightLoad.effectiveWeightKg(
+                                    enteredWeightKg = s.log.weightKg,
+                                    bodyWeightKg = state.bodyWeightKg,
+                                    isBodyWeight = isBodyWeight,
+                                )
+                                effectiveWeight * if (s.set.isPerSide) left + right else left
                             } else {
                                 0.0
                             }
@@ -419,18 +429,29 @@ fun WorkoutScreen(
                 val last = state.lastPerformance[selected.exercise.exerciseId].orEmpty()
                 if (last.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.workout_last_prefix) + " " + formatLastPerformance(last),
+                        text = stringResource(R.string.workout_last_prefix) + " " +
+                            formatLastPerformance(last, selectedIsBodyWeight, state.bodyWeightKg),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
                     Spacer(Modifier.height(2.dp))
                 }
-                val nextText = nextTargetText(selected, last)
+                val nextText = nextTargetText(selected, last, selectedIsBodyWeight, state.bodyWeightKg)
                 if (nextText != null) {
                     Text(
                         text = stringResource(R.string.workout_next_prefix) + " " + nextText,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.accent,
+                    )
+                }
+                if (selectedIsBodyWeight) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = state.bodyWeightKg?.let {
+                            stringResource(R.string.workout_bodyweight_base_hint, formatWeight(it))
+                        } ?: stringResource(R.string.workout_bodyweight_no_base_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -510,7 +531,13 @@ fun WorkoutScreen(
                                     textAlign = TextAlign.Center,
                                 )
                                 Text(
-                                    stringResource(R.string.workout_col_weight_kg),
+                                    stringResource(
+                                        if (selectedIsBodyWeight) {
+                                            R.string.workout_col_added_weight_kg
+                                        } else {
+                                            R.string.workout_col_weight_kg
+                                        },
+                                    ),
                                     modifier = Modifier.weight(1.15f),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary,
@@ -531,6 +558,7 @@ fun WorkoutScreen(
                                 setData = setData,
                                 drafts = drafts,
                                 isActive = setData.set.id == activeSet?.set?.id,
+                                isBodyWeight = selectedIsBodyWeight,
                                 onDraftChange = { drafts[setData.set.id] = it },
                                 onOpenOptions = { showSetOptionsId = setData.set.id },
                                 onOpenRir = { showRirEditId = setData.set.id },
@@ -832,6 +860,7 @@ private fun WorkoutSetRow(
     setData: SessionSetData,
     drafts: Map<String, WorkoutSetDraft>,
     isActive: Boolean,
+    isBodyWeight: Boolean,
     onDraftChange: (WorkoutSetDraft) -> Unit,
     onOpenOptions: () -> Unit,
     onOpenRir: () -> Unit,
@@ -944,7 +973,11 @@ private fun WorkoutSetRow(
                     )
                 }
                 Column(modifier = Modifier.weight(1.15f)) {
-                    SetStepperLabel(stringResource(R.string.workout_col_weight))
+                    SetStepperLabel(
+                        stringResource(
+                            if (isBodyWeight) R.string.workout_lastre else R.string.workout_col_weight,
+                        ),
+                    )
                     StepStepper(
                         value = formatWeight(draft.weightKg ?: 0.0),
                         onMinus = decrementWeight,
@@ -1747,30 +1780,47 @@ private fun formatWeight(value: Double?): String {
     }
 }
 
-private fun formatLastPerformance(last: List<LastPerformanceSet>): String =
+private fun formatLastPerformance(
+    last: List<LastPerformanceSet>,
+    isBodyWeight: Boolean,
+    bodyWeightKg: Double?,
+): String =
     last.joinToString(" · ") { set ->
         val reps = if (set.repsRight != null) {
             "${set.reps ?: 0}/${set.repsRight}"
         } else {
             "${set.reps ?: 0}"
         }
-        "${formatWeight(set.weightKg)}×$reps"
+        val weight = BodyWeightLoad.effectiveWeightKg(set.weightKg, bodyWeightKg, isBodyWeight)
+        "${formatWeight(weight)}×$reps"
     }
 
 @Composable
-private fun nextTargetText(selected: SessionExerciseData, last: List<LastPerformanceSet>): String? {
+private fun nextTargetText(
+    selected: SessionExerciseData,
+    last: List<LastPerformanceSet>,
+    isBodyWeight: Boolean,
+    bodyWeightKg: Double?,
+): String? {
     val working = selected.sets.filter { it.set.setType != SetType.WARMUP }
     val first = working.firstOrNull() ?: selected.sets.firstOrNull() ?: return null
     val weight = first.set.targetWeightKg
     val reps = working.take(4).joinToString("/") { (it.set.repMax).toString() }
     if (last.isEmpty()) {
         val base = buildString {
-            if (weight != null) append("${formatWeight(weight)} kg × ")
+            if (weight != null) {
+                val effectiveWeight = BodyWeightLoad.effectiveWeightKg(weight, bodyWeightKg, isBodyWeight)
+                append("${formatWeight(effectiveWeight)} kg × ")
+            }
             append(reps)
         }
         return base.takeIf { it.isNotBlank() }
     }
-    val lastWeight = last.maxOfOrNull { it.weightKg ?: 0.0 } ?: 0.0
+    val lastWeight = BodyWeightLoad.effectiveWeightKg(
+        enteredWeightKg = last.maxOfOrNull { it.weightKg ?: 0.0 } ?: 0.0,
+        bodyWeightKg = bodyWeightKg,
+        isBodyWeight = isBodyWeight,
+    )
     val lastTopReps = last.maxOfOrNull { it.reps ?: 0 } ?: 0
     return "${formatWeight(lastWeight)} kg × ${reps.ifBlank { (lastTopReps + 1).toString() }} · " +
         stringResource(R.string.workout_next_same_weight)

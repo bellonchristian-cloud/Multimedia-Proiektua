@@ -20,6 +20,7 @@ import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.data.AchievementEvaluator
+import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.engine.PrCalculator
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.ExerciseChoice
@@ -707,6 +708,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                 gifAsset = row.exercise.gifAsset,
                 target = row.exercise.target,
                 primaryMuscleId = row.primaryMuscleId,
+                equipment = row.exercise.equipment,
             )
         }
     }
@@ -725,6 +727,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             gifAsset = exercise.gifAsset,
             target = exercise.target,
             primaryMuscleId = primary,
+            equipment = exercise.equipment,
         )
     }
 
@@ -765,9 +768,17 @@ class WorkoutRepositoryImpl @Inject constructor(
         if (set.isWarmup) return
         val sessionExercise = workoutDao.getSessionExercise(set.sessionExerciseId) ?: return
         val exerciseId = sessionExercise.exerciseId
-        val weight = log.weightKg ?: return
         val rawReps = log.reps ?: return
         val reps = if (set.isPerSide) minOf(rawReps, log.repsRight ?: rawReps) else rawReps
+        val exercise = exerciseDao.getById(exerciseId)
+        val isBodyWeight = BodyWeightLoad.isBodyWeightExercise(exercise?.equipment)
+        if (!isBodyWeight && log.weightKg == null) return
+        val bodyWeightKg = if (isBodyWeight) {
+            database.profileDao().getWeightHistory().firstOrNull()?.weightKg
+        } else {
+            null
+        }
+        val weight = BodyWeightLoad.effectiveWeightKg(log.weightKg, bodyWeightKg, isBodyWeight)
         if (weight <= 0.0 || reps <= 0) return
         val progressDao = database.progressDao()
         val existingPrs = progressDao.getPrsForExercise(exerciseId)

@@ -15,6 +15,7 @@ import eus.christian.myapplication.core.database.entity.PlanSetEntity
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.util.TextNormalizer
+import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.repository.PlanRepository
@@ -35,6 +36,7 @@ data class PlanExerciseUi(
     val exercise: PlanExerciseEntity,
     val name: String,
     val sets: List<PlanSetEntity>,
+    val isBodyWeight: Boolean = false,
 )
 
 data class SessionEditorUiState(
@@ -83,6 +85,7 @@ class SessionEditorViewModel @Inject constructor(
                     translated ?: exercise?.nameOriginal ?: planExercise.exerciseId,
                 ),
                 sets = planRepository.getPlanSets(planExercise.id),
+                isBodyWeight = BodyWeightLoad.isBodyWeightExercise(exercise?.equipment),
             )
         }
         return SessionEditorUiState(

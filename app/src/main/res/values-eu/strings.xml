@@ -294,6 +294,8 @@
     <string name="set_rep_min">Gutxieneko errepikapenak</string>
     <string name="set_rep_max">Gehieneko errepikapenak</string>
     <string name="set_target_weight">Helburuko pisua (kg)</string>
+    <string name="set_target_added_weight">Helburuko pisua gehigarria (kg)</string>
+    <string name="set_added_weight_short">gehigarria %1$s kg</string>
     <string name="set_target_rir">Helburuko RIR</string>
     <string name="set_rest_seconds">Atsedena (segundoak)</string>
 
@@ -321,6 +323,7 @@
     <string name="workout_no_session">Ez dago saio aktiborik</string>
     <string name="workout_no_session_body">Hasi saio bat Hasieratik edo sortu plan bat eta aktibatu gaurko eguna.</string>
     <string name="workout_col_weight">Pisua</string>
+    <string name="workout_lastre">Gehigarria</string>
     <string name="workout_col_reps">Errep.</string>
     <string name="workout_col_rir">RIR</string>
     <string name="workout_generic_rir">RIR orokorra</string>
@@ -392,6 +395,9 @@
     <string name="workout_no_results">Emaitzarik ez</string>
     <string name="workout_pick_hint">Aukeratu katalogoko ariketa bat</string>
     <string name="workout_col_weight_kg">PISUA (KG)</string>
+    <string name="workout_col_added_weight_kg">GEHIGARRIA (KG)</string>
+    <string name="workout_bodyweight_base_hint">Oinarrizko gorputz-pisua: %1$s kg. Sartzen duzun pisua gehigarria da.</string>
+    <string name="workout_bodyweight_no_base_hint">Konfiguratu zure gorputz-pisua oinarri gisa erabiltzeko. Sartzen duzun pisua gehigarria da.</string>
     <string name="workout_set_options">Seriearen aukerak</string>
     <string name="workout_rest_change">Aldatu</string>
     <string name="workout_comparison_title">Azken saioaren aurrean</string>
@@ -435,6 +441,7 @@
     <string name="history_rir_label">RIR</string>
     <string name="history_edit_reps_title">Errepikapenak</string>
     <string name="history_edit_weight_title">Pisua (kg)</string>
+    <string name="history_edit_added_weight_title">Pisua gehigarria (kg)</string>
     <string name="history_edit_rir_title">RIR</string>
     <string name="calendar_previous_month">Aurreko hilabetea</string>
     <string name="calendar_next_month">Hurrengo hilabetea</string>

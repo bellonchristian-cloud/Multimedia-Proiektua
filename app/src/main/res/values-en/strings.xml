@@ -294,6 +294,8 @@
     <string name="set_rep_min">Minimum reps</string>
     <string name="set_rep_max">Maximum reps</string>
     <string name="set_target_weight">Target weight (kg)</string>
+    <string name="set_target_added_weight">Target added weight (kg)</string>
+    <string name="set_added_weight_short">added %1$s kg</string>
     <string name="set_target_rir">Target RIR</string>
     <string name="set_rest_seconds">Rest (seconds)</string>
 
@@ -321,6 +323,7 @@
     <string name="workout_no_session">No active session</string>
     <string name="workout_no_session_body">Start a session from Home, or create a plan and activate today.</string>
     <string name="workout_col_weight">Weight</string>
+    <string name="workout_lastre">Added</string>
     <string name="workout_col_reps">Reps</string>
     <string name="workout_col_rir">RIR</string>
     <string name="workout_generic_rir">Overall RIR</string>
@@ -392,6 +395,9 @@
     <string name="workout_no_results">No results</string>
     <string name="workout_pick_hint">Pick an exercise from the catalog</string>
     <string name="workout_col_weight_kg">WEIGHT (KG)</string>
+    <string name="workout_col_added_weight_kg">ADDED (KG)</string>
+    <string name="workout_bodyweight_base_hint">Base body weight: %1$s kg. The weight you enter is added load.</string>
+    <string name="workout_bodyweight_no_base_hint">Set your body weight to use it as a base. The weight you enter is added load.</string>
     <string name="workout_set_options">Set options</string>
     <string name="workout_rest_change">Change</string>
     <string name="workout_comparison_title">Compared to your last session</string>
@@ -435,6 +441,7 @@
     <string name="history_rir_label">RIR</string>
     <string name="history_edit_reps_title">Reps</string>
     <string name="history_edit_weight_title">Weight (kg)</string>
+    <string name="history_edit_added_weight_title">Added weight (kg)</string>
     <string name="history_edit_rir_title">RIR</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>

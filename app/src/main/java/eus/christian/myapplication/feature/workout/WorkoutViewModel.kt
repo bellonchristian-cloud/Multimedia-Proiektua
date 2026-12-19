@@ -58,6 +58,7 @@ data class WorkoutUiState(
     val exerciseChoices: List<ExerciseChoice> = emptyList(),
     val exerciseSearchLoading: Boolean = false,
     val comparison: SessionVolumeComparison? = null,
+    val bodyWeightKg: Double? = null,
     val error: String? = null,
 )
 
@@ -81,6 +82,11 @@ class WorkoutViewModel @Inject constructor(
     init {
         loadOrStart()
         observeTimerState()
+        viewModelScope.launch {
+            profileDao.observeLatestWeight().collect { log ->
+                _state.update { it.copy(bodyWeightKg = log?.weightKg) }
+            }
+        }
     }
 
     private fun tickerFlow() = flow {
@@ -151,17 +157,26 @@ class WorkoutViewModel @Inject constructor(
                 if (active == null) {
                     preferences.clearWorkoutSnapshot()
                     WorkoutTimerService.stop(context)
-                    _state.value = WorkoutUiState(loading = false, detail = null)
+                    _state.update {
+                        WorkoutUiState(
+                            loading = false,
+                            detail = null,
+                            bodyWeightKg = it.bodyWeightKg,
+                        )
+                    }
                     return@runCatching
                 }
                 SessionReminderWorker.cancelNotification(context)
                 val detail = workoutRepository.getSessionDetail(active.id)
                 val firstExerciseId = detail?.exercises?.firstOrNull()?.exercise?.id
-                _state.value = WorkoutUiState(
-                    loading = false,
-                    detail = detail,
-                    selectedExerciseId = firstExerciseId,
-                )
+                _state.update {
+                    WorkoutUiState(
+                        loading = false,
+                        detail = detail,
+                        selectedExerciseId = firstExerciseId,
+                        bodyWeightKg = it.bodyWeightKg,
+                    )
+                }
                 ensureExerciseMetadata(detail)
                 syncWorkoutSnapshot(detail, firstExerciseId)
                 if (preferences.workoutNotificationsEnabled.first()) {
@@ -171,7 +186,13 @@ class WorkoutViewModel @Inject constructor(
                 }
                 loadComparison(active.id)
             }.onFailure { error ->
-                _state.value = WorkoutUiState(loading = false, error = error.message ?: "Error")
+                _state.update {
+                    WorkoutUiState(
+                        loading = false,
+                        error = error.message ?: "Error",
+                        bodyWeightKg = it.bodyWeightKg,
+                    )
+                }
             }
         }
     }

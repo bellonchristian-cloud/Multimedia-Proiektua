@@ -36,6 +36,7 @@ data class VolumeSetRow(
     val reps: Int?,
     val repsRight: Int?,
     val isPerSide: Boolean,
+    val equipment: String? = null,
 )
 
 data class CompletedWorkingSetRow(
@@ -214,12 +215,20 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
-            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
-            ELSE COALESCE(l.reps, 0)
-        END), 0)
+        SELECT COALESCE(SUM(
+            (COALESCE(l.weightKg, 0) + CASE
+                WHEN LOWER(TRIM(COALESCE(e.equipment, ''))) IN ('body weight', 'bodyweight')
+                THEN COALESCE((SELECT w.weightKg FROM body_weight_log w ORDER BY w.measuredAt DESC LIMIT 1), 0)
+                ELSE 0
+            END) * CASE
+                WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+                ELSE COALESCE(l.reps, 0)
+            END
+        ), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
         WHERE l.completed = 1 AND s.isWarmup = 0
         """,
     )
@@ -231,10 +240,12 @@ interface WorkoutDao {
                l.weightKg AS weightKg,
                l.reps AS reps,
                l.repsRight AS repsRight,
-               s.isPerSide AS isPerSide
+               s.isPerSide AS isPerSide,
+               e.equipment AS equipment
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
         """,
@@ -257,13 +268,20 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
-            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
-            ELSE COALESCE(l.reps, 0)
-        END), 0)
+        SELECT COALESCE(SUM(
+            (COALESCE(l.weightKg, 0) + CASE
+                WHEN LOWER(TRIM(COALESCE(e.equipment, ''))) IN ('body weight', 'bodyweight')
+                THEN COALESCE((SELECT w.weightKg FROM body_weight_log w ORDER BY w.measuredAt DESC LIMIT 1), 0)
+                ELSE 0
+            END) * CASE
+                WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+                ELSE COALESCE(l.reps, 0)
+            END
+        ), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
         WHERE l.completed = 1 AND s.isWarmup = 0
           AND ws.status = 'COMPLETED' AND ws.localDate BETWEEN :from AND :to
@@ -342,13 +360,20 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
-            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
-            ELSE COALESCE(l.reps, 0)
-        END), 0)
+        SELECT COALESCE(SUM(
+            (COALESCE(l.weightKg, 0) + CASE
+                WHEN LOWER(TRIM(COALESCE(e.equipment, ''))) IN ('body weight', 'bodyweight')
+                THEN COALESCE((SELECT w.weightKg FROM body_weight_log w ORDER BY w.measuredAt DESC LIMIT 1), 0)
+                ELSE 0
+            END) * CASE
+                WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+                ELSE COALESCE(l.reps, 0)
+            END
+        ), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.id = :sessionId
         """,

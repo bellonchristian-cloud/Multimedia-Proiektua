@@ -22,6 +22,7 @@ data class DayHistoryExercise(
     val exerciseId: String,
     val displayName: String,
     val sets: List<SessionSetData>,
+    val isBodyWeight: Boolean = false,
 )
 
 data class DayHistorySession(

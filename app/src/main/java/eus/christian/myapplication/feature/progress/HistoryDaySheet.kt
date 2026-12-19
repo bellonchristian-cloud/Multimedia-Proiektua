@@ -57,6 +57,7 @@ import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.model.SessionSetData
 import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.feature.common.ConfirmDialog
@@ -89,6 +90,7 @@ fun HistoryDaySheet(
     day: DayHistoryDetail,
     canRepeat: Boolean,
     canAddLooseSet: Boolean,
+    bodyWeightKg: Double?,
     picker: HistoryExercisePickerState,
     locale: Locale,
     onDismiss: () -> Unit,
@@ -111,6 +113,7 @@ fun HistoryDaySheet(
     if (editingExercise != null) {
         ExerciseHistoryEditSheet(
             exercise = editingExercise,
+            bodyWeightKg = bodyWeightKg,
             onSetChange = {},
             onDeleteSet = onDeleteSet,
             onAddSet = { onAddSet(editingExercise.sessionExerciseId) },
@@ -242,7 +245,7 @@ fun HistoryDaySheet(
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = setSummary(exercise.sets),
+                                text = setSummary(exercise.sets, exercise.isBodyWeight, bodyWeightKg),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(start = 18.dp),
@@ -419,6 +422,7 @@ private fun HistoryStat(
 @Composable
 private fun ExerciseHistoryEditSheet(
     exercise: DayHistoryExercise,
+    bodyWeightKg: Double?,
     onSetChange: () -> Unit,
     onDeleteSet: (String) -> Unit,
     onAddSet: () -> Unit,
@@ -461,6 +465,16 @@ private fun ExerciseHistoryEditSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
+            if (exercise.isBodyWeight) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = bodyWeightKg?.let {
+                        stringResource(R.string.workout_bodyweight_base_hint, formatWeight(it))
+                    } ?: stringResource(R.string.workout_bodyweight_no_base_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             exercise.sets.forEach { setData ->
                 val draft = drafts[setData.set.id] ?: defaultHistoryDraft(setData)
@@ -563,7 +577,15 @@ private fun ExerciseHistoryEditSheet(
                     val rightReps = draft.repsRight ?: leftReps
                     val weightEditor: @Composable () -> Unit = {
                         Column(modifier = Modifier.weight(1.1f)) {
-                            HistoryFieldLabel(stringResource(R.string.workout_col_weight_kg))
+                            HistoryFieldLabel(
+                                stringResource(
+                                    if (exercise.isBodyWeight) {
+                                        R.string.workout_col_added_weight_kg
+                                    } else {
+                                        R.string.workout_col_weight_kg
+                                    },
+                                ),
+                            )
                             HistoryStepStepper(
                                 value = formatWeight(draft.weightKg ?: 0.0),
                                 onMinus = {
@@ -778,6 +800,11 @@ private fun ExerciseHistoryEditSheet(
     editTarget?.let { target ->
         HistoryValueDialog(
             edit = target,
+            weightTitle = if (exercise.isBodyWeight) {
+                R.string.history_edit_added_weight_title
+            } else {
+                R.string.history_edit_weight_title
+            },
             onDismiss = { editTarget = null },
             onConfirm = { raw ->
                 val current = drafts[target.setId]
@@ -874,6 +901,7 @@ private fun historySetTypeColor(type: SetType): Color {
 @Composable
 private fun HistoryValueDialog(
     edit: HistoryValueEdit,
+    weightTitle: Int,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -881,7 +909,7 @@ private fun HistoryValueDialog(
     val title = when (edit.field) {
         HistoryEditField.REPS -> R.string.history_edit_reps_title
         HistoryEditField.REPS_RIGHT -> R.string.workout_reps_right_title
-        HistoryEditField.WEIGHT -> R.string.history_edit_weight_title
+        HistoryEditField.WEIGHT -> weightTitle
         HistoryEditField.RIR -> R.string.history_edit_rir_title
     }
     AlertDialog(
@@ -970,7 +998,11 @@ private fun HistoryStepStepper(
     }
 }
 
-private fun setSummary(sets: List<SessionSetData>): String {
+private fun setSummary(
+    sets: List<SessionSetData>,
+    isBodyWeight: Boolean,
+    bodyWeightKg: Double?,
+): String {
     val parts = sets.mapNotNull { setData ->
         val log = setData.log
         if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
@@ -980,7 +1012,8 @@ private fun setSummary(sets: List<SessionSetData>): String {
             } else {
                 left.toString()
             }
-            "${formatWeight(log.weightKg ?: 0.0)}×$repsLabel"
+            val weight = BodyWeightLoad.effectiveWeightKg(log.weightKg, bodyWeightKg, isBodyWeight)
+            "${formatWeight(weight)}×$repsLabel"
         } else {
             null
         }
@@ -1015,6 +1048,7 @@ fun HistoryDayHost(
             day = day,
             canRepeat = state.historyDayCanRepeat,
             canAddLooseSet = !day.date.isAfter(state.today),
+            bodyWeightKg = state.bodyWeightKg,
             picker = state.historyExercisePicker,
             locale = locale,
             onDismiss = viewModel::closeHistoryDay,
