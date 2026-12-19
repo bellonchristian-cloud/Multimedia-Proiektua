@@ -30,13 +30,14 @@ import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.WorkoutRepository
 import eus.christian.myapplication.service.SessionReminderWorker
 import eus.christian.myapplication.service.WorkoutTimerService
-import java.time.Duration
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,13 +72,44 @@ class WorkoutViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(WorkoutUiState())
     val state: StateFlow<WorkoutUiState> = _state.asStateFlow()
-    private var restJob: Job? = null
-    private var elapsedJob: Job? = null
-    private var pausedAtMs: Long? = null
-    private var pausedTotalMs: Long = 0L
+    private var lastFeedbackRestEndMs: Long? = null
 
     init {
         loadOrStart()
+        observeTimerState()
+    }
+
+    private fun tickerFlow() = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(250)
+        }
+    }
+
+    private fun observeTimerState() {
+        viewModelScope.launch {
+            combine(preferences.workoutTimer, tickerFlow()) { snapshot, nowMs -> snapshot to nowMs }
+                .collect { (snapshot, nowMs) ->
+                    val remainingMs = snapshot.restRemainingMsAt(nowMs)
+                    val restActive = snapshot.isResting && remainingMs > 0L
+                    _state.update {
+                        it.copy(
+                            paused = snapshot.sessionPaused,
+                            elapsedSec = snapshot.elapsedMsAt(nowMs) / 1000L,
+                            restRunning = restActive && !snapshot.sessionPaused,
+                            restRemainingSec = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(0),
+                            restTotalSec = snapshot.restTotalSec,
+                        )
+                    }
+                    if (snapshot.isResting && !snapshot.sessionPaused && remainingMs <= 0L && snapshot.restEndMs != null) {
+                        if (lastFeedbackRestEndMs != snapshot.restEndMs) {
+                            lastFeedbackRestEndMs = snapshot.restEndMs
+                            viewModelScope.launch { playRestFinishedFeedback() }
+                        }
+                        preferences.clearActiveRest()
+                    }
+                }
+        }
     }
 
     fun loadOrStart() {
@@ -96,73 +128,58 @@ class WorkoutViewModel @Inject constructor(
                     }
                 }
                 if (active == null) {
+                    preferences.clearWorkoutSnapshot()
+                    WorkoutTimerService.stop(context)
                     _state.value = WorkoutUiState(loading = false, detail = null)
                     return@runCatching
                 }
-                if (preferences.workoutNotificationsEnabled.first()) {
-                    WorkoutTimerService.start(context)
-                } else {
-                    WorkoutTimerService.stop(context)
-                }
                 SessionReminderWorker.cancelNotification(context)
-                pausedAtMs = null
-                pausedTotalMs = 0L
                 val detail = workoutRepository.getSessionDetail(active.id)
                 val firstExerciseId = detail?.exercises?.firstOrNull()?.exercise?.id
                 _state.value = WorkoutUiState(
                     loading = false,
                     detail = detail,
                     selectedExerciseId = firstExerciseId,
-                    elapsedSec = elapsedSeconds(active.startedAt?.toEpochMilli()),
                 )
                 ensureExerciseMetadata(detail)
-                loadComparison(active.id)
-                startElapsedTicker()
-                val savedRest = preferences.readActiveRest()
-                if (savedRest != null && savedRest.first == active.id && savedRest.second > System.currentTimeMillis()) {
-                    val remaining = ((savedRest.second - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(1)
-                    runRestTimer(active.id, savedRest.second, remaining)
+                syncWorkoutSnapshot(detail, firstExerciseId)
+                if (preferences.workoutNotificationsEnabled.first()) {
+                    WorkoutTimerService.start(context)
                 } else {
-                    preferences.clearActiveRest()
+                    WorkoutTimerService.stop(context)
                 }
+                loadComparison(active.id)
             }.onFailure { error ->
                 _state.value = WorkoutUiState(loading = false, error = error.message ?: "Error")
             }
         }
     }
 
-    private fun elapsedSeconds(startedAtMs: Long?): Long {
-        val start = startedAtMs ?: return _state.value.elapsedSec
-        val now = pausedAtMs ?: System.currentTimeMillis()
-        return ((now - start - pausedTotalMs) / 1000L).coerceAtLeast(0)
-    }
-
-    private fun startElapsedTicker() {
-        elapsedJob?.cancel()
-        elapsedJob = viewModelScope.launch {
-            while (true) {
-                val session = _state.value.detail?.session ?: break
-                if (!_state.value.paused) {
-                    _state.update { it.copy(elapsedSec = elapsedSeconds(session.startedAt?.toEpochMilli())) }
-                }
-                delay(500)
-            }
-        }
-    }
-
     fun togglePause() {
-        val session = _state.value.detail?.session ?: return
-        val nowMs = System.currentTimeMillis()
-        val paused = !_state.value.paused
-        if (paused) {
-            pausedAtMs = nowMs
-        } else {
-            pausedAtMs?.let { pausedTotalMs += (nowMs - it).coerceAtLeast(0) }
-            pausedAtMs = null
+        viewModelScope.launch {
+            preferences.toggleWorkoutPause(System.currentTimeMillis())
         }
-        _state.update {
-            it.copy(paused = paused, elapsedSec = elapsedSeconds(session.startedAt?.toEpochMilli()))
-        }
+    }
+
+    private suspend fun syncWorkoutSnapshot(detail: SessionDetail?, selectedId: String?) {
+        val session = detail?.session ?: return
+        val exercises = detail.exercises
+        val selected = exercises.firstOrNull { it.exercise.id == selectedId } ?: exercises.firstOrNull()
+        val selectedIndex = exercises.indexOfFirst { it.exercise.id == selected?.exercise?.id }
+        val activeSet = selected?.sets?.firstOrNull { it.log?.completed != true } ?: selected?.sets?.lastOrNull()
+        preferences.saveWorkoutSnapshot(
+            sessionId = session.id,
+            sessionName = session.sessionName,
+            sessionStartedAtMs = session.startedAt?.toEpochMilli(),
+            exerciseName = selected?.displayName,
+            exerciseIndex = if (selectedIndex >= 0) selectedIndex + 1 else 0,
+            exerciseTotal = exercises.size,
+            setNumber = activeSet?.set?.let { it.setIndex + 1 } ?: 0,
+            setTotal = selected?.sets?.size ?: 0,
+            setsCompleted = selected?.sets?.count { it.log?.completed == true } ?: 0,
+            weightKg = activeSet?.let { it.log?.weightKg ?: it.set.targetWeightKg },
+            reps = activeSet?.let { it.log?.reps ?: it.set.repMax },
+        )
     }
 
     private suspend fun ensureExerciseMetadata(detail: SessionDetail?) {
@@ -199,12 +216,14 @@ class WorkoutViewModel @Inject constructor(
         val validSelection = detail?.exercises?.firstOrNull { it.exercise.id == currentSelection }?.exercise?.id
             ?: detail?.exercises?.firstOrNull()?.exercise?.id
         _state.update { it.copy(detail = detail, selectedExerciseId = validSelection) }
+        syncWorkoutSnapshot(detail, validSelection)
         loadComparison(sessionId)
     }
 
     fun selectExercise(sessionExerciseId: String) {
         if (_state.value.detail?.exercises?.any { it.exercise.id == sessionExerciseId } != true) return
         _state.update { it.copy(selectedExerciseId = sessionExerciseId) }
+        viewModelScope.launch { syncWorkoutSnapshot(_state.value.detail, sessionExerciseId) }
     }
 
     fun nextExercise() {
@@ -213,6 +232,7 @@ class WorkoutViewModel @Inject constructor(
         val index = exercises.indexOfFirst { it.exercise.id == _state.value.selectedExerciseId }
         val next = exercises.getOrNull(index + 1) ?: return
         _state.update { it.copy(selectedExerciseId = next.exercise.id) }
+        viewModelScope.launch { syncWorkoutSnapshot(_state.value.detail, next.exercise.id) }
     }
 
     fun previousExercise() {
@@ -221,6 +241,7 @@ class WorkoutViewModel @Inject constructor(
         val index = exercises.indexOfFirst { it.exercise.id == _state.value.selectedExerciseId }
         val prev = exercises.getOrNull(index - 1) ?: return
         _state.update { it.copy(selectedExerciseId = prev.exercise.id) }
+        viewModelScope.launch { syncWorkoutSnapshot(_state.value.detail, prev.exercise.id) }
     }
 
     fun moveExercise(sessionExerciseId: String, delta: Int) {
@@ -284,10 +305,23 @@ class WorkoutViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val sessionId = _state.value.detail?.session?.id ?: return@launch
+            val exerciseData = _state.value.detail?.exercises?.firstOrNull { ex ->
+                ex.sets.any { it.set.id == setId }
+            }
+            val setData = exerciseData?.sets?.firstOrNull { it.set.id == setId }
             workoutRepository.logSet(setId, weightKg, reps, rir, completed = true, now = clock.now(), notes = notes)
             refreshDetail()
             val effectiveRest = (restSec * cycleRestMultiplier()).roundToInt()
-            if (effectiveRest > 0) startRest(sessionId, effectiveRest)
+            if (effectiveRest > 0) {
+                startRest(
+                    sessionId = sessionId,
+                    seconds = effectiveRest,
+                    setNumber = setData?.set?.let { it.setIndex + 1 } ?: 0,
+                    setTotal = exerciseData?.sets?.size ?: 0,
+                    reps = reps,
+                    weightKg = weightKg,
+                )
+            }
         }
     }
 
@@ -396,9 +430,7 @@ class WorkoutViewModel @Inject constructor(
             val session = _state.value.detail?.session ?: return@launch
             workoutRepository.finishSession(session.id, clock.today(), clock.now())
             publicStatsSyncManager.triggerSessionFinishedSync()
-            restJob?.cancel()
-            elapsedJob?.cancel()
-            preferences.clearActiveRest()
+            preferences.clearWorkoutSnapshot()
             WorkoutTimerService.stop(context)
             SessionReminderWorker.cancelNotification(context)
             onDone()
@@ -409,9 +441,7 @@ class WorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             val session = _state.value.detail?.session ?: return@launch
             workoutRepository.discardSession(session.id, session.occurrenceId, clock.now())
-            restJob?.cancel()
-            elapsedJob?.cancel()
-            preferences.clearActiveRest()
+            preferences.clearWorkoutSnapshot()
             WorkoutTimerService.stop(context)
             SessionReminderWorker.cancelNotification(context)
             onDone()
@@ -425,51 +455,36 @@ class WorkoutViewModel @Inject constructor(
         return CycleEngine.evaluate(settings, clock.today()).impact.restMultiplier
     }
 
-    private fun startRest(sessionId: String, seconds: Int) {
+    private fun startRest(
+        sessionId: String,
+        seconds: Int,
+        setNumber: Int,
+        setTotal: Int,
+        reps: Int?,
+        weightKg: Double?,
+    ) {
         val endMs = System.currentTimeMillis() + seconds * 1000L
-        viewModelScope.launch { preferences.saveActiveRest(sessionId, endMs) }
-        runRestTimer(sessionId, endMs, seconds)
-    }
-
-    private fun runRestTimer(sessionId: String, endMs: Long, totalSec: Int) {
-        restJob?.cancel()
-        restJob = viewModelScope.launch {
-            while (true) {
-                val remaining = ((endMs - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(0)
-                _state.update {
-                    it.copy(
-                        restRunning = remaining > 0,
-                        restRemainingSec = remaining,
-                        restTotalSec = totalSec,
-                    )
-                }
-                if (remaining <= 0) {
-                    preferences.clearActiveRest()
-                    playRestFinishedFeedback()
-                    break
-                }
-                delay(250)
-            }
+        viewModelScope.launch {
+            preferences.saveActiveRest(
+                sessionId = sessionId,
+                endEpochMs = endMs,
+                totalSec = seconds,
+                setNumber = setNumber,
+                setTotal = setTotal,
+                reps = reps,
+                weightKg = weightKg,
+            )
         }
     }
 
     fun adjustRest(deltaSec: Int) {
-        val sessionId = _state.value.detail?.session?.id ?: return
-        val current = _state.value.restRemainingSec
-        val newRemaining = (current + deltaSec).coerceAtLeast(0)
-        if (newRemaining == 0) {
-            skipRest()
-            return
+        viewModelScope.launch {
+            preferences.adjustActiveRest(deltaSec * 1000L, System.currentTimeMillis())
         }
-        val endMs = System.currentTimeMillis() + newRemaining * 1000L
-        viewModelScope.launch { preferences.saveActiveRest(sessionId, endMs) }
-        runRestTimer(sessionId, endMs, maxOf(_state.value.restTotalSec, newRemaining))
     }
 
     fun skipRest() {
-        restJob?.cancel()
         viewModelScope.launch { preferences.clearActiveRest() }
-        _state.update { it.copy(restRunning = false, restRemainingSec = 0, restTotalSec = 0) }
     }
 
     fun muscleLabel(muscleId: String?, lang: String): String? =
@@ -503,7 +518,5 @@ class WorkoutViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        restJob?.cancel()
-        elapsedJob?.cancel()
     }
 }

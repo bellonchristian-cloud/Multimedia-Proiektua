@@ -51,6 +51,27 @@ class AppPreferences @Inject constructor(
         val CYCLE_PREGNANCY_START = stringPreferencesKey("cycle_pregnancy_start")
         val STEP_DAILY_GOAL = intPreferencesKey("step_daily_goal")
         val STEP_WEEKLY_GOAL = intPreferencesKey("step_weekly_goal")
+        val WORKOUT_SESSION_ID = stringPreferencesKey("workout_session_id")
+        val WORKOUT_SESSION_NAME = stringPreferencesKey("workout_session_name")
+        val WORKOUT_SESSION_STARTED_MS = longPreferencesKey("workout_session_started_ms")
+        val WORKOUT_EXERCISE_NAME = stringPreferencesKey("workout_exercise_name")
+        val WORKOUT_EXERCISE_INDEX = intPreferencesKey("workout_exercise_index")
+        val WORKOUT_EXERCISE_TOTAL = intPreferencesKey("workout_exercise_total")
+        val WORKOUT_SET_NUMBER = intPreferencesKey("workout_set_number")
+        val WORKOUT_SET_TOTAL = intPreferencesKey("workout_set_total")
+        val WORKOUT_SETS_COMPLETED = intPreferencesKey("workout_sets_completed")
+        val WORKOUT_SET_WEIGHT = longPreferencesKey("workout_set_weight_centi")
+        val WORKOUT_SET_REPS = intPreferencesKey("workout_set_reps")
+        val ACTIVE_REST_TOTAL_SEC = intPreferencesKey("active_rest_total_sec")
+        val ACTIVE_REST_PAUSED = booleanPreferencesKey("active_rest_paused")
+        val ACTIVE_REST_REMAINING_MS = longPreferencesKey("active_rest_remaining_ms")
+        val ACTIVE_REST_SET_NUMBER = intPreferencesKey("active_rest_set_number")
+        val ACTIVE_REST_SET_TOTAL = intPreferencesKey("active_rest_set_total")
+        val ACTIVE_REST_SET_REPS = intPreferencesKey("active_rest_set_reps")
+        val ACTIVE_REST_SET_WEIGHT = longPreferencesKey("active_rest_set_weight_centi")
+        val WORKOUT_SESSION_PAUSED = booleanPreferencesKey("workout_session_paused")
+        val WORKOUT_SESSION_PAUSED_AT = longPreferencesKey("workout_session_paused_at_ms")
+        val WORKOUT_SESSION_PAUSED_TOTAL = longPreferencesKey("workout_session_paused_total_ms")
     }
 
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
@@ -224,24 +245,231 @@ class AppPreferences @Inject constructor(
         }
     }
 
-    suspend fun saveActiveRest(sessionId: String, endEpochMs: Long) {
-        context.dataStore.edit {
-            it[Keys.ACTIVE_REST_SESSION] = sessionId
-            it[Keys.ACTIVE_REST_END] = endEpochMs
+    suspend fun saveWorkoutSnapshot(
+        sessionId: String,
+        sessionName: String,
+        sessionStartedAtMs: Long?,
+        exerciseName: String?,
+        exerciseIndex: Int,
+        exerciseTotal: Int,
+        setNumber: Int,
+        setTotal: Int,
+        setsCompleted: Int,
+        weightKg: Double?,
+        reps: Int?,
+    ) {
+        context.dataStore.edit { prefs ->
+            val previousSession = prefs[Keys.WORKOUT_SESSION_ID]
+            if (previousSession != null && previousSession != sessionId) {
+                clearRestKeys(prefs)
+                clearPauseKeys(prefs)
+            }
+            prefs[Keys.WORKOUT_SESSION_ID] = sessionId
+            prefs[Keys.WORKOUT_SESSION_NAME] = sessionName
+            if (sessionStartedAtMs != null) prefs[Keys.WORKOUT_SESSION_STARTED_MS] = sessionStartedAtMs else prefs.remove(Keys.WORKOUT_SESSION_STARTED_MS)
+            if (exerciseName != null) prefs[Keys.WORKOUT_EXERCISE_NAME] = exerciseName else prefs.remove(Keys.WORKOUT_EXERCISE_NAME)
+            prefs[Keys.WORKOUT_EXERCISE_INDEX] = exerciseIndex
+            prefs[Keys.WORKOUT_EXERCISE_TOTAL] = exerciseTotal
+            prefs[Keys.WORKOUT_SET_NUMBER] = setNumber
+            prefs[Keys.WORKOUT_SET_TOTAL] = setTotal
+            prefs[Keys.WORKOUT_SETS_COMPLETED] = setsCompleted
+            if (weightKg != null) prefs[Keys.WORKOUT_SET_WEIGHT] = (weightKg * 100).toLong() else prefs.remove(Keys.WORKOUT_SET_WEIGHT)
+            if (reps != null) prefs[Keys.WORKOUT_SET_REPS] = reps else prefs.remove(Keys.WORKOUT_SET_REPS)
+        }
+    }
+
+    suspend fun clearWorkoutSnapshot() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.WORKOUT_SESSION_ID)
+            prefs.remove(Keys.WORKOUT_SESSION_NAME)
+            prefs.remove(Keys.WORKOUT_SESSION_STARTED_MS)
+            prefs.remove(Keys.WORKOUT_EXERCISE_NAME)
+            prefs.remove(Keys.WORKOUT_EXERCISE_INDEX)
+            prefs.remove(Keys.WORKOUT_EXERCISE_TOTAL)
+            prefs.remove(Keys.WORKOUT_SET_NUMBER)
+            prefs.remove(Keys.WORKOUT_SET_TOTAL)
+            prefs.remove(Keys.WORKOUT_SETS_COMPLETED)
+            prefs.remove(Keys.WORKOUT_SET_WEIGHT)
+            prefs.remove(Keys.WORKOUT_SET_REPS)
+            clearRestKeys(prefs)
+            clearPauseKeys(prefs)
+        }
+    }
+
+    val workoutTimer: Flow<WorkoutTimerSnapshot> = context.dataStore.data.map { prefs ->
+        WorkoutTimerSnapshot(
+            sessionId = prefs[Keys.WORKOUT_SESSION_ID],
+            sessionName = prefs[Keys.WORKOUT_SESSION_NAME] ?: "",
+            sessionStartedAtMs = prefs[Keys.WORKOUT_SESSION_STARTED_MS],
+            exerciseName = prefs[Keys.WORKOUT_EXERCISE_NAME] ?: "",
+            exerciseIndex = prefs[Keys.WORKOUT_EXERCISE_INDEX] ?: 0,
+            exerciseTotal = prefs[Keys.WORKOUT_EXERCISE_TOTAL] ?: 0,
+            setNumber = prefs[Keys.WORKOUT_SET_NUMBER] ?: 0,
+            setTotal = prefs[Keys.WORKOUT_SET_TOTAL] ?: 0,
+            setsCompleted = prefs[Keys.WORKOUT_SETS_COMPLETED] ?: 0,
+            weightKg = prefs[Keys.WORKOUT_SET_WEIGHT]?.let { it / 100.0 },
+            reps = prefs[Keys.WORKOUT_SET_REPS],
+            restSessionId = prefs[Keys.ACTIVE_REST_SESSION],
+            restEndMs = prefs[Keys.ACTIVE_REST_END],
+            restPaused = prefs[Keys.ACTIVE_REST_PAUSED] ?: false,
+            restRemainingMs = prefs[Keys.ACTIVE_REST_REMAINING_MS] ?: 0L,
+            restTotalSec = prefs[Keys.ACTIVE_REST_TOTAL_SEC] ?: 0,
+            restSetNumber = prefs[Keys.ACTIVE_REST_SET_NUMBER] ?: 0,
+            restSetTotal = prefs[Keys.ACTIVE_REST_SET_TOTAL] ?: 0,
+            restReps = prefs[Keys.ACTIVE_REST_SET_REPS],
+            restWeightKg = prefs[Keys.ACTIVE_REST_SET_WEIGHT]?.let { it / 100.0 },
+            sessionPaused = prefs[Keys.WORKOUT_SESSION_PAUSED] ?: false,
+            sessionPausedAtMs = prefs[Keys.WORKOUT_SESSION_PAUSED_AT],
+            sessionPausedTotalMs = prefs[Keys.WORKOUT_SESSION_PAUSED_TOTAL] ?: 0L,
+        )
+    }
+
+    suspend fun readWorkoutTimer(): WorkoutTimerSnapshot = workoutTimer.first()
+
+    suspend fun saveActiveRest(
+        sessionId: String,
+        endEpochMs: Long,
+        totalSec: Int = 0,
+        setNumber: Int = 0,
+        setTotal: Int = 0,
+        reps: Int? = null,
+        weightKg: Double? = null,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_REST_SESSION] = sessionId
+            prefs[Keys.ACTIVE_REST_END] = endEpochMs
+            prefs[Keys.ACTIVE_REST_TOTAL_SEC] = totalSec
+            prefs[Keys.ACTIVE_REST_PAUSED] = false
+            prefs.remove(Keys.ACTIVE_REST_REMAINING_MS)
+            prefs[Keys.ACTIVE_REST_SET_NUMBER] = setNumber
+            prefs[Keys.ACTIVE_REST_SET_TOTAL] = setTotal
+            if (reps != null) prefs[Keys.ACTIVE_REST_SET_REPS] = reps else prefs.remove(Keys.ACTIVE_REST_SET_REPS)
+            if (weightKg != null) prefs[Keys.ACTIVE_REST_SET_WEIGHT] = (weightKg * 100).toLong() else prefs.remove(Keys.ACTIVE_REST_SET_WEIGHT)
         }
     }
 
     suspend fun clearActiveRest() {
-        context.dataStore.edit {
-            it.remove(Keys.ACTIVE_REST_SESSION)
-            it.remove(Keys.ACTIVE_REST_END)
-        }
+        context.dataStore.edit { prefs -> clearRestKeys(prefs) }
     }
 
     suspend fun readActiveRest(): Pair<String, Long>? {
-        val prefs = context.dataStore.data.map { it }.first()
+        val prefs = context.dataStore.data.first()
         val session = prefs[Keys.ACTIVE_REST_SESSION] ?: return null
         val end = prefs[Keys.ACTIVE_REST_END] ?: return null
         return session to end
+    }
+
+    suspend fun adjustActiveRest(deltaMs: Long, nowMs: Long) {
+        context.dataStore.edit { prefs ->
+            val session = prefs[Keys.ACTIVE_REST_SESSION] ?: return@edit
+            if (prefs[Keys.ACTIVE_REST_PAUSED] == true) {
+                val remaining = ((prefs[Keys.ACTIVE_REST_REMAINING_MS] ?: 0L) + deltaMs).coerceAtLeast(0L)
+                if (remaining <= 0L) {
+                    clearRestKeys(prefs)
+                } else {
+                    prefs[Keys.ACTIVE_REST_REMAINING_MS] = remaining
+                }
+            } else {
+                val end = prefs[Keys.ACTIVE_REST_END] ?: return@edit
+                val adjusted = end + deltaMs
+                if (adjusted <= nowMs) {
+                    clearRestKeys(prefs)
+                } else {
+                    prefs[Keys.ACTIVE_REST_SESSION] = session
+                    prefs[Keys.ACTIVE_REST_END] = adjusted
+                }
+            }
+        }
+    }
+
+    suspend fun toggleWorkoutPause(nowMs: Long) {
+        context.dataStore.edit { prefs ->
+            val paused = prefs[Keys.WORKOUT_SESSION_PAUSED] ?: false
+            if (!paused) {
+                prefs[Keys.WORKOUT_SESSION_PAUSED] = true
+                prefs[Keys.WORKOUT_SESSION_PAUSED_AT] = nowMs
+                val restSession = prefs[Keys.ACTIVE_REST_SESSION]
+                val restEnd = prefs[Keys.ACTIVE_REST_END]
+                if (restSession != null && restEnd != null && restEnd > nowMs) {
+                    prefs[Keys.ACTIVE_REST_REMAINING_MS] = restEnd - nowMs
+                    prefs[Keys.ACTIVE_REST_PAUSED] = true
+                    prefs.remove(Keys.ACTIVE_REST_END)
+                }
+            } else {
+                val pausedAt = prefs[Keys.WORKOUT_SESSION_PAUSED_AT] ?: nowMs
+                val totalPaused = (prefs[Keys.WORKOUT_SESSION_PAUSED_TOTAL] ?: 0L) + (nowMs - pausedAt).coerceAtLeast(0L)
+                prefs[Keys.WORKOUT_SESSION_PAUSED] = false
+                prefs.remove(Keys.WORKOUT_SESSION_PAUSED_AT)
+                prefs[Keys.WORKOUT_SESSION_PAUSED_TOTAL] = totalPaused
+                if (prefs[Keys.ACTIVE_REST_PAUSED] == true && prefs[Keys.ACTIVE_REST_SESSION] != null) {
+                    val remaining = (prefs[Keys.ACTIVE_REST_REMAINING_MS] ?: 0L).coerceAtLeast(0L)
+                    if (remaining <= 0L) {
+                        clearRestKeys(prefs)
+                    } else {
+                        prefs[Keys.ACTIVE_REST_END] = nowMs + remaining
+                        prefs[Keys.ACTIVE_REST_PAUSED] = false
+                        prefs.remove(Keys.ACTIVE_REST_REMAINING_MS)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun clearRestKeys(prefs: androidx.datastore.preferences.core.MutablePreferences) {
+        prefs.remove(Keys.ACTIVE_REST_SESSION)
+        prefs.remove(Keys.ACTIVE_REST_END)
+        prefs.remove(Keys.ACTIVE_REST_TOTAL_SEC)
+        prefs.remove(Keys.ACTIVE_REST_PAUSED)
+        prefs.remove(Keys.ACTIVE_REST_REMAINING_MS)
+        prefs.remove(Keys.ACTIVE_REST_SET_NUMBER)
+        prefs.remove(Keys.ACTIVE_REST_SET_TOTAL)
+        prefs.remove(Keys.ACTIVE_REST_SET_REPS)
+        prefs.remove(Keys.ACTIVE_REST_SET_WEIGHT)
+    }
+
+    private fun clearPauseKeys(prefs: androidx.datastore.preferences.core.MutablePreferences) {
+        prefs.remove(Keys.WORKOUT_SESSION_PAUSED)
+        prefs.remove(Keys.WORKOUT_SESSION_PAUSED_AT)
+        prefs.remove(Keys.WORKOUT_SESSION_PAUSED_TOTAL)
+    }
+}
+
+data class WorkoutTimerSnapshot(
+    val sessionId: String? = null,
+    val sessionName: String = "",
+    val sessionStartedAtMs: Long? = null,
+    val exerciseName: String = "",
+    val exerciseIndex: Int = 0,
+    val exerciseTotal: Int = 0,
+    val setNumber: Int = 0,
+    val setTotal: Int = 0,
+    val setsCompleted: Int = 0,
+    val weightKg: Double? = null,
+    val reps: Int? = null,
+    val restSessionId: String? = null,
+    val restEndMs: Long? = null,
+    val restPaused: Boolean = false,
+    val restRemainingMs: Long = 0L,
+    val restTotalSec: Int = 0,
+    val restSetNumber: Int = 0,
+    val restSetTotal: Int = 0,
+    val restReps: Int? = null,
+    val restWeightKg: Double? = null,
+    val sessionPaused: Boolean = false,
+    val sessionPausedAtMs: Long? = null,
+    val sessionPausedTotalMs: Long = 0L,
+) {
+    val isResting: Boolean get() = restSessionId != null && (restEndMs != null || restPaused)
+
+    fun restRemainingMsAt(nowMs: Long): Long = when {
+        restPaused -> restRemainingMs.coerceAtLeast(0L)
+        restEndMs != null -> (restEndMs - nowMs).coerceAtLeast(0L)
+        else -> 0L
+    }
+
+    fun elapsedMsAt(nowMs: Long): Long {
+        val start = sessionStartedAtMs ?: return 0L
+        val reference = if (sessionPaused) (sessionPausedAtMs ?: nowMs) else nowMs
+        return (reference - start - sessionPausedTotalMs).coerceAtLeast(0L)
     }
 }

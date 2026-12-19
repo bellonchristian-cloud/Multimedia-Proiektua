@@ -392,6 +392,14 @@
     <string name="workout_comparison_note">Serie berak alderatzen dira: 2 badituzu, egun hartako zure lehen 2ekin.</string>
     <string name="workout_comparison_done">Prest</string>
     <string name="workout_comparison_cta">Azken saioarekin alderatu</string>
+    <string name="workout_notification_active">Martxan</string>
+    <string name="workout_notification_resting">Atseden</string>
+    <string name="workout_notification_paused">Pausatuta</string>
+    <string name="workout_notification_adjust_rest">+15 s</string>
+    <string name="workout_notification_skip_rest">Atsedena saltatu</string>
+    <string name="workout_notification_pause">Pausatu</string>
+    <string name="workout_notification_resume">Berrekin</string>
+    <string name="workout_notification_set_progress">%1$d/%2$d serie</string>
     <string name="workout_sets_label">SERIE</string>
     <string name="workout_rir_failure">0 (hutsa)</string>
 

@@ -65,6 +65,7 @@ class ComposeWorkoutUiTest {
         preferences.setWorkoutNotificationsEnabled(false)
         preferences.setSoundEnabled(false)
         preferences.setHapticsEnabled(false)
+        preferences.clearWorkoutSnapshot()
         plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock)
         workouts = WorkoutRepositoryImpl(
             database,

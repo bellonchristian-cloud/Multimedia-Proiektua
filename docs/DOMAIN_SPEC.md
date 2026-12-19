@@ -78,7 +78,12 @@ Cualquier ocurrencia `REST` se marca `REST` (no es sesión).
 - `SessionReminderWorker` (WorkManager periódico cada 24 h, hora local): llama a `ensureSchedule(today)` y consulta las ocurrencias de hoy del plan activo; notifica solo si hay alguna `PLANNED` de tipo `WORKOUT`/`CARDIO` y no hay sesión activa. En días de descanso, saltados, completados o con sesión en curso no notifica y limpia una notificación anterior.
 - `SessionReminderScheduler` actualiza/cancela el trabajo periódico al cambiar el ajuste o la hora, y se reprograma en `App.onCreate`; al iniciar, saltar, reprogramar o terminar una sesión se cancela la notificación vigente. Canal `session_reminder`, permiso `POST_NOTIFICATIONS`; textos es/eu.
 
-### 3.4 Serie eraginkorrak astean
+### 3.4 Fondo, persistencia y notificación de sesión
+- El estado del temporizador activo se persiste en `DataStore` (`WorkoutTimerSnapshot`): sesión, ejercicio/índice, serie actual, peso/reps, descanso restante, pausa y tiempo pausado acumulado. La UI (`WorkoutViewModel`) y el servicio leen el mismo flujo, por lo que al salir y volver a la app (o si el proceso muere) se restaura cronómetro y descanso.
+- `WorkoutTimerService` es un servicio en primer plano (`specialUse`) que mantiene viva la sesión en segundo plano y actualiza una notificación persistente con nombre de app/progreso, ejercicio, estado (en curso/descansando/en pausa), cronómetro/cuenta atrás, progreso de series y acciones **+15 s**, **Saltar descanso** y **Pausar/Reanudar**. Las acciones modifican el estado persistido; pausar congela cronómetro y descanso, reanudar los continúa.
+- Al terminar o descartar la sesión se limpia el snapshot, el descanso y se detiene el servicio.
+
+### 3.5 Serie eraginkorrak astean
 - Ventana semanal local de lunes a domingo; se cuentan solo sesiones `COMPLETED`, series de trabajo (`isWarmup = 0`) y logs `completed = 1`; una serie `isPerSide` multiplica por 2.
 - `MuscleEffectiveSetEngine` usa las mismas participaciones de `MuscleActivationEngine.parts`: las partes `PRIMARY` suman serie directa y las `SECONDARY`/`STABILIZER` serie indirecta ponderada (p. ej. 1 serie de press de banca: 1,0 serie directa repartida 0,32/0,68 entre pecho superior/inferior, 0,315 indirecta para tríceps y ~0,30 para deltoides). El panel de Progreso muestra los totales por parte y la referencia orientativa 12–20 series por grupo/semana, sin presentarla como límite rígido.
 
