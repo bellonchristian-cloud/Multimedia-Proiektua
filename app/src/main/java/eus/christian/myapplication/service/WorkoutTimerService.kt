@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -20,6 +21,7 @@ import eus.christian.myapplication.MainActivity
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.datastore.WorkoutTimerSnapshot
+import eus.christian.myapplication.domain.model.ThemeMode
 import java.util.Locale
 import kotlin.math.roundToInt
 import javax.inject.Inject
@@ -30,6 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -78,8 +81,11 @@ class WorkoutTimerService : Service() {
             val snapshot = runBlocking {
                 runCatching { preferences.readWorkoutTimer() }.getOrNull()
             }
+            val themeMode = runBlocking {
+                runCatching { preferences.themeMode.first() }.getOrDefault(ThemeMode.SYSTEM)
+            }
             val notification = if (snapshot?.sessionId != null) {
-                buildNotification(snapshot, System.currentTimeMillis())
+                buildNotification(snapshot, System.currentTimeMillis(), themeMode)
             } else {
                 buildWaitingNotification()
             }
@@ -93,13 +99,17 @@ class WorkoutTimerService : Service() {
         }
         if (observeJob?.isActive != true) {
             observeJob = scope.launch {
-                combine(preferences.workoutTimer, tickerFlow()) { snapshot, nowMs -> snapshot to nowMs }
-                    .collect { (snapshot, nowMs) ->
+                combine(
+                    preferences.workoutTimer,
+                    preferences.themeMode,
+                    tickerFlow(),
+                ) { snapshot, themeMode, nowMs -> Triple(snapshot, themeMode, nowMs) }
+                    .collect { (snapshot, themeMode, nowMs) ->
                         if (snapshot.sessionId == null) {
                             stopServiceWork()
                             return@collect
                         }
-                        notifyIfAllowed(buildNotification(snapshot, nowMs))
+                        notifyIfAllowed(buildNotification(snapshot, nowMs, themeMode))
                         if (snapshot.isResting && !snapshot.sessionPaused) {
                             val remaining = snapshot.restRemainingMsAt(nowMs)
                             if (remaining <= 0L && snapshot.restEndMs != null) {
@@ -159,7 +169,11 @@ class WorkoutTimerService : Service() {
             .build()
     }
 
-    private fun buildNotification(snapshot: WorkoutTimerSnapshot, nowMs: Long): android.app.Notification {
+    private fun buildNotification(
+        snapshot: WorkoutTimerSnapshot,
+        nowMs: Long,
+        themeMode: ThemeMode,
+    ): android.app.Notification {
         val openApp = PendingIntent.getActivity(
             this,
             1,
@@ -214,16 +228,37 @@ class WorkoutTimerService : Service() {
         } else {
             formatElapsed(snapshot.elapsedMsAt(nowMs))
         }
+        val style = notificationStyle(themeMode)
+        val statusColor = when {
+            snapshot.sessionPaused -> style.pausedColor
+            resting -> style.restingColor
+            else -> style.activeColor
+        }
         val contentViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
+            setInt(R.id.notif_root, "setBackgroundResource", style.cardRes)
             setTextViewText(R.id.notif_title, title)
             setTextViewText(R.id.notif_exercise, exerciseName.ifBlank { snapshot.sessionName })
             setTextViewText(R.id.notif_status, statusLine)
             setTextViewText(R.id.notif_timer, timerText)
+            setTextColor(R.id.notif_title, style.secondaryColor)
+            setTextColor(R.id.notif_exercise, style.primaryColor)
+            setTextColor(R.id.notif_status, statusColor)
+            setTextColor(R.id.notif_timer, style.timerTextColor)
+            setInt(R.id.notif_timer, "setBackgroundResource", style.badgeRes)
             if (setTotal > 0) {
-                setViewVisibility(R.id.notif_progress, View.VISIBLE)
-                setProgressBar(R.id.notif_progress, setTotal, snapshot.setsCompleted.coerceIn(0, setTotal), false)
+                setViewVisibility(R.id.notif_progress_row, View.VISIBLE)
+                val segmentIds = intArrayOf(
+                    R.id.notif_segment_0, R.id.notif_segment_1, R.id.notif_segment_2, R.id.notif_segment_3,
+                    R.id.notif_segment_4, R.id.notif_segment_5, R.id.notif_segment_6, R.id.notif_segment_7,
+                )
+                val completed = snapshot.setsCompleted.coerceIn(0, setTotal)
+                val filled = ((completed.toFloat() / setTotal.toFloat()) * segmentIds.size).roundToInt()
+                    .coerceIn(0, segmentIds.size)
+                segmentIds.forEachIndexed { index, id ->
+                    setInt(id, "setBackgroundResource", if (index < filled) style.segmentOnRes else style.segmentOffRes)
+                }
             } else {
-                setViewVisibility(R.id.notif_progress, View.GONE)
+                setViewVisibility(R.id.notif_progress_row, View.GONE)
             }
         }
         val builder = NotificationCompat.Builder(this, NotificationChannels.WORKOUT_TIMER)
@@ -309,6 +344,67 @@ class WorkoutTimerService : Service() {
                 )
             }
         }
+    }
+}
+
+private data class NotificationStyle(
+    val cardRes: Int,
+    val badgeRes: Int,
+    val segmentOnRes: Int,
+    val segmentOffRes: Int,
+    val primaryColor: Int,
+    val secondaryColor: Int,
+    val timerTextColor: Int,
+    val activeColor: Int,
+    val restingColor: Int,
+    val pausedColor: Int,
+)
+
+private fun WorkoutTimerService.notificationStyle(themeMode: ThemeMode): NotificationStyle {
+    val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+    val dark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
+        ThemeMode.SYSTEM -> night
+    }
+    return when {
+        themeMode == ThemeMode.AMOLED -> NotificationStyle(
+            cardRes = R.drawable.bg_notification_card_amoled,
+            badgeRes = R.drawable.bg_notification_badge_amoled,
+            segmentOnRes = R.drawable.bg_notification_segment_on_amoled,
+            segmentOffRes = R.drawable.bg_notification_segment_off_amoled,
+            primaryColor = 0xFFFFFFFF.toInt(),
+            secondaryColor = 0xFF9A9A9A.toInt(),
+            timerTextColor = 0xFF0A0A0A.toInt(),
+            activeColor = 0xFFD9A184.toInt(),
+            restingColor = 0xFF8FA377.toInt(),
+            pausedColor = 0xFFE0B15A.toInt(),
+        )
+        dark -> NotificationStyle(
+            cardRes = R.drawable.bg_notification_card_dark,
+            badgeRes = R.drawable.bg_notification_badge_dark,
+            segmentOnRes = R.drawable.bg_notification_segment_on_dark,
+            segmentOffRes = R.drawable.bg_notification_segment_off_dark,
+            primaryColor = 0xFFFFFFFF.toInt(),
+            secondaryColor = 0xFF9A9A9A.toInt(),
+            timerTextColor = 0xFF0A0A0A.toInt(),
+            activeColor = 0xFFD9A184.toInt(),
+            restingColor = 0xFF8FA377.toInt(),
+            pausedColor = 0xFFE0B15A.toInt(),
+        )
+        else -> NotificationStyle(
+            cardRes = R.drawable.bg_notification_card_light,
+            badgeRes = R.drawable.bg_notification_badge_light,
+            segmentOnRes = R.drawable.bg_notification_segment_on_light,
+            segmentOffRes = R.drawable.bg_notification_segment_off_light,
+            primaryColor = 0xFF1A1713.toInt(),
+            secondaryColor = 0xFF5F574F.toInt(),
+            timerTextColor = 0xFFFFFFFF.toInt(),
+            activeColor = 0xFF9E4E27.toInt(),
+            restingColor = 0xFF3D7A52.toInt(),
+            pausedColor = 0xFF9A6A12.toInt(),
+        )
     }
 }
 
