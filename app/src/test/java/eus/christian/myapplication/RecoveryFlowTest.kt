@@ -159,6 +159,61 @@ class RecoveryFlowTest {
     }
 
     @Test
+    fun editingAndDeletingCheckinUpdatesRowAndCalibration() = runBlocking {
+        repository.submitCheckin(
+            muscleId = "chest",
+            predictedRecovery = 80.0,
+            perceivedRecovery = 50.0,
+            isAccurate = false,
+            reason = CheckinReason.NO_REASON,
+            note = "cansado",
+            today = today,
+            now = now,
+        )
+        val checkin = database.recoveryDao().getCheckin(today, "chest")!!
+        assertNotNull(database.recoveryDao().getCalibration("chest"))
+
+        repository.updateCheckin(
+            checkinId = checkin.id,
+            isAccurate = true,
+            perceivedRecovery = 80.0,
+            reason = CheckinReason.STRESS,
+            note = "editado",
+            now = now.plusSeconds(60),
+        )
+        val accurate = database.recoveryDao().getCheckinById(checkin.id)!!
+        assertTrue(accurate.isAccurate)
+        assertEquals(80.0, accurate.perceivedRecovery!!, 0.001)
+        assertEquals(null, accurate.reasonCode)
+        assertEquals(null, accurate.note)
+        assertEquals(null, database.recoveryDao().getCalibration("chest"))
+
+        repository.updateCheckin(
+            checkinId = checkin.id,
+            isAccurate = false,
+            perceivedRecovery = 60.0,
+            reason = CheckinReason.SLEEP,
+            note = "dormido",
+            now = now.plusSeconds(120),
+        )
+        val adjusted = database.recoveryDao().getCheckinById(checkin.id)!!
+        assertFalse(adjusted.isAccurate)
+        assertEquals(60.0, adjusted.perceivedRecovery!!, 0.001)
+        assertEquals(CheckinReason.SLEEP, adjusted.reasonCode)
+        assertEquals("dormido", adjusted.note)
+        val calibration = database.recoveryDao().getCalibration("chest")
+        assertNotNull(calibration)
+        assertEquals(72.0 * 1.05, calibration!!.halfLifeHours, 0.001)
+
+        repository.deleteCheckin(checkin.id, now.plusSeconds(180))
+        assertEquals(null, database.recoveryDao().getCheckinById(checkin.id))
+        assertEquals(null, database.recoveryDao().getCalibration("chest"))
+        val overview = repository.getOverview(now, today)
+        assertFalse("chest" in overview.checkedToday)
+        assertTrue(overview.recentCheckins.isEmpty())
+    }
+
+    @Test
     fun recoveryUsesMusclePartDominanceFromLoggedSets() = runBlocking {
         val exerciseDao = database.exerciseDao()
         exerciseDao.upsertAll(

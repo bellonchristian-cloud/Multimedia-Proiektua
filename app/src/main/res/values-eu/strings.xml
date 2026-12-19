@@ -499,6 +499,14 @@
     <string name="recovery_history_predicted">Aurreikusita: %1$d %%</string>
     <string name="recovery_history_accurate">bat dator</string>
     <string name="recovery_history_reason">arrazoia: %1$s</string>
+    <string name="recovery_history_expand">Erakutsi check-in-en historia</string>
+    <string name="recovery_history_collapse">Ezkutatu check-in-en historia</string>
+    <string name="recovery_history_perceived">Sumatuta: %1$d %%</string>
+    <string name="recovery_checkin_edit">Editatu</string>
+    <string name="recovery_checkin_delete">Ezabatu</string>
+    <string name="recovery_checkin_edit_title">Editatu check-in-a</string>
+    <string name="recovery_checkin_delete_title">Ezabatu check-in-a</string>
+    <string name="recovery_checkin_delete_body">Ziur zaude %1$s check-in-a ezabatu nahi duzula?</string>
     <string name="recovery_reason_sleep">Lo falta</string>
     <string name="recovery_reason_calories">Kaloria falta</string>
     <string name="recovery_reason_other_effort">Beste esfortzu batzuk</string>

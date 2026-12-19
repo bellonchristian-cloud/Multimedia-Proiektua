@@ -141,5 +141,12 @@ class ComposeRecoveryUiTest {
         assertTrue(checkins.filter { it.muscleId !in chestIds }.all { it.isAccurate })
         assertTrue(chestIds.all { id -> checkins.first { it.muscleId == id }.reasonCode?.name == "STRESS" })
         assertEquals(true, viewModel.state.value.overview!!.checkedToday.containsAll(chestIds))
+
+        composeRule.onNodeWithText("Historial de check-ins")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Editar")[0].assertExists()
+        composeRule.onAllNodesWithText("Eliminar")[0].assertExists()
     }
 }

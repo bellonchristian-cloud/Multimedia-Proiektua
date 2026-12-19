@@ -499,6 +499,14 @@
     <string name="recovery_history_predicted">Predicho: %1$d %%</string>
     <string name="recovery_history_accurate">cuadra</string>
     <string name="recovery_history_reason">motivo: %1$s</string>
+    <string name="recovery_history_expand">Mostrar historial de check-ins</string>
+    <string name="recovery_history_collapse">Ocultar historial de check-ins</string>
+    <string name="recovery_history_perceived">Percibido: %1$d %%</string>
+    <string name="recovery_checkin_edit">Editar</string>
+    <string name="recovery_checkin_delete">Eliminar</string>
+    <string name="recovery_checkin_edit_title">Editar check-in</string>
+    <string name="recovery_checkin_delete_title">Eliminar check-in</string>
+    <string name="recovery_checkin_delete_body">¿Seguro que quieres eliminar el check-in de %1$s?</string>
     <string name="recovery_reason_sleep">Falta de sueño</string>
     <string name="recovery_reason_calories">Falta de calorías</string>
     <string name="recovery_reason_other_effort">Otros esfuerzos</string>

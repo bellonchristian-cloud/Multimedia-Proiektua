@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eus.christian.myapplication.core.database.dao.ProfileDao
+import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
 import eus.christian.myapplication.core.media.MuscleBodyAsset
 import eus.christian.myapplication.core.media.MuscleMapAssets
 import eus.christian.myapplication.core.util.AppClock
@@ -58,6 +59,14 @@ data class CheckinDialogState(
     val focusMuscleId: String? = null,
 )
 
+data class CheckinEditState(
+    val checkin: DailyCheckinEntity,
+    val isAccurate: Boolean,
+    val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val reason: CheckinReason = CheckinReason.NO_REASON,
+    val note: String = "",
+)
+
 data class RecoveryUiState(
     val loading: Boolean = true,
     val overview: RecoveryOverview? = null,
@@ -66,7 +75,9 @@ data class RecoveryUiState(
     val side: String = "front",
     val selectedMuscleId: String? = null,
     val checkin: CheckinDialogState? = null,
+    val editingCheckin: CheckinEditState? = null,
     val checkinSaving: Boolean = false,
+    val historySaving: Boolean = false,
 )
 
 @HiltViewModel
@@ -236,6 +247,106 @@ class RecoveryViewModel @Inject constructor(
 
     fun setCheckinNote(muscleId: String, note: String) {
         updateEntry(muscleId) { it.copy(note = note) }
+    }
+
+    fun startEditCheckin(checkin: DailyCheckinEntity) {
+        val perceived = checkin.perceivedRecovery ?: checkin.predictedRecovery
+        val direction = if (perceived >= checkin.predictedRecovery) {
+            CheckinDirection.MORE_RECOVERED
+        } else {
+            CheckinDirection.LESS_RECOVERED
+        }
+        _state.update {
+            it.copy(
+                editingCheckin = CheckinEditState(
+                    checkin = checkin,
+                    isAccurate = checkin.isAccurate,
+                    direction = direction,
+                    reason = checkin.reasonCode ?: CheckinReason.NO_REASON,
+                    note = checkin.note.orEmpty(),
+                ),
+            )
+        }
+    }
+
+    fun dismissEditCheckin() {
+        if (_state.value.historySaving) return
+        _state.update { it.copy(editingCheckin = null) }
+    }
+
+    private fun updateEdit(transform: (CheckinEditState) -> CheckinEditState) {
+        _state.update { state ->
+            val edit = state.editingCheckin ?: return@update state
+            state.copy(editingCheckin = transform(edit))
+        }
+    }
+
+    fun setEditAccurate(accurate: Boolean) {
+        updateEdit { it.copy(isAccurate = accurate) }
+    }
+
+    fun setEditDirection(direction: CheckinDirection) {
+        updateEdit { it.copy(direction = direction) }
+    }
+
+    fun setEditReason(reason: CheckinReason) {
+        updateEdit { it.copy(reason = reason) }
+    }
+
+    fun setEditNote(note: String) {
+        updateEdit { it.copy(note = note) }
+    }
+
+    fun confirmEditCheckin() {
+        val edit = _state.value.editingCheckin ?: return
+        if (_state.value.historySaving) return
+        _state.update { it.copy(historySaving = true) }
+        viewModelScope.launch {
+            val now = clock.now()
+            val today = clock.today()
+            val perceived = if (edit.isAccurate) {
+                edit.checkin.predictedRecovery
+            } else {
+                adjustedRecovery(edit.checkin.predictedRecovery, edit.direction)
+            }
+            val reason = if (edit.isAccurate) null else edit.reason
+            val note = if (edit.isAccurate) null else edit.note
+            runCatching {
+                repository.updateCheckin(
+                    checkinId = edit.checkin.id,
+                    isAccurate = edit.isAccurate,
+                    perceivedRecovery = perceived,
+                    reason = reason,
+                    note = note,
+                    now = now,
+                )
+            }
+            val overview = repository.getOverview(now, today)
+            _state.update {
+                it.copy(
+                    overview = overview,
+                    editingCheckin = null,
+                    historySaving = false,
+                )
+            }
+        }
+    }
+
+    fun deleteCheckin(checkinId: String) {
+        if (_state.value.historySaving) return
+        _state.update { it.copy(historySaving = true) }
+        viewModelScope.launch {
+            val now = clock.now()
+            val today = clock.today()
+            runCatching { repository.deleteCheckin(checkinId, now) }
+            val overview = repository.getOverview(now, today)
+            _state.update {
+                it.copy(
+                    overview = overview,
+                    historySaving = false,
+                )
+            }
+        }
     }
 
     fun confirmCheckin() {

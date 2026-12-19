@@ -183,6 +183,75 @@ class RecoveryRepositoryImpl @Inject constructor(
         AchievementEvaluator.evaluate(database, now, today)
     }
 
+    override suspend fun updateCheckin(
+        checkinId: String,
+        isAccurate: Boolean,
+        perceivedRecovery: Double?,
+        reason: CheckinReason?,
+        note: String?,
+        now: Instant,
+    ) {
+        database.withTransaction {
+            val existing = recoveryDao.getCheckinById(checkinId) ?: return@withTransaction
+            val normalizedReason = if (isAccurate) null else (reason ?: CheckinReason.NO_REASON)
+            val updated = existing.copy(
+                perceivedRecovery = if (isAccurate) existing.predictedRecovery else perceivedRecovery,
+                isAccurate = isAccurate,
+                reasonCode = normalizedReason,
+                note = if (isAccurate) null else note?.trim()?.takeIf { it.isNotEmpty() },
+            )
+            recoveryDao.deleteCalibrationEventsForCheckin(checkinId)
+            recoveryDao.upsertCheckin(updated)
+            recomputeCalibration(existing.muscleId, now)
+        }
+    }
+
+    override suspend fun deleteCheckin(checkinId: String, now: Instant) {
+        database.withTransaction {
+            val existing = recoveryDao.getCheckinById(checkinId) ?: return@withTransaction
+            recoveryDao.deleteCalibrationEventsForCheckin(checkinId)
+            recoveryDao.deleteCheckinById(checkinId)
+            recomputeCalibration(existing.muscleId, now)
+        }
+    }
+
+    /** Recalcula la calibración del músculo desde sus check-ins restantes. */
+    private suspend fun recomputeCalibration(muscleId: String, now: Instant) {
+        val checkins = recoveryDao.getCheckinsForMuscle(muscleId)
+        var halfLife = RecoveryEngine.defaultHalfLife(muscleId)
+        var stimulusScale = 1.0
+        var hasAdjustment = false
+        checkins.forEach { checkin ->
+            if (!checkin.isAccurate) {
+                val perceived = checkin.perceivedRecovery ?: return@forEach
+                val update = CheckinEngine.directCalibration(
+                    currentHalfLife = halfLife,
+                    currentStimulusScale = stimulusScale,
+                    predictedRecovery = checkin.predictedRecovery,
+                    perceivedRecovery = perceived,
+                )
+                halfLife = update.halfLifeAfter
+                stimulusScale = update.stimulusScaleAfter
+                if (update.changed) hasAdjustment = true
+            }
+        }
+        if (hasAdjustment) {
+            recoveryDao.upsertCalibrations(
+                listOf(
+                    RecoveryCalibrationEntity(
+                        muscleId = muscleId,
+                        halfLifeHours = halfLife,
+                        stimulusScale = stimulusScale,
+                        updatedAt = now,
+                        modelVersion = RecoveryEngine.MODEL_VERSION,
+                    ),
+                ),
+            )
+        } else {
+            recoveryDao.deleteCalibration(muscleId)
+        }
+    }
+
     private suspend fun processCheckin(
         entry: CheckinSubmission,
         today: LocalDate,

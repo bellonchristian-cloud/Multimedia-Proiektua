@@ -222,7 +222,8 @@ Si se acumulan varios, se multiplican con suelo `0.50`. El multiplicador escala 
      ```
      Se registra `CalibrationEvent(CHECKIN_NO_REASON)` con valores antes/después.
    - Si `|predicha - percibida| < 10` puntos no se aplica ajuste directo.
-4. **Recordatorio**: notificación local diaria a la hora configurada (por defecto 20:00), permiso `POST_NOTIFICATIONS`; si no hay permiso, banner en Inicio/Recuperación. Fase 2.
+4. **Historial y edición**: en Recuperación todos los grupos/músculos son desplegables (con sus subpartes dentro; en el check-in las subpartes también se despliegan de forma anidada) y el historial de check-ins es un desplegable. Cada check-in del historial se puede **editar** (Cuadra/No cuadra, dirección, motivo y nota) o **eliminar** con confirmación; ambas acciones recalculan la calibración del músculo desde sus check-ins restantes y limpian el evento de calibración asociado.
+5. **Recordatorio**: notificación local diaria a la hora configurada (por defecto 20:00), permiso `POST_NOTIFICATIONS`; si no hay permiso, banner en Inicio/Recuperación. Fase 2.
 
 ## 5. Doble progresión ajustable
 

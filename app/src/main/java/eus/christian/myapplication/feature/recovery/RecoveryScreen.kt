@@ -59,6 +59,7 @@ import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
 import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.domain.model.CheckinDirection
 import eus.christian.myapplication.domain.model.CheckinReason
@@ -103,6 +104,8 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
     val overview = state.overview
     val selected = state.selectedMuscleId?.let { overview?.muscles?.get(it) }
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
+    var historyExpanded by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<DailyCheckinEntity?>(null) }
     LaunchedEffect(state.selectedMuscleId) {
         val groupId = state.selectedMuscleId?.let { muscleSectionByMuscle[it] }
         if (groupId != null && groupId !in expandedGroups) {
@@ -304,14 +307,10 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .feedbackClick {
-                            if (section.hasParts) {
-                                expandedGroups = if (expanded) {
-                                    expandedGroups - section.id
-                                } else {
-                                    expandedGroups + section.id
-                                }
+                            expandedGroups = if (expanded) {
+                                expandedGroups - section.id
                             } else {
-                                viewModel.selectMuscle(section.id)
+                                expandedGroups + section.id
                             }
                         },
                     padding = 12.dp,
@@ -343,24 +342,23 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textSecondary,
                         )
-                        if (section.hasParts) {
-                            Spacer(Modifier.size(4.dp))
-                            Icon(
-                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = stringResource(
-                                    if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
-                                ),
-                                tint = colors.textSecondary,
-                            )
-                        }
+                        Spacer(Modifier.size(4.dp))
+                        Icon(
+                            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(
+                                if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                            ),
+                            tint = colors.textSecondary,
+                        )
                     }
                 }
-                if (expanded && section.hasParts) {
+                if (expanded) {
+                    val childIds = if (section.hasParts) section.partIds else listOf(section.id)
                     Column(
                         modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        section.partIds.forEach { id ->
+                        childIds.forEach { id ->
                             MuscleListRow(
                                 label = viewModel.muscleLabel(id, lang),
                                 recovery = overview?.muscles?.get(id),
@@ -375,38 +373,91 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
         }
 
         Spacer(Modifier.height(18.dp))
-        SectionLabel(stringResource(R.string.recovery_history_title))
-        Spacer(Modifier.height(8.dp))
         val history = overview?.recentCheckins.orEmpty()
-        if (history.isEmpty()) {
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
+        EmberCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .feedbackClick { historyExpanded = !historyExpanded },
+            padding = 12.dp,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.recovery_history_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
+                    text = stringResource(R.string.recovery_history_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = if (historyExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = stringResource(
+                        if (historyExpanded) R.string.recovery_history_collapse else R.string.recovery_history_expand,
+                    ),
+                    tint = colors.textSecondary,
                 )
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                history.forEach { item ->
-                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
-                        Column {
-                            SectionLabel("${item.localDate} · ${viewModel.muscleLabel(item.muscleId, lang)}")
-                            Spacer(Modifier.height(4.dp))
-                            val base = stringResource(R.string.recovery_history_predicted, item.predictedRecovery.roundToInt())
-                            val detail = if (item.isAccurate) {
-                                stringResource(R.string.recovery_history_accurate)
-                            } else {
-                                stringResource(
-                                    R.string.recovery_history_reason,
-                                    item.reasonCode?.let { stringResource(checkinReasonLabel(it)) } ?: stringResource(R.string.skip_reason_other),
+        }
+        if (historyExpanded) {
+            Spacer(Modifier.height(8.dp))
+            if (history.isEmpty()) {
+                EmberCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.recovery_history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    history.forEach { item ->
+                        EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                            Column {
+                                SectionLabel("${item.localDate} · ${viewModel.muscleLabel(item.muscleId, lang)}")
+                                Spacer(Modifier.height(4.dp))
+                                val base = stringResource(R.string.recovery_history_predicted, item.predictedRecovery.roundToInt())
+                                val detail = if (item.isAccurate) {
+                                    stringResource(R.string.recovery_history_accurate)
+                                } else {
+                                    stringResource(
+                                        R.string.recovery_history_reason,
+                                        item.reasonCode?.let { stringResource(checkinReasonLabel(it)) } ?: stringResource(R.string.skip_reason_other),
+                                    )
+                                }
+                                Text(
+                                    text = "$base · $detail",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
                                 )
+                                if (!item.isAccurate) {
+                                    item.perceivedRecovery?.let { perceived ->
+                                        Text(
+                                            text = stringResource(
+                                                R.string.recovery_history_perceived,
+                                                perceived.roundToInt(),
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textTertiary,
+                                        )
+                                    }
+                                }
+                                item.note?.takeIf { it.isNotBlank() }?.let { note ->
+                                    Text(
+                                        text = note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textTertiary,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    TextButton(onClick = { viewModel.startEditCheckin(item) }) {
+                                        Text(stringResource(R.string.recovery_checkin_edit))
+                                    }
+                                    TextButton(onClick = { pendingDelete = item }) {
+                                        Text(stringResource(R.string.recovery_checkin_delete))
+                                    }
+                                }
                             }
-                            Text(
-                                text = "$base · $detail",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
                         }
                     }
                 }
@@ -434,6 +485,56 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
             onGroupNote = viewModel::setGroupNote,
             onConfirm = viewModel::confirmCheckin,
             onDismiss = viewModel::dismissCheckin,
+        )
+    }
+
+    val editing = state.editingCheckin
+    if (editing != null) {
+        CheckinEditDialog(
+            edit = editing,
+            saving = state.historySaving,
+            labelFor = { id -> viewModel.muscleLabel(id, lang) },
+            onAccurate = viewModel::setEditAccurate,
+            onDirection = viewModel::setEditDirection,
+            onReason = viewModel::setEditReason,
+            onNote = viewModel::setEditNote,
+            onConfirm = viewModel::confirmEditCheckin,
+            onDismiss = viewModel::dismissEditCheckin,
+        )
+    }
+
+    val deleteTarget = pendingDelete
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { if (!state.historySaving) pendingDelete = null },
+            title = { Text(stringResource(R.string.recovery_checkin_delete_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.recovery_checkin_delete_body,
+                        "${deleteTarget.localDate} · ${viewModel.muscleLabel(deleteTarget.muscleId, lang)}",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteCheckin(deleteTarget.id)
+                        pendingDelete = null
+                    },
+                    enabled = !state.historySaving,
+                ) {
+                    Text(stringResource(R.string.recovery_checkin_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDelete = null },
+                    enabled = !state.historySaving,
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
         )
     }
 }
@@ -574,6 +675,86 @@ private fun checkinReasonLabel(reason: CheckinReason): Int = when (reason) {
     CheckinReason.NO_REASON -> R.string.recovery_reason_none
 }
 
+@Composable
+private fun CheckinEditDialog(
+    edit: CheckinEditState,
+    saving: Boolean,
+    labelFor: (String) -> String,
+    onAccurate: (Boolean) -> Unit,
+    onDirection: (CheckinDirection) -> Unit,
+    onReason: (CheckinReason) -> Unit,
+    onNote: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val predicted = edit.checkin.predictedRecovery.roundToInt()
+    val effective = if (edit.isAccurate) {
+        predicted
+    } else {
+        adjustedRecovery(edit.checkin.predictedRecovery, edit.direction).roundToInt()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.recovery_checkin_edit_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = "${edit.checkin.localDate} · ${labelFor(edit.checkin.muscleId)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                val valueText = if (edit.isAccurate) {
+                    stringResource(R.string.recovery_checkin_predicted, predicted)
+                } else {
+                    stringResource(R.string.recovery_checkin_predicted, predicted) + " → " +
+                        stringResource(R.string.recovery_checkin_predicted, effective)
+                }
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (edit.isAccurate) colors.textSecondary else colors.accent,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CheckinChoiceChip(
+                        text = stringResource(R.string.recovery_checkin_accurate),
+                        selected = edit.isAccurate,
+                        onClick = { onAccurate(true) },
+                    )
+                    CheckinChoiceChip(
+                        text = stringResource(R.string.recovery_checkin_not_accurate),
+                        selected = !edit.isAccurate,
+                        onClick = { onAccurate(false) },
+                    )
+                }
+                if (!edit.isAccurate) {
+                    Spacer(Modifier.height(6.dp))
+                    CheckinAdjustmentControls(
+                        direction = edit.direction,
+                        reason = edit.reason,
+                        note = edit.note,
+                        onDirection = onDirection,
+                        onReason = onReason,
+                        onNote = onNote,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !saving) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CheckinDialog(
@@ -614,6 +795,7 @@ private fun CheckinDialog(
             },
         )
     }
+    var expandedParts by remember { mutableStateOf(setOf<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recovery_checkin_dialog_title)) },
@@ -640,104 +822,107 @@ private fun CheckinDialog(
                         groupBaseAvg
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .feedbackClick {
+                                expandedGroups = if (expanded) {
+                                    expandedGroups - section.id
+                                } else {
+                                    expandedGroups + section.id
+                                }
+                            }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(MaterialTheme.shapes.small)
-                                .feedbackClick(enabled = section.hasParts) {
-                                    expandedGroups = if (expanded) {
-                                        expandedGroups - section.id
-                                    } else {
-                                        expandedGroups + section.id
-                                    }
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        recoveryColorForPercent(
-                                            groupBaseAvg,
-                                            colors.danger,
-                                            colors.warn,
-                                            colors.sage,
-                                            colors.mutedFill,
-                                        ),
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    recoveryColorForPercent(
+                                        groupBaseAvg,
+                                        colors.danger,
+                                        colors.warn,
+                                        colors.sage,
+                                        colors.mutedFill,
                                     ),
+                                ),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = labelFor(section.id),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary,
                             )
-                            Spacer(Modifier.size(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = labelFor(section.id),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary,
+                            val groupValue = if (groupEntry.adjusted) {
+                                stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt()) + " → " +
+                                    stringResource(R.string.recovery_checkin_predicted, groupEffectiveAvg.roundToInt())
+                            } else {
+                                stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt())
+                            }
+                            Text(
+                                text = groupValue,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (groupEntry.adjusted) colors.accent else colors.textSecondary,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(
+                                if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                            ),
+                            tint = colors.textSecondary,
+                        )
+                    }
+                    if (expanded) {
+                        Column(modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                CheckinChoiceChip(
+                                    text = stringResource(R.string.recovery_checkin_accurate),
+                                    selected = !groupEntry.adjusted,
+                                    onClick = { onToggleGroupAdjusted(section.id, false) },
                                 )
-                                val groupValue = if (groupEntry.adjusted) {
-                                    stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt()) + " → " +
-                                        stringResource(R.string.recovery_checkin_predicted, groupEffectiveAvg.roundToInt())
-                                } else {
-                                    stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt())
-                                }
-                                Text(
-                                    text = groupValue,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (groupEntry.adjusted) colors.accent else colors.textSecondary,
+                                CheckinChoiceChip(
+                                    text = stringResource(R.string.recovery_checkin_not_accurate),
+                                    selected = groupEntry.adjusted,
+                                    onClick = { onToggleGroupAdjusted(section.id, true) },
+                                )
+                            }
+                            if (groupEntry.adjusted) {
+                                Spacer(Modifier.height(4.dp))
+                                CheckinAdjustmentControls(
+                                    direction = groupEntry.direction,
+                                    reason = groupEntry.reason,
+                                    note = groupEntry.note,
+                                    onDirection = { onGroupDirection(section.id, it) },
+                                    onReason = { onGroupReason(section.id, it) },
+                                    onNote = { onGroupNote(section.id, it) },
                                 )
                             }
                             if (section.hasParts) {
-                                Icon(
-                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    contentDescription = stringResource(
-                                        if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
-                                    ),
-                                    tint = colors.textSecondary,
-                                )
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            CheckinChoiceChip(
-                                text = stringResource(R.string.recovery_checkin_accurate),
-                                selected = !groupEntry.adjusted,
-                                onClick = { onToggleGroupAdjusted(section.id, false) },
-                            )
-                            CheckinChoiceChip(
-                                text = stringResource(R.string.recovery_checkin_not_accurate),
-                                selected = groupEntry.adjusted,
-                                onClick = { onToggleGroupAdjusted(section.id, true) },
-                            )
-                        }
-                    }
-                    if (groupEntry.adjusted) {
-                        Column(modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)) {
-                            CheckinAdjustmentControls(
-                                direction = groupEntry.direction,
-                                reason = groupEntry.reason,
-                                note = groupEntry.note,
-                                onDirection = { onGroupDirection(section.id, it) },
-                                onReason = { onGroupReason(section.id, it) },
-                                onNote = { onGroupNote(section.id, it) },
-                            )
-                        }
-                    }
-                    if (expanded && section.hasParts) {
-                        Column(modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) {
-                            section.partIds.forEach { id ->
-                                val entry = entriesById[id] ?: return@forEach
-                                CheckinMuscleEntry(
-                                    entry = entry,
-                                    label = labelFor(id),
-                                    groupEntry = groupEntry,
-                                    onToggleAdjusted = { adjusted -> onToggleAdjusted(id, adjusted) },
-                                    onDirection = { direction -> onDirection(id, direction) },
-                                    onReason = { reason -> onReason(id, reason) },
-                                    onNote = { note -> onNote(id, note) },
-                                )
+                                Spacer(Modifier.height(4.dp))
+                                section.partIds.forEach { id ->
+                                    val entry = entriesById[id] ?: return@forEach
+                                    CheckinMuscleEntry(
+                                        entry = entry,
+                                        label = labelFor(id),
+                                        groupEntry = groupEntry,
+                                        expanded = id in expandedParts,
+                                        onToggleExpanded = {
+                                            expandedParts = if (id in expandedParts) {
+                                                expandedParts - id
+                                            } else {
+                                                expandedParts + id
+                                            }
+                                        },
+                                        onToggleAdjusted = { adjusted -> onToggleAdjusted(id, adjusted) },
+                                        onDirection = { direction -> onDirection(id, direction) },
+                                        onReason = { reason -> onReason(id, reason) },
+                                        onNote = { note -> onNote(id, note) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -831,6 +1016,8 @@ private fun CheckinMuscleEntry(
     entry: CheckinEntryState,
     label: String,
     groupEntry: CheckinGroupState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     onToggleAdjusted: (Boolean) -> Unit,
     onDirection: (CheckinDirection) -> Unit,
     onReason: (CheckinReason) -> Unit,
@@ -846,8 +1033,15 @@ private fun CheckinMuscleEntry(
     } else {
         predicted
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .feedbackClick(onClick = onToggleExpanded)
+                .padding(vertical = 4.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 modifier = Modifier
                     .size(9.dp)
@@ -874,37 +1068,47 @@ private fun CheckinMuscleEntry(
                     color = if (effectiveAdjusted) colors.accent else colors.textSecondary,
                 )
             }
-            if (groupEntry.adjusted) {
-                Text(
-                    text = stringResource(R.string.recovery_checkin_not_accurate),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.accent,
-                )
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CheckinChoiceChip(
-                        text = stringResource(R.string.recovery_checkin_accurate),
-                        selected = !entry.adjusted,
-                        onClick = { onToggleAdjusted(false) },
-                    )
-                    CheckinChoiceChip(
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = stringResource(
+                    if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                ),
+                tint = colors.textSecondary,
+            )
+        }
+        if (expanded) {
+            Column(modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)) {
+                if (groupEntry.adjusted) {
+                    Text(
                         text = stringResource(R.string.recovery_checkin_not_accurate),
-                        selected = entry.adjusted,
-                        onClick = { onToggleAdjusted(true) },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CheckinChoiceChip(
+                            text = stringResource(R.string.recovery_checkin_accurate),
+                            selected = !entry.adjusted,
+                            onClick = { onToggleAdjusted(false) },
+                        )
+                        CheckinChoiceChip(
+                            text = stringResource(R.string.recovery_checkin_not_accurate),
+                            selected = entry.adjusted,
+                            onClick = { onToggleAdjusted(true) },
+                        )
+                    }
+                }
+                if (entry.adjusted) {
+                    Spacer(Modifier.height(4.dp))
+                    CheckinAdjustmentControls(
+                        direction = entry.direction,
+                        reason = entry.reason,
+                        note = entry.note,
+                        onDirection = onDirection,
+                        onReason = onReason,
+                        onNote = onNote,
                     )
                 }
-            }
-        }
-        if (entry.adjusted) {
-            Column(modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)) {
-                CheckinAdjustmentControls(
-                    direction = entry.direction,
-                    reason = entry.reason,
-                    note = entry.note,
-                    onDirection = onDirection,
-                    onReason = onReason,
-                    onNote = onNote,
-                )
             }
         }
     }

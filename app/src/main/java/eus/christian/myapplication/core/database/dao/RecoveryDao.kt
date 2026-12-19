@@ -88,6 +88,21 @@ interface RecoveryDao {
     @Query("SELECT * FROM daily_checkins WHERE localDate = :date AND muscleId = :muscleId LIMIT 1")
     suspend fun getCheckin(date: LocalDate, muscleId: String): DailyCheckinEntity?
 
+    @Query("SELECT * FROM daily_checkins WHERE id = :id LIMIT 1")
+    suspend fun getCheckinById(id: String): DailyCheckinEntity?
+
+    @Query("SELECT * FROM daily_checkins WHERE muscleId = :muscleId ORDER BY createdAt ASC, id ASC")
+    suspend fun getCheckinsForMuscle(muscleId: String): List<DailyCheckinEntity>
+
+    @Query("DELETE FROM daily_checkins WHERE id = :id")
+    suspend fun deleteCheckinById(id: String)
+
+    @Query("DELETE FROM calibration_events WHERE checkinId = :checkinId")
+    suspend fun deleteCalibrationEventsForCheckin(checkinId: String)
+
+    @Query("DELETE FROM recovery_calibrations WHERE muscleId = :muscleId")
+    suspend fun deleteCalibration(muscleId: String)
+
     @Query("SELECT COUNT(DISTINCT localDate) FROM daily_checkins")
     suspend fun countCheckins(): Int
 }

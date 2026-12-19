@@ -21,4 +21,15 @@ interface RecoveryRepository {
     )
 
     suspend fun submitCheckins(entries: List<CheckinSubmission>, today: LocalDate, now: Instant)
+
+    suspend fun updateCheckin(
+        checkinId: String,
+        isAccurate: Boolean,
+        perceivedRecovery: Double?,
+        reason: CheckinReason?,
+        note: String?,
+        now: Instant,
+    )
+
+    suspend fun deleteCheckin(checkinId: String, now: Instant)
 }
