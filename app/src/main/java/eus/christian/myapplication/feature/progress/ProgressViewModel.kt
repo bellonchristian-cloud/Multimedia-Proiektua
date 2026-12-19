@@ -55,7 +55,6 @@ import eus.christian.myapplication.domain.model.StepSource
 import eus.christian.myapplication.domain.repository.PlanRepository
 import eus.christian.myapplication.domain.repository.RecoveryRepository
 import eus.christian.myapplication.domain.repository.WorkoutRepository
-import eus.christian.myapplication.service.StepCounterService
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -140,9 +139,6 @@ data class ProgressUiState(
     val bodyWeightKg: Double? = null,
     val hasProfile: Boolean = false,
     val stepDays: List<StepDayEntity> = emptyList(),
-    val stepsTrackingEnabled: Boolean = false,
-    val stepsHealthConnectAvailable: Boolean = false,
-    val stepsHealthConnectGranted: Boolean = false,
     val stepDailyGoal: Int = 10_000,
     val stepWeeklyGoal: Int = 70_000,
     val unlockedAchievements: Set<String> = emptySet(),
@@ -174,7 +170,6 @@ class ProgressViewModel @Inject constructor(
     private val healthConnectManager: HealthConnectManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
-    val stepsHealthPermissions: Set<String> get() = healthConnectManager.stepsPermissions
     private val contentLang: String
         get() = contentLanguage(context.resources.configuration.locales[0].language)
     private val _state = MutableStateFlow(ProgressUiState())
@@ -203,11 +198,6 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             stepsDao.observeRecentDays(30).collect { days ->
                 _state.update { it.copy(stepDays = days) }
-            }
-        }
-        viewModelScope.launch {
-            preferences.stepsTrackingEnabled.collect { enabled ->
-                _state.update { it.copy(stepsTrackingEnabled = enabled) }
             }
         }
         viewModelScope.launch {
@@ -576,12 +566,6 @@ class ProgressViewModel @Inject constructor(
             } else {
                 false
             }
-            _state.update {
-                it.copy(
-                    stepsHealthConnectAvailable = available,
-                    stepsHealthConnectGranted = granted,
-                )
-            }
             if (available && granted && preferences.stepsTrackingEnabled.first()) {
                 syncHealthConnectSteps()
             }
@@ -609,35 +593,6 @@ class ProgressViewModel @Inject constructor(
             }
         }
         if (updates.isNotEmpty()) stepsDao.upsertDays(updates)
-    }
-
-    fun startHealthConnectTracking() {
-        viewModelScope.launch {
-            preferences.setStepsTrackingEnabled(true)
-            _state.update {
-                it.copy(
-                    stepsTrackingEnabled = true,
-                    stepsHealthConnectGranted = true,
-                )
-            }
-            StepCounterService.stop(context)
-            syncHealthConnectSteps()
-        }
-    }
-
-    fun startStepsTracking() {
-        viewModelScope.launch {
-            preferences.setStepsTrackingEnabled(true)
-            StepCounterService.start(context)
-        }
-    }
-
-    fun stopStepsTracking() {
-        viewModelScope.launch {
-            preferences.setStepsTrackingEnabled(false)
-            _state.update { it.copy(stepsTrackingEnabled = false) }
-            StepCounterService.stop(context)
-        }
     }
 
     fun setStepGoals(dailyGoal: Int, weeklyGoal: Int) {

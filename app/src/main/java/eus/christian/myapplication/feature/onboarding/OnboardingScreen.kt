@@ -33,7 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.PermissionController
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.PillButton
@@ -41,18 +43,51 @@ import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.feature.settings.StepsSettingsViewModel
 
 @Composable
-fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
+fun OnboardingScreen(
+    viewModel: OnboardingViewModel = hiltViewModel(),
+    stepsViewModel: StepsSettingsViewModel = hiltViewModel(),
+) {
     val colors = LocalExtendedColors.current
+    val stepsState by stepsViewModel.state.collectAsStateWithLifecycle()
     var step by rememberSaveable { mutableStateOf(0) }
     var sex by rememberSaveable { mutableStateOf(Sex.MALE) }
     var name by rememberSaveable { mutableStateOf("") }
     var weight by rememberSaveable { mutableStateOf("") }
+    var stepPermissionError by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { step = 1 }
+    val stepsActivityPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = result[Manifest.permission.ACTIVITY_RECOGNITION] == true ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACTIVITY_RECOGNITION,
+            ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            stepsViewModel.enableSensorTracking()
+            stepPermissionError = false
+            step = 4
+        } else {
+            stepPermissionError = true
+        }
+    }
+    val stepsHealthPermissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+        if (granted.containsAll(stepsViewModel.healthPermissions)) {
+            stepsViewModel.enableHealthConnectTracking()
+            stepPermissionError = false
+            step = 4
+        } else {
+            stepPermissionError = true
+        }
+    }
     fun goToBodyStep() {
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -72,7 +107,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         if (step > 0) {
-            SectionLabel(stringResource(R.string.onboarding_step, step + 1, 4))
+            SectionLabel(stringResource(R.string.onboarding_step, step + 1, 5))
             Spacer(Modifier.height(16.dp))
         }
         when (step) {
@@ -184,6 +219,70 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
                     onClick = { step = 3 },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            3 -> {
+                Text(
+                    text = stringResource(R.string.onboarding_steps_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.onboarding_steps_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(24.dp))
+                val stepsActive = stepsState.trackingEnabled &&
+                    (!stepsState.healthConnectAvailable || stepsState.healthConnectGranted)
+                if (stepsActive) {
+                    PillButton(
+                        text = stringResource(R.string.onboarding_continue),
+                        onClick = { step = 4 },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    PillButton(
+                        text = stringResource(R.string.steps_enable),
+                        onClick = {
+                            stepPermissionError = false
+                            if (stepsState.healthConnectAvailable) {
+                                if (stepsState.healthConnectGranted) {
+                                    stepsViewModel.enableHealthConnectTracking()
+                                    step = 4
+                                } else {
+                                    stepsHealthPermissionLauncher.launch(stepsViewModel.healthPermissions)
+                                }
+                            } else {
+                                val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                stepsActivityPermissionLauncher.launch(permissions.toTypedArray())
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(
+                        onClick = {
+                            stepPermissionError = false
+                            step = 4
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.onboarding_steps_skip))
+                    }
+                }
+                if (stepPermissionError) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.steps_permission_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.danger,
+                    )
+                }
             }
 
             else -> {

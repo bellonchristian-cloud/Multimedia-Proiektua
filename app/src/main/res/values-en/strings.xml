@@ -140,6 +140,9 @@
     <string name="progress_effective_sets_value">%1$s sets</string>
     <string name="settings_cycle_title">Cycle and women\'s health</string>
     <string name="settings_cycle_intro">Adjust recovery, rest and predictions according to your cycle phase or pregnancy. This is a guide and does not replace medical advice.</string>
+    <string name="settings_steps_title">Steps</string>
+    <string name="settings_steps_toggle">Step counting</string>
+    <string name="settings_steps_subtitle">Automatically count your steps with Health Connect or your phone sensor. You can turn it off whenever you want.</string>
     <string name="cycle_enable">Enable cycle tracking</string>
     <string name="cycle_last_period">Last period</string>
     <string name="cycle_length">Cycle length</string>
@@ -578,7 +581,6 @@
     <string name="steps_today_label">Today</string>
     <string name="steps_week_label">Week</string>
     <string name="steps_enable">Enable step counting</string>
-    <string name="steps_disable">Stop step counting</string>
     <string name="steps_permission_error">Physical activity permission is needed to count steps.</string>
     <string name="achievements_title">Achievements</string>
     <string name="achievement_first_plan">First plan</string>
@@ -680,6 +682,9 @@
     <string name="onboarding_profile_subtitle">This data is stored only on your device. Weight is used for strength levels and you can change it later in Progress.</string>
     <string name="onboarding_name_label">Name (optional)</string>
     <string name="onboarding_weight_label">Body weight in kg (optional)</string>
+    <string name="onboarding_steps_title">Step counting</string>
+    <string name="onboarding_steps_subtitle">You can turn on step counting now. If you prefer, you can enable it later in Settings.</string>
+    <string name="onboarding_steps_skip">Not now</string>
     <string name="onboarding_ready_title">All set</string>
     <string name="onboarding_summary_body">Body model: %1$s</string>
     <string name="onboarding_summary_name">Name: %1$s</string>

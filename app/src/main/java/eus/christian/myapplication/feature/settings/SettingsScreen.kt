@@ -81,6 +81,7 @@ fun SettingsScreen(
     val colors = LocalExtendedColors.current
     val cycleViewModel: CycleSettingsViewModel = hiltViewModel()
     val cycleState by cycleViewModel.state.collectAsStateWithLifecycle()
+    val stepsViewModel: StepsSettingsViewModel = hiltViewModel()
     val importViewModel: GymManeImportViewModel = hiltViewModel()
     val importState by importViewModel.state.collectAsStateWithLifecycle()
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -143,12 +144,16 @@ fun SettingsScreen(
     val gallerySubtitle = stringResource(R.string.settings_gallery_subtitle)
     val cycleTitle = stringResource(R.string.settings_cycle_title)
     val cycleIntro = stringResource(R.string.settings_cycle_intro)
+    val stepsTitle = stringResource(R.string.settings_steps_title)
+    val stepsToggleTitle = stringResource(R.string.settings_steps_toggle)
+    val stepsSubtitle = stringResource(R.string.settings_steps_subtitle)
 
     val groupTitles = mapOf(
         "appearance" to stringResource(R.string.settings_appearance),
         "language" to stringResource(R.string.settings_language),
         "cycle" to cycleTitle,
         "feedback" to stringResource(R.string.settings_feedback),
+        "steps" to stepsTitle,
         "notifications" to stringResource(R.string.settings_notifications),
         "data" to dataTitle,
         "social" to stringResource(R.string.social_title),
@@ -176,11 +181,13 @@ fun SettingsScreen(
     val visibleGallery = matches(galleryTitle, gallerySubtitle)
     val visibleAbout = visibleLicenses || visibleGallery || matches(groupTitles.getValue("about"))
     val visibleCycle = cycleState.isFemale && matches(cycleTitle, cycleIntro)
+    val visibleSteps = matches(stepsTitle, stepsToggleTitle, stepsSubtitle)
     val visibleGroups = listOf(
         visibleThemes.isNotEmpty() || themeTitleMatch,
         visibleLanguages.isNotEmpty() || languageTitleMatch,
         visibleCycle,
         visibleFeedback,
+        visibleSteps,
         visibleNotifications,
         visibleData,
         visibleSocial,
@@ -335,8 +342,27 @@ fun SettingsScreen(
             }
         }
 
-        // Notificaciones
+        // Conteo de pasos
         if (visibleGroups[4]) {
+            SettingsGroupHeader(
+                title = groupTitles.getValue("steps"),
+                expanded = isExpanded("steps"),
+                onToggle = {
+                    expandedGroups = if (expandedGroups.contains("steps")) {
+                        expandedGroups - "steps"
+                    } else {
+                        expandedGroups + "steps"
+                    }
+                },
+            )
+            if (isExpanded("steps")) {
+                StepsSettingsCard(stepsViewModel)
+                GroupSeparator()
+            }
+        }
+
+        // Notificaciones
+        if (visibleGroups[5]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("notifications"),
                 expanded = isExpanded("notifications"),
@@ -389,7 +415,7 @@ fun SettingsScreen(
         }
 
         // Datos locales
-        if (visibleGroups[5]) {
+        if (visibleGroups[6]) {
             SettingsGroupHeader(
                 title = dataTitle,
                 expanded = isExpanded("data"),
@@ -594,7 +620,7 @@ fun SettingsScreen(
         }
 
         // Social
-        if (visibleGroups[6]) {
+        if (visibleGroups[7]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("social"),
                 expanded = isExpanded("social"),
@@ -620,7 +646,7 @@ fun SettingsScreen(
         }
 
         // Acerca de
-        if (visibleGroups[7]) {
+        if (visibleGroups[8]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("about"),
                 expanded = isExpanded("about"),

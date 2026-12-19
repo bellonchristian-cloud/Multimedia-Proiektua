@@ -140,6 +140,9 @@
     <string name="progress_effective_sets_value">%1$s serie</string>
     <string name="settings_cycle_title">Zikloa eta emakumeen osasuna</string>
     <string name="settings_cycle_intro">Egokitu berreskurapena, atsedena eta iragarpenak zure ziklo-fasaren edo haurdunaldiaren arabera. Orientagarria da eta ez du ordezkatzen mediku-aholkua.</string>
+    <string name="settings_steps_title">Pausoak</string>
+    <string name="settings_steps_toggle">Pausoen zenbaketa</string>
+    <string name="settings_steps_subtitle">Zenbatu pausoak automatikoki Health Connect edo telefonoaren sentsorearekin. Nahi duzunean desaktiba dezakezu.</string>
     <string name="cycle_enable">Gaitu zikloaren jarraipena</string>
     <string name="cycle_last_period">Azken erregela</string>
     <string name="cycle_length">Zikloaren iraupena</string>
@@ -578,7 +581,6 @@
     <string name="steps_today_label">Gaur</string>
     <string name="steps_week_label">Astea</string>
     <string name="steps_enable">Gaitu pauso-kontaketa</string>
-    <string name="steps_disable">Gelditu pauso-kontaketa</string>
     <string name="steps_permission_error">Jarduera fisikoaren baimena behar da pausoak zenbatzeko.</string>
     <string name="achievements_title">Lorpenak</string>
     <string name="achievement_first_plan">Lehen plana</string>
@@ -680,6 +682,9 @@
     <string name="onboarding_profile_subtitle">Datu hauek zure gailuan bakarrik gordetzen dira. Pisua indar-mailetarako erabiltzen da eta geroago alda dezakezu Aurrerapenean.</string>
     <string name="onboarding_name_label">Izena (aukerakoa)</string>
     <string name="onboarding_weight_label">Gorputz-pisua kg-tan (aukerakoa)</string>
+    <string name="onboarding_steps_title">Pausoen zenbaketa</string>
+    <string name="onboarding_steps_subtitle">Orain aktibatu dezakezu pausoen zenbaketa. Nahiago baduzu, geroago aktiba dezakezu Ezarpenetan.</string>
+    <string name="onboarding_steps_skip">Orain ez</string>
     <string name="onboarding_ready_title">Dena prest</string>
     <string name="onboarding_summary_body">Gorputz-eredua: %1$s</string>
     <string name="onboarding_summary_name">Izena: %1$s</string>

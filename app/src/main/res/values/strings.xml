@@ -140,6 +140,9 @@
     <string name="progress_effective_sets_value">%1$s series</string>
     <string name="settings_cycle_title">Ciclo y salud femenina</string>
     <string name="settings_cycle_intro">Ajusta recuperación, descanso y predicciones según tu fase del ciclo o embarazo. Es orientativo y no sustituye consejo médico.</string>
+    <string name="settings_steps_title">Pasos</string>
+    <string name="settings_steps_toggle">Conteo de pasos</string>
+    <string name="settings_steps_subtitle">Cuenta tus pasos automáticamente con Health Connect o el sensor del teléfono. Puedes desactivarlo cuando quieras.</string>
     <string name="cycle_enable">Activar seguimiento del ciclo</string>
     <string name="cycle_last_period">Última regla</string>
     <string name="cycle_length">Duración del ciclo</string>
@@ -578,7 +581,6 @@
     <string name="steps_today_label">Hoy</string>
     <string name="steps_week_label">Semana</string>
     <string name="steps_enable">Activar conteo de pasos</string>
-    <string name="steps_disable">Detener conteo de pasos</string>
     <string name="steps_permission_error">Se necesita permiso de actividad física para contar pasos.</string>
     <string name="achievements_title">Logros</string>
     <string name="achievement_first_plan">Primer plan</string>
@@ -680,6 +682,9 @@
     <string name="onboarding_profile_subtitle">Estos datos se guardan solo en tu dispositivo. El peso se usa para los niveles de fuerza y puedes cambiarlo después en Progreso.</string>
     <string name="onboarding_name_label">Nombre (opcional)</string>
     <string name="onboarding_weight_label">Peso corporal en kg (opcional)</string>
+    <string name="onboarding_steps_title">Conteo de pasos</string>
+    <string name="onboarding_steps_subtitle">Puedes activar el conteo de pasos ahora. Si lo prefieres, podrás activarlo más tarde en Ajustes.</string>
+    <string name="onboarding_steps_skip">Ahora no</string>
     <string name="onboarding_ready_title">Todo listo</string>
     <string name="onboarding_summary_body">Modelo corporal: %1$s</string>
     <string name="onboarding_summary_name">Nombre: %1$s</string>

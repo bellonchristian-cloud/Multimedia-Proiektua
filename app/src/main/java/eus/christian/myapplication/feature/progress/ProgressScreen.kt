@@ -1,10 +1,5 @@
 package eus.christian.myapplication.feature.progress
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -56,15 +51,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.health.connect.client.PermissionController
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -140,34 +132,7 @@ fun StepsSection(
     state: ProgressUiState,
     viewModel: ProgressViewModel,
 ) {
-    val colors = LocalExtendedColors.current
-    val context = LocalContext.current
     var showStepGoals by remember { mutableStateOf(false) }
-    var stepPermissionError by remember { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result ->
-        val activityGranted = result[Manifest.permission.ACTIVITY_RECOGNITION] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-        if (activityGranted) {
-            viewModel.startStepsTracking()
-            stepPermissionError = false
-        } else {
-            stepPermissionError = true
-        }
-    }
-    val healthPermissionLauncher = rememberLauncherForActivityResult(
-        PermissionController.createRequestPermissionResultContract(),
-    ) { granted ->
-        if (granted.containsAll(viewModel.stepsHealthPermissions)) {
-            viewModel.startHealthConnectTracking()
-            stepPermissionError = false
-        } else {
-            stepPermissionError = true
-        }
-    }
-    val trackingActive = state.stepsTrackingEnabled &&
-        (!state.stepsHealthConnectAvailable || state.stepsHealthConnectGranted)
     val today = state.today
     val todaySteps = state.stepDays.firstOrNull { it.localDate == today }?.steps ?: 0
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -197,42 +162,6 @@ fun StepsSection(
                 Spacer(Modifier.height(10.dp))
                 TextButton(onClick = { showStepGoals = true }) {
                     Text(stringResource(R.string.steps_edit_goals))
-                }
-                Spacer(Modifier.height(4.dp))
-                if (trackingActive) {
-                    PillButton(
-                        text = stringResource(R.string.steps_disable),
-                        onClick = { viewModel.stopStepsTracking() },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PillButton(
-                        text = stringResource(R.string.steps_enable),
-                        onClick = {
-                            if (state.stepsHealthConnectAvailable) {
-                                if (state.stepsHealthConnectGranted) {
-                                    viewModel.startHealthConnectTracking()
-                                } else {
-                                    healthPermissionLauncher.launch(viewModel.stepsHealthPermissions)
-                                }
-                            } else {
-                                val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                permissionLauncher.launch(permissions.toTypedArray())
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (stepPermissionError) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.steps_permission_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.danger,
-                    )
                 }
             }
         }
