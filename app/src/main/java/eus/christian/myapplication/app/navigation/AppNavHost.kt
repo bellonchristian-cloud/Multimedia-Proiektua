@@ -133,7 +133,7 @@ fun AppNavHost(
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    onOpenLibrary = { navController.navigate(Routes.PROGRESS) },
+                    onOpenLibrary = { navController.navigate(Routes.LIBRARY) },
                     onOpenPlans = { navController.navigate(Routes.PLANS) },
                     onOpenWorkout = { navController.navigate(Routes.WORKOUT) },
                 )
