@@ -82,4 +82,7 @@ interface ExerciseDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMuscles(muscles: List<ExerciseMuscleEntity>)
+
+    @Query("DELETE FROM exercise_muscles")
+    suspend fun deleteAllMuscles()
 }

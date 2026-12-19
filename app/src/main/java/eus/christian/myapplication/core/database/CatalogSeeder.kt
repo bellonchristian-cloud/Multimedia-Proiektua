@@ -120,6 +120,7 @@ class CatalogSeeder @Inject constructor(
             database.withTransaction {
                 dao.upsertAll(exercises)
                 translations.chunked(500).forEach { dao.upsertTranslations(it) }
+                dao.deleteAllMuscles()
                 muscles.chunked(500).forEach { dao.upsertMuscles(it) }
             }
             preferences.setCatalogVersion(catalog.catalogVersion)

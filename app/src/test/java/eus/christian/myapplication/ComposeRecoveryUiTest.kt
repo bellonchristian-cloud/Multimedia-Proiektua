@@ -130,7 +130,7 @@ class ComposeRecoveryUiTest {
         composeRule.waitForIdle()
 
         val checkins = database.recoveryDao().getCheckinsForDate(today)
-        assertEquals(37, checkins.size)
+        assertEquals(36, checkins.size)
         val chestIds = listOf("chest", "upper-chest", "lower-chest")
         assertTrue(chestIds.all { id -> checkins.first { it.muscleId == id }.isAccurate == false })
         assertFalse(checkins.first { it.muscleId == "biceps" }.isAccurate == false)

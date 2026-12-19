@@ -29,7 +29,7 @@ object RecoveryEngine {
     const val RECOVERED_THRESHOLD = 99.5
 
     private val LARGE_MUSCLES = setOf("chest", "upper-back", "quadriceps", "hamstring", "gluteal", "lower-back")
-    private val SMALL_MUSCLES = setOf("calves", "tibialis", "neck", "adductors", "feet", "hands", "knees", "ankles")
+    private val SMALL_MUSCLES = setOf("calves", "tibialis", "neck", "adductors", "feet", "knees", "ankles")
 
     /** Subgrupos que heredan visualmente la recuperación del músculo padre si no tienen fatiga propia. */
     /** Miembros que forman cada grupo muscular mostrado en el mapa. */

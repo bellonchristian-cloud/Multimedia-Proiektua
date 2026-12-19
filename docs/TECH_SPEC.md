@@ -128,7 +128,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 ## 5. Mapa muscular (port de MuscleMapJS)
 
 - Parsear `assets/muscles/*.json` una vez con `kotlinx.serialization`; construir `Path` con `PathParser` de Compose; dibujar en `Canvas` con transformación de viewBox. Los assets excluyen `head` y `hair` y recortan el viewBox al cuerpo (cuello incluido) para escalar tronco y piernas aprovechando el espacio que ocupaba la cabeza; `import_musclemap.py` mantiene el recorte.
-- Modelos hombre/mujer, frente/dorso, 36 músculos con subgrupos; estilos y colores propios (tema de la app, sin copiar assets de GymMane).
+- Modelos hombre/mujer, frente/dorso, 36 músculos con subgrupos; estilos y colores propios (tema de la app, sin copiar assets de GymMane). `head`/`hair` no se dibujan; `hands` se dibuja como pieza neutra sin selección ni seguimiento, y tampoco aparece en taxonomía, lista o check-in.
 - Interacción: `pointerInput` + hit-test por path/bounding box, selección de músculo, tooltip/leyenda; estado de recuperación por músculo (color interpolado fatigado→parcial→recuperado + patrón/leyenda para accesibilidad daltónica).
 - **Accesibilidad**: además del Canvas, lista textual de músculos con % y botones; `contentDescription` resumen; área táctil mínima.
 - Selector de músculo para biblioteca: resalta músculos primarios (y secundarios con opacidad); leyenda de qué músculos trabaja el ejercicio.

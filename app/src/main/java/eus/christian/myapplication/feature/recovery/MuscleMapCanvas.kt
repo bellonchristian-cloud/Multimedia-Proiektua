@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
@@ -39,7 +40,17 @@ import kotlin.math.min
 
 private const val FAR_COORD = 10000f
 private val SEPARATOR_COLOR = Color(0xFF0A0A0A)
-private val piecesCache = ConcurrentHashMap<String, List<MusclePiece>>()
+private data class SplitLine(
+    val path: Path,
+    val clipPath: Path,
+)
+
+private data class BuiltMuscleMap(
+    val pieces: List<MusclePiece>,
+    val splitLines: List<SplitLine>,
+)
+
+private val builtMapCache = ConcurrentHashMap<String, BuiltMuscleMap>()
 
 private fun assetCacheKey(asset: MuscleBodyAsset): String {
     val vb = asset.viewBox
@@ -48,6 +59,9 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String {
 
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
 private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "head", "hair")
+
+/** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
+private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands")
 
 /** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
 private val DERIVED_SUBGROUP_SLUGS = setOf(
@@ -71,6 +85,7 @@ private data class MusclePiece(
 private data class SplitRegions(
     val first: AndroidPath,
     val second: AndroidPath,
+    val cut: Path,
 )
 
 private fun parsePathInfo(data: String): PathInfo? = runCatching {
@@ -147,7 +162,11 @@ private fun horizontalSplit(
         lineTo(xa, farY)
         close()
     }
-    return SplitRegions(region(upper = true), region(upper = false))
+    val cut = Path().apply {
+        moveTo(xa, ya)
+        quadraticTo(midX, controlY, xb, yb)
+    }
+    return SplitRegions(region(upper = true), region(upper = false), cut)
 }
 
 /** Divide una pieza con una curva casi vertical: [first] = zona interior (hacia el centro del cuerpo), [second] = zona exterior. */
@@ -187,7 +206,11 @@ private fun verticalSplit(
         lineTo(farX, ya)
         close()
     }
-    return SplitRegions(region(inner = true), region(inner = false))
+    val cut = Path().apply {
+        moveTo(xa, ya)
+        quadraticTo(controlX, midY, xc, yb)
+    }
+    return SplitRegions(region(inner = true), region(inner = false), cut)
 }
 
 private fun addPlain(paths: List<String>, slug: String, pieces: MutableList<MusclePiece>) {
@@ -230,7 +253,12 @@ private fun addQuadricepsSide(paths: List<String>, centerX: Float, pieces: Mutab
 }
 
 /** Pecho: se parte el trazado real de cada pectoral con una línea curva; sin formas superpuestas. */
-private fun addChestSide(paths: List<String>, centerX: Float, pieces: MutableList<MusclePiece>) {
+private fun addChestSide(
+    paths: List<String>,
+    centerX: Float,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
     paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
         val split = horizontalSplit(
             bounds = info.bounds,
@@ -243,6 +271,7 @@ private fun addChestSide(paths: List<String>, centerX: Float, pieces: MutableLis
         val lower = intersectPath(info.androidPath, split.second)
         if (upper != null) pieces.add(piece("upper-chest", "chest", upper))
         if (lower != null) pieces.add(piece("lower-chest", "chest", lower))
+        if (upper != null && lower != null) splitLines.add(SplitLine(split.cut, info.path))
         if (upper == null && lower == null) pieces.add(piece("chest", "chest", info.path))
     }
 }
@@ -253,6 +282,7 @@ private fun addDeltoidSide(
     centerX: Float,
     isBack: Boolean,
     pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     if (infos.isEmpty()) return
@@ -277,6 +307,7 @@ private fun addDeltoidSide(
     val outer = intersectPath(info.androidPath, split.second)
     if (inner != null) pieces.add(piece(childSlug, "deltoids", inner))
     if (outer != null) pieces.add(piece("lateral-deltoid", "deltoids", outer))
+    if (inner != null && outer != null) splitLines.add(SplitLine(split.cut, info.path))
     if (inner == null && outer == null) pieces.add(piece("deltoids", "deltoids", info.path))
 }
 
@@ -286,6 +317,7 @@ private fun addTrapeziusSide(
     centerX: Float,
     isBack: Boolean,
     pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     infos.forEach { info ->
@@ -304,14 +336,16 @@ private fun addTrapeziusSide(
         val lower = intersectPath(info.androidPath, split.second)
         if (upper != null) pieces.add(piece("upper-trapezius", "trapezius", upper))
         if (lower != null) pieces.add(piece("lower-trapezius", "trapezius", lower))
+        if (upper != null && lower != null) splitLines.add(SplitLine(split.cut, info.path))
         if (upper == null && lower == null) pieces.add(piece("trapezius", "trapezius", info.path))
     }
 }
 
-private fun buildPieces(asset: MuscleBodyAsset): List<MusclePiece> {
+private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
     val centerX = (asset.viewBox.originX + asset.viewBox.width / 2.0).toFloat()
     val isBack = asset.parts.any { it.slug == "gluteal" }
     val pieces = mutableListOf<MusclePiece>()
+    val splitLines = mutableListOf<SplitLine>()
     asset.parts.forEach { part ->
         if (part.slug in DERIVED_SUBGROUP_SLUGS || part.slug in HIDDEN_ON_MAP_SLUGS) return@forEach
         when (part.slug) {
@@ -326,19 +360,19 @@ private fun buildPieces(asset: MuscleBodyAsset): List<MusclePiece> {
                 addPlain(part.common, "quadriceps", pieces)
             }
             "chest" -> {
-                addChestSide(part.left, centerX, pieces)
-                addChestSide(part.right, centerX, pieces)
+                addChestSide(part.left, centerX, pieces, splitLines)
+                addChestSide(part.right, centerX, pieces, splitLines)
                 addPlain(part.common, "chest", pieces)
             }
             "deltoids" -> {
-                addDeltoidSide(part.left, centerX, isBack, pieces)
-                addDeltoidSide(part.right, centerX, isBack, pieces)
+                addDeltoidSide(part.left, centerX, isBack, pieces, splitLines)
+                addDeltoidSide(part.right, centerX, isBack, pieces, splitLines)
                 addPlain(part.common, "deltoids", pieces)
             }
             "trapezius" -> {
                 addPlain(part.common, "trapezius", pieces)
-                addTrapeziusSide(part.left, centerX, isBack, pieces)
-                addTrapeziusSide(part.right, centerX, isBack, pieces)
+                addTrapeziusSide(part.left, centerX, isBack, pieces, splitLines)
+                addTrapeziusSide(part.right, centerX, isBack, pieces, splitLines)
             }
             else -> {
                 addPlain(part.common, part.slug, pieces)
@@ -347,7 +381,7 @@ private fun buildPieces(asset: MuscleBodyAsset): List<MusclePiece> {
             }
         }
     }
-    return pieces
+    return BuiltMuscleMap(pieces = pieces, splitLines = splitLines)
 }
 
 @Composable
@@ -360,10 +394,12 @@ fun MuscleMapCanvas(
 ) {
     val colors = LocalExtendedColors.current
     val mapDescription = stringResource(R.string.recovery_map_description)
-    val pieces = remember(asset) {
+    val builtMap = remember(asset) {
         val key = assetCacheKey(asset)
-        piecesCache[key] ?: buildPieces(asset).also { piecesCache[key] = it }
+        builtMapCache[key] ?: buildMap(asset).also { builtMapCache[key] = it }
     }
+    val pieces = builtMap.pieces
+    val splitLines = builtMap.splitLines
     val currentSelectedId by rememberUpdatedState(selectedMuscleId)
     val highlightedPieces = remember(pieces, selectedMuscleId) {
         selectedMuscleId?.let { selected ->
@@ -418,7 +454,7 @@ fun MuscleMapCanvas(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                     val hit = hitAt(up.position) ?: return@awaitEachGesture
-                    if (hit.slug == "hair" || hit.slug == "head") return@awaitEachGesture
+                    if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
                     up.consume()
                     val timeout = viewConfiguration.doubleTapTimeoutMillis
                     val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
@@ -452,6 +488,11 @@ fun MuscleMapCanvas(
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 )
+                val splitStroke = Stroke(
+                    width = 1.7.dp.toPx() / scaleValue,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
                 val highlightStroke = Stroke(
                     width = 1.9.dp.toPx() / scaleValue,
                     cap = StrokeCap.Round,
@@ -464,6 +505,12 @@ fun MuscleMapCanvas(
                 coloredPieces.forEach { (parsed, _) ->
                     if (parsed.slug != "hair") {
                         drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+                    }
+                }
+                // Las curvas de división de pecho, hombro y trapecio van algo más marcadas.
+                splitLines.forEach { split ->
+                    clipPath(split.clipPath) {
+                        drawPath(path = split.path, color = SEPARATOR_COLOR, style = splitStroke)
                     }
                 }
                 highlightedPieces.forEach { parsed ->

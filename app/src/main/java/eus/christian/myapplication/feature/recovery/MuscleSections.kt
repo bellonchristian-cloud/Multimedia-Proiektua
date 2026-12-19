@@ -30,7 +30,7 @@ val muscleListSections = listOf(
     MuscleListSection(
         id = "arms",
         titleRes = R.string.recovery_group_arms,
-        muscleIds = listOf("biceps", "triceps", "forearm", "hands"),
+        muscleIds = listOf("biceps", "triceps", "forearm"),
     ),
     MuscleListSection(
         id = "core",

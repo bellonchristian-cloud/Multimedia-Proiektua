@@ -42,7 +42,7 @@ MUSCLE_MAP: dict[str, list[str]] = {
     "wrist extensors": ["forearm"],
     "wrist flexors": ["forearm"],
     "wrists": ["forearm"],
-    "hands": ["hands"],
+    "hands": ["forearm"],
     "delts": ["deltoids"],
     "deltoids": ["deltoids"],
     "shoulders": ["deltoids"],

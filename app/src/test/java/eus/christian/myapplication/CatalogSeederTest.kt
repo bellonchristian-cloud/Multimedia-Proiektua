@@ -89,7 +89,9 @@ class CatalogSeederTest {
         // "Cabeza" se excluye de la recuperación (no hay ejercicios); el cuello se mantiene.
         val allMuscleIds = eus.christian.myapplication.core.util.Taxonomy(context).allMuscleIds
         assertTrue("head" !in allMuscleIds)
+        assertTrue("hands" !in allMuscleIds)
         assertTrue("neck" in allMuscleIds)
+        assertTrue(database.exerciseDao().getMuscles("1428").none { it.muscleId == "hands" })
     }
 
 
@@ -106,6 +108,7 @@ class CatalogSeederTest {
             assertTrue("$gender/$side: sin head", asset.parts.none { it.slug == "head" })
             assertTrue("$gender/$side: sin hair", asset.parts.none { it.slug == "hair" })
             assertTrue("$gender/$side: conserva neck", asset.parts.any { it.slug == "neck" })
+            assertTrue("$gender/$side: dibuja hands", asset.parts.any { it.slug == "hands" })
             assertTrue("$gender/$side: recorte superior", asset.viewBox.originY >= 200.0)
             assertTrue("$gender/$side: altura recortada", asset.viewBox.height < 1300.0)
         }

@@ -21,7 +21,7 @@ from pathlib import Path
 
 BASE_MUSCLES = [
     "abs", "biceps", "calves", "chest", "deltoids", "feet", "forearm",
-    "gluteal", "hamstring", "hands", "knees", "lower-back",
+    "gluteal", "hamstring", "knees", "lower-back",
     "obliques", "quadriceps", "tibialis", "trapezius", "triceps",
     "upper-back", "rotator-cuff", "serratus", "rhomboids",
 ]
@@ -49,7 +49,7 @@ FILES = {
 MUSCLE_NAMES_ES = {
     "abs": "Abdominales", "biceps": "Bíceps", "calves": "Gemelos", "chest": "Pectorales",
     "deltoids": "Deltoides", "feet": "Pies", "forearm": "Antebrazos", "gluteal": "Glúteos",
-    "hamstring": "Isquiotibiales", "hands": "Manos", "knees": "Rodillas",
+    "hamstring": "Isquiotibiales", "knees": "Rodillas",
     "lower-back": "Espalda baja", "obliques": "Oblicuos", "quadriceps": "Cuádriceps",
     "tibialis": "Tibial anterior", "trapezius": "Trapecio", "triceps": "Tríceps",
     "upper-back": "Espalda alta", "rotator-cuff": "Manguito rotador", "serratus": "Serrato",
@@ -64,7 +64,7 @@ MUSCLE_NAMES_ES = {
 MUSCLE_NAMES_EU = {
     "abs": "Sabelaldekoak", "biceps": "Bizepea", "calves": "Zangarra", "chest": "Bularra",
     "deltoids": "Deltoidea", "feet": "Oinak", "forearm": "Aurrebesoa", "gluteal": "Gluteoak",
-    "hamstring": "Isquiotibialak", "hands": "Eskuak", "knees": "Belaunak",
+    "hamstring": "Isquiotibialak", "knees": "Belaunak",
     "lower-back": "Bizkar-behea", "obliques": "Oblikuak", "quadriceps": "Koadrizepsak",
     "tibialis": "Tibial aurrekoa", "trapezius": "Trapezioa", "triceps": "Trizepsak",
     "upper-back": "Bizkar-gainekoa", "rotator-cuff": "Rotadore-mahuka", "serratus": "Serratua",
