@@ -270,6 +270,52 @@ class WorkoutFlowTest {
         assertEquals(friday, comparison.previousDate)
     }
 
+
+    @Test
+    fun repeatSessionSameDayAndEditCompletedSetWithoutNewPr() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val firstRun = workouts.startOrResumeSession(occurrence.id, today)!!
+        val firstDetail = workouts.getSessionDetail(firstRun)!!
+        val firstSetId = firstDetail.exercises.single().sets.first().set.id
+        workouts.logSet(firstSetId, 60.0, 8, 2, completed = true, now = clock.now())
+        workouts.finishSession(firstRun, today, clock.now())
+
+        val completed = workouts.getCompletedSessionsForDate(today)
+        assertEquals(1, completed.size)
+        val repeatId = workouts.startRepeatSession(completed.single().id, today)!!
+        val repeated = workouts.getSessionDetail(repeatId)!!
+        assertEquals(SessionStatus.IN_PROGRESS, repeated.session.status)
+        assertEquals(today, repeated.session.localDate)
+        assertEquals(sessionId, repeated.session.planSessionId)
+        assertEquals(1, repeated.exercises.size)
+        assertEquals(3, repeated.exercises.single().sets.size)
+        assertTrue(repeated.exercises.single().sets.all { it.log == null })
+        assertTrue(workouts.getTodayOccurrences(today).any { it.planSessionId == sessionId })
+
+        // Editar una serie terminada no debe crear nuevos PRs.
+        workouts.logSet(firstSetId, 65.0, 10, 1, completed = true, now = clock.now(), recordPr = false)
+        val editedLog = database.workoutDao().getSetLog(firstSetId)
+        assertEquals(65.0, editedLog?.weightKg)
+        assertEquals(10, editedLog?.reps)
+        val maxWeightPr = database.progressDao().getPrsForExercise("ex1")
+            .filter { it.type == PrType.MAX_WEIGHT }
+            .maxOfOrNull { it.value }
+        assertEquals(60.0, maxWeightPr)
+
+        // La sesión repetida se puede completar como una segunda sesión del mismo día.
+        val repeatedSet = repeated.exercises.single().sets.first().set
+        workouts.logSet(repeatedSet.id, 55.0, 10, 2, completed = true, now = clock.now())
+        workouts.finishSession(repeatId, today, clock.now())
+        assertEquals(2, workouts.getCompletedSessionsForDate(today).size)
+    }
+
     @Test
     fun rescheduleFixedPlanCreatesNewOccurrenceAndMarksOriginal() = runBlocking {
         seedExercise()

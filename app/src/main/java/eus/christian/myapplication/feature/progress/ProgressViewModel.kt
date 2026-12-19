@@ -44,12 +44,14 @@ import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.PrType
 import eus.christian.myapplication.domain.model.SessionStatus
 import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.domain.model.SetType
+import eus.christian.myapplication.domain.model.SessionSetData
+import java.time.Duration
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.PlanRepository
 import eus.christian.myapplication.domain.repository.RecoveryRepository
 import eus.christian.myapplication.domain.repository.WorkoutRepository
 import eus.christian.myapplication.service.StepCounterService
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -124,6 +126,9 @@ data class ProgressUiState(
     val cycleState: CycleState? = null,
     val muscleVolumes: List<MuscleVolumeUi> = emptyList(),
     val effectiveSets: List<EffectiveSetUi> = emptyList(),
+    val historyDay: DayHistoryDetail? = null,
+    val historyDayLoading: Boolean = false,
+    val historyDayCanRepeat: Boolean = false,
 )
 
 @HiltViewModel
@@ -464,4 +469,136 @@ class ProgressViewModel @Inject constructor(
             preferences.setStepGoals(dailyGoal, weeklyGoal)
         }
     }
+
+    fun openHistoryDay(date: LocalDate) {
+        viewModelScope.launch {
+            _state.update { it.copy(historyDayLoading = true) }
+            val detail = loadHistoryDay(date)
+            _state.update {
+                it.copy(
+                    historyDay = detail,
+                    historyDayLoading = false,
+                    historyDayCanRepeat = date == clock.today(),
+                )
+            }
+        }
+    }
+
+    fun closeHistoryDay() {
+        _state.update { it.copy(historyDay = null, historyDayLoading = false) }
+    }
+
+    private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail {
+        val sessions = workoutRepository.getCompletedSessionsForDate(date).mapNotNull { session ->
+            val detail = workoutRepository.getSessionDetail(session.id) ?: return@mapNotNull null
+            val exercises = detail.exercises.map { item ->
+                DayHistoryExercise(
+                    sessionExerciseId = item.exercise.id,
+                    exerciseId = item.exercise.exerciseId,
+                    displayName = item.displayName,
+                    sets = item.sets,
+                )
+            }
+            val completedSets = detail.exercises.sumOf { item ->
+                item.sets.count { it.log?.completed == true && it.set.setType != SetType.WARMUP }
+            }
+            val volume = detail.exercises.sumOf { item ->
+                item.sets.sumOf { setData ->
+                    val log = setData.log
+                    if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
+                        (log.weightKg ?: 0.0) * (log.reps ?: 0) * (if (setData.set.isPerSide) 2 else 1)
+                    } else {
+                        0.0
+                    }
+                }
+            }
+            val durationMinutes = if (session.startedAt != null && session.finishedAt != null) {
+                Duration.between(session.startedAt, session.finishedAt).toMinutes().coerceAtLeast(0).toInt()
+            } else {
+                0
+            }
+            DayHistorySession(
+                session = session,
+                exercises = exercises,
+                volumeKg = volume,
+                completedSets = completedSets,
+                durationMinutes = durationMinutes,
+            )
+        }
+        return DayHistoryDetail(
+            date = date,
+            sessions = sessions,
+            exerciseCount = sessions.sumOf { it.exercises.size },
+            setsCount = sessions.sumOf { it.completedSets },
+            volumeKg = sessions.sumOf { it.volumeKg },
+            durationMinutes = sessions.sumOf { it.durationMinutes },
+        )
+    }
+
+    private suspend fun reloadHistoryDay() {
+        val date = _state.value.historyDay?.date ?: return
+        val detail = loadHistoryDay(date)
+        _state.update {
+            it.copy(
+                historyDay = detail,
+                historyDayLoading = false,
+                historyDayCanRepeat = date == clock.today(),
+            )
+        }
+    }
+
+    fun saveHistoryExercise(sessionExerciseId: String, edits: List<HistorySetEdit>, onDone: () -> Unit) {
+        viewModelScope.launch {
+            edits.forEach { edit ->
+                workoutRepository.logSet(
+                    setId = edit.setId,
+                    weightKg = edit.weightKg,
+                    reps = edit.reps,
+                    rir = edit.rir,
+                    completed = edit.completed,
+                    now = clock.now(),
+                    recordPr = false,
+                )
+            }
+            reloadHistoryDay()
+            refresh()
+            onDone()
+        }
+    }
+
+    fun addHistorySet(sessionExerciseId: String) {
+        viewModelScope.launch {
+            workoutRepository.addExtraSet(sessionExerciseId)
+            reloadHistoryDay()
+            refresh()
+        }
+    }
+
+    fun deleteHistorySet(setId: String) {
+        viewModelScope.launch {
+            workoutRepository.deleteSessionSet(setId)
+            reloadHistoryDay()
+            refresh()
+        }
+    }
+
+    fun removeHistoryExercise(sessionExerciseId: String) {
+        viewModelScope.launch {
+            workoutRepository.removeSessionExercise(sessionExerciseId)
+            reloadHistoryDay()
+            refresh()
+        }
+    }
+
+    fun repeatHistorySession(sourceSessionId: String, onStarted: () -> Unit) {
+        viewModelScope.launch {
+            val id = workoutRepository.startRepeatSession(sourceSessionId, clock.today())
+            if (id != null) {
+                _state.update { it.copy(historyDay = null, historyDayLoading = false) }
+                refresh()
+                onStarted()
+            }
+        }
+    }
+
 }

@@ -214,77 +214,155 @@ class WorkoutRepositoryImpl @Inject constructor(
             workoutDao.getSessionForOccurrence(occurrenceId)?.let { return@withTransaction it.id }
             val planSessionId = occurrence.planSessionId ?: return@withTransaction null
             val planSession = planDao.getSession(planSessionId) ?: return@withTransaction null
-            val now = clock.now()
-            val sessionId = UUID.randomUUID().toString()
-            workoutDao.upsertSession(
-                WorkoutSessionEntity(
-                    id = sessionId,
-                    occurrenceId = occurrence.id,
-                    planId = occurrence.planId,
-                    planSessionId = planSessionId,
-                    sessionName = planSession.name,
-                    startedAt = now,
-                    status = SessionStatus.IN_PROGRESS,
-                    localDate = today,
-                    createdAt = now,
-                    updatedAt = now,
+            createSessionForOccurrence(occurrence, planSession, today, clock.now())
+        }
+
+    private suspend fun createSessionForOccurrence(
+        occurrence: ScheduledOccurrenceEntity,
+        planSession: eus.christian.myapplication.core.database.entity.PlanSessionEntity,
+        today: LocalDate,
+        now: Instant,
+    ): String {
+        val planSessionId = planSession.id
+        val sessionId = UUID.randomUUID().toString()
+        workoutDao.upsertSession(
+            WorkoutSessionEntity(
+                id = sessionId,
+                occurrenceId = occurrence.id,
+                planId = occurrence.planId,
+                planSessionId = planSessionId,
+                sessionName = planSession.name,
+                startedAt = now,
+                status = SessionStatus.IN_PROGRESS,
+                localDate = today,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        if (occurrence.status == OccurrenceStatus.PLANNED) {
+            workoutDao.updateOccurrence(occurrence.copy(status = OccurrenceStatus.IN_PROGRESS, updatedAt = now))
+        }
+        val planExercises = planDao.getExercises(planSessionId)
+        var order = 0
+        planExercises.forEach { planExercise ->
+            val exercise = exerciseDao.getById(planExercise.exerciseId)
+            val translation = exerciseDao.getTranslations(planExercise.exerciseId)
+                .firstOrNull { it.lang == "es" }?.name
+            val snapshotName = translation ?: exercise?.nameOriginal ?: planExercise.exerciseId
+            val sessionExerciseId = UUID.randomUUID().toString()
+            workoutDao.upsertSessionExercises(
+                listOf(
+                    SessionExerciseEntity(
+                        id = sessionExerciseId,
+                        workoutSessionId = sessionId,
+                        exerciseId = planExercise.exerciseId,
+                        nameSnapshot = snapshotName,
+                        orderIndex = order++,
+                        restSec = planExercise.restSec,
+                    ),
                 ),
             )
-            if (occurrence.status == OccurrenceStatus.PLANNED) {
-                workoutDao.updateOccurrence(occurrence.copy(status = OccurrenceStatus.IN_PROGRESS, updatedAt = now))
+            val planSets = planDao.getSets(planExercise.id).ifEmpty {
+                listOf(
+                    eus.christian.myapplication.core.database.entity.PlanSetEntity(
+                        id = "virtual-${planExercise.id}",
+                        planExerciseId = planExercise.id,
+                        setIndex = 0,
+                        repMin = 8,
+                        repMax = 12,
+                    ),
+                )
             }
-            val planExercises = planDao.getExercises(planSessionId)
-            var order = 0
-            planExercises.forEach { planExercise ->
-                val exercise = exerciseDao.getById(planExercise.exerciseId)
-                val translation = exerciseDao.getTranslations(planExercise.exerciseId)
-                    .firstOrNull { it.lang == "es" }?.name
-                val snapshotName = translation ?: exercise?.nameOriginal ?: planExercise.exerciseId
-                val sessionExerciseId = UUID.randomUUID().toString()
-                workoutDao.upsertSessionExercises(
+            planSets.forEach { planSet ->
+                workoutDao.upsertSessionSets(
                     listOf(
-                        SessionExerciseEntity(
-                            id = sessionExerciseId,
-                            workoutSessionId = sessionId,
-                            exerciseId = planExercise.exerciseId,
-                            nameSnapshot = snapshotName,
-                            orderIndex = order++,
-                            restSec = planExercise.restSec,
+                        SessionSetEntity(
+                            id = UUID.randomUUID().toString(),
+                            sessionExerciseId = sessionExerciseId,
+                            setIndex = planSet.setIndex,
+                            repMin = planSet.repMin,
+                            repMax = planSet.repMax,
+                            targetWeightKg = planSet.targetWeightKg,
+                            targetRir = planSet.targetRir ?: planExercise.targetRir,
+                            isWarmup = planSet.isWarmup,
+                            isExtraAdded = false,
+                            isPerSide = planSet.isPerSide,
+                            setType = if (planSet.isWarmup) SetType.WARMUP else SetType.EFFECTIVE,
                         ),
                     ),
                 )
-                val planSets = planDao.getSets(planExercise.id).ifEmpty {
-                    listOf(
-                        eus.christian.myapplication.core.database.entity.PlanSetEntity(
-                            id = "virtual-${planExercise.id}",
-                            planExerciseId = planExercise.id,
-                            setIndex = 0,
-                            repMin = 8,
-                            repMax = 12,
-                        ),
-                    )
-                }
-                planSets.forEach { planSet ->
-                    workoutDao.upsertSessionSets(
+            }
+        }
+        return sessionId
+    }
+
+    override suspend fun startRepeatSession(sourceSessionId: String, today: LocalDate): String? =
+        database.withTransaction {
+            val source = workoutDao.getSessionById(sourceSessionId) ?: return@withTransaction null
+            if (source.status != SessionStatus.COMPLETED && source.status != SessionStatus.DISCARDED) {
+                return@withTransaction source.id
+            }
+            val now = clock.now()
+            val planSession = source.planSessionId?.let { planDao.getSession(it) }
+            if (planSession != null) {
+                val planId = source.planId ?: planDao.getActivePlan()?.id ?: planSession.planId
+                val occurrenceId = UUID.randomUUID().toString()
+                val occurrence = ScheduledOccurrenceEntity(
+                    id = occurrenceId,
+                    planId = planId,
+                    planSessionId = planSession.id,
+                    stepType = if (planSession.type == SessionType.CARDIO) StepType.CARDIO else StepType.WORKOUT,
+                    plannedDate = today,
+                    status = OccurrenceStatus.IN_PROGRESS,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+                workoutDao.upsertOccurrence(occurrence)
+                createSessionForOccurrence(occurrence, planSession, today, now)
+            } else {
+                val newId = UUID.randomUUID().toString()
+                workoutDao.upsertSession(
+                    source.copy(
+                        id = newId,
+                        occurrenceId = null,
+                        startedAt = now,
+                        finishedAt = null,
+                        status = SessionStatus.IN_PROGRESS,
+                        isLight = false,
+                        localDate = today,
+                        createdAt = now,
+                        updatedAt = now,
+                    ),
+                )
+                val sourceExercises = workoutDao.getSessionExercises(source.id)
+                sourceExercises.forEachIndexed { index, sourceExercise ->
+                    val newExerciseId = UUID.randomUUID().toString()
+                    workoutDao.upsertSessionExercises(
                         listOf(
-                            SessionSetEntity(
-                                id = UUID.randomUUID().toString(),
-                                sessionExerciseId = sessionExerciseId,
-                                setIndex = planSet.setIndex,
-                                repMin = planSet.repMin,
-                                repMax = planSet.repMax,
-                                targetWeightKg = planSet.targetWeightKg,
-                                targetRir = planSet.targetRir ?: planExercise.targetRir,
-                                isWarmup = planSet.isWarmup,
-                                isExtraAdded = false,
-                                isPerSide = planSet.isPerSide,
+                            sourceExercise.copy(
+                                id = newExerciseId,
+                                workoutSessionId = newId,
+                                orderIndex = index,
                             ),
                         ),
                     )
+                    workoutDao.getSessionSets(sourceExercise.id).forEach { sourceSet ->
+                        workoutDao.upsertSessionSets(
+                            listOf(
+                                sourceSet.copy(
+                                    id = UUID.randomUUID().toString(),
+                                    sessionExerciseId = newExerciseId,
+                                ),
+                            ),
+                        )
+                    }
                 }
+                newId
             }
-            sessionId
         }
+
+    override suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity> =
+        workoutDao.getCompletedSessionsForDate(date)
 
     override suspend fun getActiveSession(): WorkoutSessionEntity? =
         workoutDao.getLatestSessionWithStatus(SessionStatus.IN_PROGRESS)
@@ -312,6 +390,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         completed: Boolean,
         now: Instant,
         notes: String?,
+        recordPr: Boolean,
     ) {
         val existing = workoutDao.getSetLog(setId)
         val updated = (existing ?: SetLogEntity(id = UUID.randomUUID().toString(), sessionSetId = setId)).copy(
@@ -323,7 +402,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             notes = if (notes != null) notes.trim().takeIf { it.isNotEmpty() } else existing?.notes,
         )
         workoutDao.upsertSetLogs(listOf(updated))
-        if (completed) {
+        if (completed && recordPr) {
             recordPrIfNeeded(setId, updated)
         }
     }

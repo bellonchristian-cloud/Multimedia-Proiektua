@@ -32,6 +32,7 @@ data class TodayUiState(
     val activeSession: WorkoutSessionEntity? = null,
     val activePlan: PlanEntity? = null,
     val sessionNames: Map<String, String> = emptyMap(),
+    val completedSessions: List<WorkoutSessionEntity> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +62,7 @@ class TodayViewModel @Inject constructor(
             sessionNames = activePlan?.let { plan ->
                 planRepository.getSessions(plan.id).associate { it.id to it.name }
             }.orEmpty(),
+            completedSessions = workoutRepository.getCompletedSessionsForDate(today),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
@@ -75,6 +77,17 @@ class TodayViewModel @Inject constructor(
                 SessionReminderWorker.cancelNotification(context)
                 refresh()
                 onStarted(id)
+            }
+        }
+    }
+
+    fun repeatSession(sourceSessionId: String, onStarted: () -> Unit) {
+        viewModelScope.launch {
+            val id = workoutRepository.startRepeatSession(sourceSessionId, clock.today())
+            if (id != null) {
+                SessionReminderWorker.cancelNotification(context)
+                refresh()
+                onStarted()
             }
         }
     }

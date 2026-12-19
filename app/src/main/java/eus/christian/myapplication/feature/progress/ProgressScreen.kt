@@ -57,6 +57,7 @@ import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.domain.engine.AchievementEngine
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.model.CyclePhase
@@ -78,12 +79,16 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
+fun ProgressDashboard(
+    viewModel: ProgressViewModel = hiltViewModel(),
+    onOpenWorkout: () -> Unit = {},
+) {
     val colors = LocalExtendedColors.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val lang = contentLanguage(configuration.locales[0].language)
+    val locale = Locale.forLanguageTag(lang)
     var showCalculator by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
@@ -140,7 +145,7 @@ fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
         )
 
         Spacer(Modifier.height(16.dp))
-        ConsistencyCard(state)
+        ConsistencyCard(state, onDayClick = viewModel::openHistoryDay)
         Spacer(Modifier.height(16.dp))
         ProgressionCard(state)
         Spacer(Modifier.height(16.dp))
@@ -397,7 +402,11 @@ fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 state.sessions.take(10).forEach { session ->
-                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    EmberCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { viewModel.openHistoryDay(session.localDate) },
+                        padding = 16.dp,
+                    ) {
                         Column {
                             SectionLabel(session.localDate.toString())
                             Spacer(Modifier.height(4.dp))
@@ -488,6 +497,21 @@ fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
             },
         )
     }
+    state.historyDay?.let { day ->
+        HistoryDaySheet(
+            day = day,
+            canRepeat = state.historyDayCanRepeat,
+            locale = locale,
+            onDismiss = viewModel::closeHistoryDay,
+            onSaveExercise = { exerciseId, edits, onDone ->
+                viewModel.saveHistoryExercise(exerciseId, edits, onDone)
+            },
+            onAddSet = viewModel::addHistorySet,
+            onDeleteSet = viewModel::deleteHistorySet,
+            onRemoveExercise = viewModel::removeHistoryExercise,
+            onRepeat = { sessionId -> viewModel.repeatHistorySession(sessionId, onOpenWorkout) },
+        )
+    }
 }
 
 @Composable
@@ -537,7 +561,10 @@ private fun cyclePhaseLabel(phase: CyclePhase?): Int = when (phase) {
 }
 
 @Composable
-private fun ConsistencyCard(state: ProgressUiState) {
+private fun ConsistencyCard(
+    state: ProgressUiState,
+    onDayClick: (LocalDate) -> Unit,
+) {
     val colors = LocalExtendedColors.current
     EmberCard(modifier = Modifier.fillMaxWidth()) {
         Column {
@@ -591,7 +618,8 @@ private fun ConsistencyCard(state: ProgressUiState) {
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(MaterialTheme.shapes.small)
-                                        .background(color),
+                                        .background(color)
+                                        .feedbackClick { onDayClick(date) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(

@@ -3,6 +3,7 @@ package eus.christian.myapplication.domain.repository
 import eus.christian.myapplication.core.database.entity.CardioLogEntity
 import eus.christian.myapplication.core.database.entity.ScheduledOccurrenceEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
+import eus.christian.myapplication.core.database.entity.SessionExerciseEntity
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.ExerciseChoice
@@ -21,6 +22,8 @@ interface WorkoutRepository {
     suspend fun startOrResumeSession(occurrenceId: String, today: LocalDate): String?
     suspend fun getActiveSession(): WorkoutSessionEntity?
     suspend fun getSessionDetail(sessionId: String): SessionDetail?
+    suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity>
+    suspend fun startRepeatSession(sourceSessionId: String, today: LocalDate): String?
     suspend fun logSet(
         setId: String,
         weightKg: Double?,
@@ -29,6 +32,7 @@ interface WorkoutRepository {
         completed: Boolean,
         now: java.time.Instant,
         notes: String? = null,
+        recordPr: Boolean = true,
     )
     suspend fun updateSetType(setId: String, setType: SetType, restSec: Int?)
     suspend fun updateSetNotes(setId: String, notes: String?)

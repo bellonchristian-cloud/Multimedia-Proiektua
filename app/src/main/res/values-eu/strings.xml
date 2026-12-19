@@ -405,6 +405,15 @@
 
     <string name="history_sessions_section">Saioen historia</string>
     <string name="history_sessions_empty">Oraindik ez dago saio osaturik.</string>
+    <string name="history_day_exercises">ARIKETAK</string>
+    <string name="history_day_sets">SERIEK</string>
+    <string name="history_day_volume">BOLUMENA</string>
+    <string name="history_day_time">DENBORA</string>
+    <string name="history_day_hint">Ukitu ariketa bat zuzentzeko.</string>
+    <string name="history_day_empty">Ez dago saio osaturik egun honetan.</string>
+    <string name="history_day_edit_hint">Zuzendu edozein serietako errepikapenak edo pisua.</string>
+    <string name="history_repeat_session">Berriro entrenatu</string>
+    <string name="home_today_done_subtitle">Gaur eginda · lan ona</string>
     <string name="history_cardio_section">Erregistratutako kardioa</string>
     <string name="history_cardio_empty">Oraindik ez dago kardio-erregistrorik.</string>
 

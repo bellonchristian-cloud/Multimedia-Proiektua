@@ -101,6 +101,7 @@ fun HomeScreen(
                 todayViewModel.startSession(occurrenceId) { onOpenWorkout() }
             },
             onSkip = { showSkipDialog = it },
+            onRepeatSession = { sessionId -> todayViewModel.repeatSession(sessionId) { onOpenWorkout() } },
             onReschedule = { occurrence ->
                 val calendar = Calendar.getInstance()
                 calendar.add(Calendar.DAY_OF_YEAR, 1)
@@ -131,7 +132,7 @@ fun HomeScreen(
         Spacer(Modifier.height(18.dp))
         SectionLabel(stringResource(R.string.progress_title))
         Spacer(Modifier.height(10.dp))
-        ProgressDashboard(progressViewModel)
+        ProgressDashboard(progressViewModel, onOpenWorkout = onOpenWorkout)
         Spacer(Modifier.height(16.dp))
     }
 
@@ -162,6 +163,7 @@ private fun TodayCard(
     onOpenWorkout: () -> Unit,
     onStart: (String) -> Unit,
     onSkip: (ScheduledOccurrenceEntity) -> Unit,
+    onRepeatSession: (String) -> Unit,
     onReschedule: (ScheduledOccurrenceEntity) -> Unit,
 ) {
     val colors = LocalExtendedColors.current
@@ -226,14 +228,26 @@ private fun TodayCard(
                     )
                 }
                 OccurrenceStatus.COMPLETED -> {
+                    val latestSession = state.completedSessions.lastOrNull()
                     Text(
-                        text = stringResource(R.string.home_today_done),
+                        text = state.sessionNames[occurrence.planSessionId] ?: latestSession?.sessionName
+                        ?: stringResource(R.string.home_today_session),
                         style = MaterialTheme.typography.headlineSmall,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.home_today_done_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = colors.sage,
                     )
-                    if (!sessionName.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(sessionName, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                    if (latestSession != null) {
+                        Spacer(Modifier.height(12.dp))
+                        PillButton(
+                            text = stringResource(R.string.history_repeat_session),
+                            onClick = { onRepeatSession(latestSession.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
                 OccurrenceStatus.SKIPPED_JUSTIFIED, OccurrenceStatus.SKIPPED_UNJUSTIFIED -> {
