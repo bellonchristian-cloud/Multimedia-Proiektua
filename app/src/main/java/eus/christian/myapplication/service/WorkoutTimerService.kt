@@ -242,32 +242,7 @@ class WorkoutTimerService : Service() {
         } else {
             0
         }
-        val collapsedViews = RemoteViews(packageName, R.layout.notification_workout_timer_collapsed).apply {
-            setInt(R.id.notif_collapsed_root, "setBackgroundResource", style.cardRes)
-            setOnClickPendingIntent(R.id.notif_collapsed_root, openApp)
-            setTextViewText(R.id.notif_collapsed_title, title)
-            setTextViewText(R.id.notif_collapsed_exercise, exerciseName.ifBlank { snapshot.sessionName })
-            setTextViewText(R.id.notif_collapsed_timer, timerText)
-            setTextColor(R.id.notif_collapsed_title, style.secondaryColor)
-            setTextColor(R.id.notif_collapsed_exercise, style.primaryColor)
-            setTextColor(R.id.notif_collapsed_timer, style.timerTextColor)
-            setInt(R.id.notif_collapsed_timer, "setBackgroundResource", style.badgeRes)
-            if (setTotal > 0) {
-                setViewVisibility(R.id.notif_collapsed_progress_row, View.VISIBLE)
-                val segmentIds = intArrayOf(
-                    R.id.notif_collapsed_segment_0, R.id.notif_collapsed_segment_1,
-                    R.id.notif_collapsed_segment_2, R.id.notif_collapsed_segment_3,
-                    R.id.notif_collapsed_segment_4, R.id.notif_collapsed_segment_5,
-                    R.id.notif_collapsed_segment_6, R.id.notif_collapsed_segment_7,
-                )
-                segmentIds.forEachIndexed { index, id ->
-                    setInt(id, "setBackgroundResource", if (index < filledSegments) style.segmentOnRes else style.segmentOffRes)
-                }
-            } else {
-                setViewVisibility(R.id.notif_collapsed_progress_row, View.GONE)
-            }
-        }
-        val expandedViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
+        val fullViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
             setInt(R.id.notif_root, "setBackgroundResource", style.cardRes)
             setOnClickPendingIntent(R.id.notif_root, openApp)
             setTextViewText(R.id.notif_title, title)
@@ -324,8 +299,8 @@ class WorkoutTimerService : Service() {
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(if (exerciseName.isBlank()) statusLine else "$exerciseName · $statusLine")
-            .setCustomContentView(collapsedViews)
-            .setCustomBigContentView(expandedViews)
+            .setCustomContentView(fullViews)
+            .setCustomBigContentView(fullViews)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
