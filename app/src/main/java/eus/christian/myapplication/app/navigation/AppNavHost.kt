@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,7 +51,11 @@ import eus.christian.myapplication.feature.workout.WorkoutScreen
 private val topLevelRoutes = setOf(Routes.HOME, Routes.PLANS, Routes.RECOVERY, Routes.PROGRESS)
 
 @Composable
-fun AppNavHost(mainViewModel: MainViewModel) {
+fun AppNavHost(
+    mainViewModel: MainViewModel,
+    openWorkoutRequested: Boolean = false,
+    onOpenWorkoutHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
     val language by mainViewModel.language.collectAsStateWithLifecycle()
@@ -92,6 +97,13 @@ fun AppNavHost(mainViewModel: MainViewModel) {
                 navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
             },
         )
+    }
+
+    LaunchedEffect(openWorkoutRequested) {
+        if (openWorkoutRequested) {
+            navController.navigate(Routes.WORKOUT) { launchSingleTop = true }
+            onOpenWorkoutHandled()
+        }
     }
 
     CompositionLocalProvider(LocalAppTopActions provides topActions) {

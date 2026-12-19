@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -163,6 +165,7 @@ class WorkoutTimerService : Service() {
             1,
             Intent(this, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_OPEN_WORKOUT, true)
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -198,13 +201,6 @@ class WorkoutTimerService : Service() {
             }
         }
         val exerciseName = snapshot.exerciseName.ifBlank { snapshot.sessionName }
-        val bigText = buildString {
-            if (exerciseName.isNotBlank()) {
-                append(exerciseName)
-                append('\n')
-            }
-            append(statusLine)
-        }
         val title = buildString {
             append(getString(R.string.app_name))
             if (snapshot.exerciseIndex > 0 && snapshot.exerciseTotal > 0) {
@@ -213,37 +209,37 @@ class WorkoutTimerService : Service() {
                 append(" · ${snapshot.sessionName}")
             }
         }
+        val timerText = if (resting) {
+            formatDuration(remainingMs)
+        } else {
+            formatElapsed(snapshot.elapsedMsAt(nowMs))
+        }
+        val contentViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
+            setTextViewText(R.id.notif_title, title)
+            setTextViewText(R.id.notif_exercise, exerciseName.ifBlank { snapshot.sessionName })
+            setTextViewText(R.id.notif_status, statusLine)
+            setTextViewText(R.id.notif_timer, timerText)
+            if (setTotal > 0) {
+                setViewVisibility(R.id.notif_progress, View.VISIBLE)
+                setProgressBar(R.id.notif_progress, setTotal, snapshot.setsCompleted.coerceIn(0, setTotal), false)
+            } else {
+                setViewVisibility(R.id.notif_progress, View.GONE)
+            }
+        }
         val builder = NotificationCompat.Builder(this, NotificationChannels.WORKOUT_TIMER)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(if (exerciseName.isBlank()) statusLine else "$exerciseName · $statusLine")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(contentViews)
+            .setCustomBigContentView(contentViews)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        if (setTotal > 0) {
-            builder.setProgress(setTotal, snapshot.setsCompleted.coerceIn(0, setTotal), false)
-        }
-        if (!snapshot.sessionPaused) {
-            if (resting && snapshot.restEndMs != null) {
-                builder
-                    .setShowWhen(true)
-                    .setWhen(snapshot.restEndMs)
-                    .setUsesChronometer(true)
-                    .setChronometerCountDown(true)
-            } else if (!resting) {
-                val baseMs = snapshot.sessionStartedAtMs ?: (nowMs - snapshot.elapsedMsAt(nowMs))
-                builder
-                    .setShowWhen(true)
-                    .setWhen(baseMs + snapshot.sessionPausedTotalMs)
-                    .setUsesChronometer(true)
-            }
-        } else {
-            builder.setShowWhen(false)
-        }
         if (resting) {
             builder.addAction(
                 R.drawable.ic_notification_plus,
@@ -318,9 +314,21 @@ class WorkoutTimerService : Service() {
 
 private fun formatDuration(ms: Long): String {
     val totalSec = ((ms.coerceAtLeast(0L) + 999L) / 1000L).toInt()
-    val minutes = totalSec / 60
+    return formatClock(totalSec)
+}
+
+private fun formatElapsed(ms: Long): String =
+    formatClock((ms.coerceAtLeast(0L) / 1000L).toInt())
+
+private fun formatClock(totalSec: Int): String {
+    val hours = totalSec / 3600
+    val minutes = (totalSec % 3600) / 60
     val seconds = totalSec % 60
-    return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
+    return if (hours > 0) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
+    }
 }
 
 private fun formatWeight(value: Double): String =

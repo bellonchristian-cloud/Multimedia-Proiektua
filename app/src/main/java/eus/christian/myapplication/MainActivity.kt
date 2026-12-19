@@ -10,6 +10,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -35,9 +37,11 @@ class MainActivity : AppCompatActivity() {
     lateinit var publicStatsSyncManager: Lazy<PublicStatsSyncManager>
 
     private var statsNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var openWorkoutRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openWorkoutRequested = intent?.getBooleanExtra(EXTRA_OPEN_WORKOUT, false) == true
         handleAuthDeepLink(intent)
         setupPublicStatsSync()
         enableEdgeToEdge()
@@ -59,7 +63,11 @@ class MainActivity : AppCompatActivity() {
                     LocalSoundFeedbackEnabled provides soundEnabled,
                     LocalHapticFeedbackEnabled provides hapticsEnabled,
                 ) {
-                    AppNavHost(mainViewModel = viewModel)
+                    AppNavHost(
+                        mainViewModel = viewModel,
+                        openWorkoutRequested = openWorkoutRequested,
+                        onOpenWorkoutHandled = { openWorkoutRequested = false },
+                    )
                 }
             }
         }
@@ -68,6 +76,9 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_WORKOUT, false)) {
+            openWorkoutRequested = true
+        }
         handleAuthDeepLink(intent)
     }
 
@@ -98,4 +109,9 @@ class MainActivity : AppCompatActivity() {
             runCatching { socialRepository.get().handleDeeplink(intent) }
         }
     }
+
+    companion object {
+        const val EXTRA_OPEN_WORKOUT = "eus.christian.myapplication.extra.OPEN_WORKOUT"
+    }
+
 }
