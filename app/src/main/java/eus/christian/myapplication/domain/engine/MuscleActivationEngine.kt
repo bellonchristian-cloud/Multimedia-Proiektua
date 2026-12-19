@@ -51,9 +51,8 @@ object MuscleActivationEngine {
             "biceps-femoris-long-head", "biceps-femoris-short-head",
         ),
         "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
-        "upper-back" to listOf("latissimus-dorsi", "teres-major"),
+        "upper-back" to listOf("latissimus-dorsi", "teres-major", "teres-minor"),
         "rhomboids" to listOf("rhomboid-major", "rhomboid-minor"),
-        "rotator-cuff" to listOf("teres-minor"),
         "lower-back" to listOf(
             "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
         ),
@@ -144,7 +143,6 @@ object MuscleActivationEngine {
             "gluteal" -> glutealDistribution(name)
             "upper-back" -> upperBackDistribution(name)
             "rhomboids" -> rhomboidDistribution(name)
-            "rotator-cuff" -> mapOf("teres-minor" to 1.0)
             "lower-back" -> lowerBackDistribution(name)
             else -> parts.associateWith { 1.0 / parts.size }
         }
@@ -379,18 +377,19 @@ object MuscleActivationEngine {
 
     /** Espalda alta: dorsal ancho dominante; redondo mayor comparte más carga en pullovers, jalones cerrados/neutros y remos altos. */
     private fun upperBackDistribution(name: String): Map<String, Double> {
-        val teresMajor = when {
-            containsAny(name, "pullover", "pull over") -> 0.45
+        val (teresMajor, teresMinor) = when {
+            containsAny(name, "pullover", "pull over") -> 0.42 to 0.08
             containsAny(
                 name, "close grip", "close-grip", "neutral", "parallel grip", "twin handle",
                 "high row", "rear delt row", "rear deltoid row", "face pull",
-            ) -> 0.42
-            containsAny(name, "lat stretch", "stretch") -> 0.20
-            else -> 0.30
-        }.coerceIn(0.15, 0.50)
+            ) -> 0.35 to 0.10
+            containsAny(name, "lat stretch", "stretch") -> 0.18 to 0.10
+            else -> 0.27 to 0.07
+        }
         return mapOf(
-            "latissimus-dorsi" to 1.0 - teresMajor,
+            "latissimus-dorsi" to 1.0 - teresMajor - teresMinor,
             "teres-major" to teresMajor,
+            "teres-minor" to teresMinor,
         )
     }
 

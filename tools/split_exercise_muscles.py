@@ -11,7 +11,7 @@ Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring`,
 - Antebrazo: compartimentos anterior/posterior/lateral.
 - Isquiotibiales: semitendinoso, semimembranoso y bíceps femoral largo/corto.
 - Glúteo: mayor, medio y menor.
-- Espalda alta: dorsal ancho y redondo mayor; redondo menor en manguito rotador.
+- Espalda alta: dorsal ancho, redondo mayor y redondo menor.
 - Romboides: mayor y menor.
 - Espalda baja: erector de la columna, cuadrado lumbar, multífidos y psoas mayor.
 
@@ -169,20 +169,20 @@ def gluteal_distribution(name: str) -> dict[str, float]:
 
 def upper_back_distribution(name: str) -> dict[str, float]:
     if has(name, "pullover", "pull over"):
-        teres_major = 0.45
+        teres_major, teres_minor = 0.42, 0.08
     elif has(
         name, "close grip", "close-grip", "neutral", "parallel grip", "twin handle",
         "high row", "rear delt row", "rear deltoid row", "face pull",
     ):
-        teres_major = 0.42
+        teres_major, teres_minor = 0.35, 0.10
     elif has(name, "lat stretch", "stretch"):
-        teres_major = 0.20
+        teres_major, teres_minor = 0.18, 0.10
     else:
-        teres_major = 0.30
-    teres_major = min(max(teres_major, 0.15), 0.50)
+        teres_major, teres_minor = 0.27, 0.07
     return {
-        "latissimus-dorsi": 1.0 - teres_major,
+        "latissimus-dorsi": 1.0 - teres_major - teres_minor,
         "teres-major": teres_major,
+        "teres-minor": teres_minor,
     }
 
 

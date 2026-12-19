@@ -574,7 +574,7 @@ private fun addUpperBackSide(
         return
     }
     val byY = rest.sortedBy { it.bounds.centerY() }
-    pieces.add(piece("teres-minor", "rotator-cuff", byY.first().path))
+    pieces.add(piece("teres-minor", "upper-back", byY.first().path))
     byY.drop(1).forEach { pieces.add(piece("teres-major", "upper-back", it.path)) }
 }
 

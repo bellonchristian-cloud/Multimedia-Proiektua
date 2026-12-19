@@ -322,7 +322,7 @@ class MuscleActivationEngineTest {
         val rhomboids = listOf(muscle("rhomboids", ExerciseRole.SECONDARY, 0.5))
         val rowPull = stimulus("barbell row", rhomboids)
         assertTrue(rowPull.getValue("rhomboid-major") > rowPull.getValue("rhomboid-minor"))
-        val cuff = stimulus("cable external rotation", listOf(muscle("rotator-cuff", ExerciseRole.PRIMARY, 1.0)))
+        val cuff = stimulus("cable external rotation", listOf(muscle("teres-minor", ExerciseRole.PRIMARY, 1.0)))
         assertEquals(1.0, cuff.getValue("teres-minor"), 0.0001)
 
         val lowerBack = listOf(muscle("lower-back", ExerciseRole.SECONDARY, 0.5))

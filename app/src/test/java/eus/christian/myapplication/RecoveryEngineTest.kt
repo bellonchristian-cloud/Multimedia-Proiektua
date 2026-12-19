@@ -245,7 +245,7 @@ class RecoveryEngineTest {
         assertEquals("gluteal", RecoveryEngine.groupIdFor("gluteus-medius"))
         assertEquals("upper-back", RecoveryEngine.groupIdFor("latissimus-dorsi"))
         assertEquals("upper-back", RecoveryEngine.groupIdFor("teres-major"))
-        assertEquals("rotator-cuff", RecoveryEngine.groupIdFor("teres-minor"))
+        assertEquals("upper-back", RecoveryEngine.groupIdFor("teres-minor"))
         assertEquals("rhomboids", RecoveryEngine.groupIdFor("rhomboid-minor"))
         assertEquals("lower-back", RecoveryEngine.groupIdFor("psoas-major"))
         assertEquals(null, RecoveryEngine.groupIdFor("head"))

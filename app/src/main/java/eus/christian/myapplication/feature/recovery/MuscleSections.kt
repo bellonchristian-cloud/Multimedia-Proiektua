@@ -10,14 +10,14 @@ data class MuscleListSection(
 
 val muscleListSections = listOf(
     MuscleListSection("chest", listOf("upper-chest", "lower-chest")),
-    MuscleListSection("upper-back", listOf("latissimus-dorsi", "teres-major")),
+    MuscleListSection("upper-back", listOf("latissimus-dorsi", "teres-major", "teres-minor")),
     MuscleListSection(
         "lower-back",
         listOf("erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major"),
     ),
     MuscleListSection("trapezius", listOf("upper-trapezius", "lower-trapezius")),
     MuscleListSection("rhomboids", listOf("rhomboid-major", "rhomboid-minor")),
-    MuscleListSection("rotator-cuff", listOf("teres-minor")),
+    MuscleListSection("rotator-cuff"),
     MuscleListSection("serratus"),
     MuscleListSection("deltoids", listOf("front-deltoid", "lateral-deltoid", "rear-deltoid")),
     MuscleListSection(
