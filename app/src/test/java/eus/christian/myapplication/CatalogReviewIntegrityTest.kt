@@ -46,7 +46,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 18)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 19)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -57,7 +57,6 @@ class CatalogReviewIntegrityTest {
             }
             val muscles = exercise.muscles
             assertTrue("${exercise.id}: sin músculos", muscles.isNotEmpty())
-            assertTrue("${exercise.id}: demasiados músculos (${muscles.size})", muscles.size <= 10)
             assertEquals(
                 "${exercise.id}: muscleId duplicado",
                 muscles.size,
@@ -103,6 +102,9 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("gluteus-maximus").role)
         assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("forearm-anterior").role)
         assertFalse(byId.getValue("0727").muscles.any { it.muscleId == "feet" })
+        // Los compuestos no tienen límite artificial de músculos por ejercicio.
+        val cleanAndJerk = byId.getValue("0537").muscles
+        assertTrue(cleanAndJerk.size > 10)
         // Ejercicio combinado: elevación frontal + pullover deben incluir ambos motores.
         val frontRaisePullover = byId.getValue("0040").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("front-deltoid").role)

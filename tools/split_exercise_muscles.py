@@ -17,8 +17,9 @@ Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring`,
 
 El reparto usa patrones del nombre del ejercicio (bisagra vs. curl, extensión
 sobre la cabeza vs. pushdown, flexo/extensión de muñeca, abducción, etc.),
-asigna roles canónicos PRIMARY/SECONDARY/STABILIZER y conserva como máximo
-`MAX_MUSCLES` entradas por ejercicio para no saturar la ficha.
+asigna roles canónicos PRIMARY/SECONDARY/STABILIZER sin limitar el número de
+músculos por ejercicio, ya que los movimientos compuestos (por ejemplo clean
+and jerk) pueden implicar muchas subpartes.
 
 Uso:
     python3 tools/split_exercise_muscles.py
@@ -36,7 +37,6 @@ from pathlib import Path
 
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 ROLE_COEF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
-MAX_MUSCLES = 10
 
 COARSE_GROUPS = {
     "biceps", "triceps", "forearm", "hamstring", "gluteal",
@@ -237,9 +237,8 @@ DISTRIBUTIONS = {
 }
 
 
-def split_muscles(muscles: list[dict], name: str, max_muscles: int = MAX_MUSCLES) -> list[dict]:
+def split_muscles(muscles: list[dict], name: str) -> list[dict]:
     items: list[dict] = []
-    groups: dict[str, list[dict]] = {}
     normalized = normalize(name)
     for muscle in muscles:
         muscle_id = muscle["muscleId"]
@@ -264,7 +263,6 @@ def split_muscles(muscles: list[dict], name: str, max_muscles: int = MAX_MUSCLES
         else:
             selected = ordered[:1]
         max_weight = selected[0][1]
-        group_items: list[dict] = []
         for part_id, weight in selected:
             if role == "PRIMARY":
                 new_role = (
@@ -286,22 +284,6 @@ def split_muscles(muscles: list[dict], name: str, max_muscles: int = MAX_MUSCLES
                 "ratio": weight / max_weight,
             }
             items.append(entry)
-            group_items.append(entry)
-        groups[muscle_id] = group_items
-
-    while len(items) > max_muscles:
-        removable = [
-            item for item in items
-            if not item["fixed"] and len(groups[item["group"]]) > 1
-        ]
-        if not removable:
-            break
-        victim = max(
-            removable,
-            key=lambda item: (ROLE_RANK[item["role"]], -item["ratio"], item["muscleId"]),
-        )
-        items.remove(victim)
-        groups[victim["group"]].remove(victim)
 
     result = [
         {
@@ -338,7 +320,6 @@ def main() -> int:
         default=Path("app/src/main/assets/catalog/catalog.json"),
     )
     parser.add_argument("--review", type=Path, default=Path("tools/exercise_muscle_review.json"))
-    parser.add_argument("--max-muscles", type=int, default=MAX_MUSCLES)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -356,7 +337,7 @@ def main() -> int:
         if name is None:
             print(f"Ejercicio sin nombre en catálogo: {exercise_id}", file=sys.stderr)
             return 1
-        new_muscles = split_muscles(muscles, name, args.max_muscles)
+        new_muscles = split_muscles(muscles, name)
         if new_muscles != muscles:
             changed += 1
         updated[exercise_id] = new_muscles
@@ -366,7 +347,7 @@ def main() -> int:
 
     print(
         f"Ejercicios revisados: {len(updated)}; cambiados: {changed}; "
-        f"máximo músculos/ejercicio: {max_seen}"
+        f"máximo observado: {max_seen} músculos/ejercicio"
     )
     if args.dry_run:
         return 0
