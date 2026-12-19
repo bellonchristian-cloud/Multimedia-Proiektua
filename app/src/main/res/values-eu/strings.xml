@@ -425,7 +425,6 @@
 
     <string name="history_sessions_section">Saioen historia</string>
     <string name="progress_sessions_list_title">Saioen historia</string>
-    <string name="calendar_month_sessions">Hilabete honetako saioak</string>
     <string name="history_sessions_empty">Oraindik ez dago saio osaturik.</string>
     <string name="history_day_exercises">ARIKETAK</string>
     <string name="history_day_sets">SERIEK</string>
@@ -445,6 +444,9 @@
     <string name="history_edit_added_weight_title">Pisua gehigarria (kg)</string>
     <string name="history_edit_rir_title">RIR</string>
     <string name="calendar_previous_month">Aurreko hilabetea</string>
+    <string name="calendar_pick_month_year">Hautatu hilabetea eta urtea</string>
+    <string name="calendar_year_label">Urtea</string>
+    <string name="calendar_month_label">Hilabetea</string>
     <string name="calendar_next_month">Hurrengo hilabetea</string>
     <string name="history_repeat_session">Berriro entrenatu</string>
     <string name="history_delete_session">Ezabatu gordetako saioa</string>

@@ -481,19 +481,32 @@ class ProgressViewModel @Inject constructor(
             val base = _state.value.currentMonth.takeIf { !it.isAfter(latest) } ?: latest
             val target = base.plusMonths(delta)
             if (target.isAfter(latest)) return@launch
-            selectedCalendarMonth = target
-            val marks = ConsistencyEngine.calendarMarks(occurrenceInputs, target, today)
-            val consistency = ConsistencyEngine.monthly(occurrenceInputs, today, target)
-            val stats = computeCalendarMonthStats(target)
-            _state.update {
-                it.copy(
-                    currentMonth = target,
-                    calendarMarks = marks,
-                    calendarMonthConsistency = consistency,
-                    calendarMonthStats = stats,
-                    calendarCanGoNext = target < latest,
-                )
-            }
+            applyCalendarMonth(target, today, latest)
+        }
+    }
+
+    fun selectCalendarMonth(target: YearMonth) {
+        viewModelScope.launch {
+            val today = clock.today()
+            val latest = YearMonth.from(today)
+            val safeTarget = if (target.isAfter(latest)) latest else target
+            applyCalendarMonth(safeTarget, today, latest)
+        }
+    }
+
+    private suspend fun applyCalendarMonth(target: YearMonth, today: LocalDate, latest: YearMonth) {
+        selectedCalendarMonth = target
+        val marks = ConsistencyEngine.calendarMarks(occurrenceInputs, target, today)
+        val consistency = ConsistencyEngine.monthly(occurrenceInputs, today, target)
+        val stats = computeCalendarMonthStats(target)
+        _state.update {
+            it.copy(
+                currentMonth = target,
+                calendarMarks = marks,
+                calendarMonthConsistency = consistency,
+                calendarMonthStats = stats,
+                calendarCanGoNext = target < latest,
+            )
         }
     }
 

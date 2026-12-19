@@ -78,6 +78,7 @@ import eus.christian.myapplication.core.designsystem.components.MetricCard
 import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
+import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.domain.engine.AchievementEngine
@@ -96,6 +97,7 @@ import eus.christian.myapplication.feature.plans.intensityLabel
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
+import java.time.Month
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -717,9 +719,11 @@ fun ConsistencyCard(
     locale: Locale,
     onDayClick: (LocalDate) -> Unit,
     onShiftMonth: (Long) -> Unit,
+    onSelectMonth: (YearMonth) -> Unit,
 ) {
     val colors = LocalExtendedColors.current
     val selectedMonth = state.currentMonth
+    var showMonthYearPicker by remember { mutableStateOf(false) }
     val monthConsistency = state.calendarMonthConsistency ?: state.monthly
     val monthLabel = selectedMonth
         .format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
@@ -727,10 +731,11 @@ fun ConsistencyCard(
     val weekdays = remember(locale) {
         (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale).uppercase(locale) }
     }
-    val monthSessions = remember(state.sessions, selectedMonth) {
+    val completedSessionDates = remember(state.sessions, selectedMonth) {
         state.sessions
             .filter { YearMonth.from(it.localDate) == selectedMonth }
-            .sortedByDescending { it.startedAt ?: it.createdAt }
+            .map { it.localDate }
+            .toSet()
     }
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     val gestureModifier = Modifier.pointerInput(selectedMonth, state.calendarCanGoNext) {
@@ -795,13 +800,33 @@ fun ConsistencyCard(
                         tint = colors.textSecondary,
                     )
                 }
-                Text(
-                    text = monthLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .feedbackClick { showMonthYearPicker = true }
+                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = monthLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
                 IconButton(
                     onClick = { onShiftMonth(1) },
                     enabled = state.calendarCanGoNext,
@@ -869,7 +894,11 @@ fun ConsistencyCard(
                             } else {
                                 CalendarDayCell(
                                     date = date,
-                                    mark = state.calendarMarks[date],
+                                    mark = if (date in completedSessionDates) {
+                                        CalendarDayMark.COMPLETED
+                                    } else {
+                                        state.calendarMarks[date]
+                                    },
                                     isToday = date == state.today,
                                     isFuture = date.isAfter(state.today),
                                     modifier = Modifier.weight(1f),
@@ -895,75 +924,119 @@ fun ConsistencyCard(
                     color = colors.textSecondary,
                 )
             }
-            if (monthSessions.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                SectionLabel(stringResource(R.string.calendar_month_sessions))
+        }
+    }
+    if (showMonthYearPicker) {
+        MonthYearPickerDialog(
+            selectedMonth = selectedMonth,
+            latestMonth = YearMonth.from(state.today),
+            locale = locale,
+            onSelect = { target ->
+                showMonthYearPicker = false
+                onSelectMonth(target)
+            },
+            onDismiss = { showMonthYearPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun MonthYearPickerDialog(
+    selectedMonth: YearMonth,
+    latestMonth: YearMonth,
+    locale: Locale,
+    onSelect: (YearMonth) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    var selectedYear by remember(selectedMonth) { mutableStateOf(selectedMonth.year) }
+    val minYear = minOf(2000, selectedMonth.year)
+    val latestYear = maxOf(latestMonth.year, selectedMonth.year)
+    val years = remember(minYear, latestYear) { (minYear..latestYear).toList().reversed() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgRaised,
+        title = {
+            Text(
+                text = stringResource(R.string.calendar_pick_month_year),
+                color = colors.textPrimary,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionLabel(stringResource(R.string.calendar_year_label))
                 Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    monthSessions.forEach { session ->
-                        val minutes = session.startedAt?.let { start ->
-                            session.finishedAt?.let { end ->
-                                Duration.between(start, end).toMinutes().coerceAtLeast(0).toInt()
-                            }
-                        } ?: 0
-                        val metaParts = buildList {
-                            if (minutes > 0) add("${minutes}m")
-                            add(session.localDate.format(DateTimeFormatter.ofPattern("d MMM", locale)))
-                        }.joinToString(" · ")
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.bgRaised2)
-                                .feedbackClick { onDayClick(session.localDate) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(
-                                modifier = Modifier.width(36.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                SelectionDropdown(
+                    selected = selectedYear,
+                    options = years,
+                    onSelect = { selectedYear = it },
+                    optionLabel = { it.toString() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                SectionLabel(stringResource(R.string.calendar_month_label))
+                Spacer(Modifier.height(6.dp))
+                (1..12).toList().chunked(3).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { monthNumber ->
+                            val month = Month.of(monthNumber)
+                            val target = YearMonth.of(selectedYear, monthNumber)
+                            val isSelected = target == selectedMonth
+                            val isFuture = target.isAfter(latestMonth)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        when {
+                                            isSelected -> colors.accentSoft
+                                            isFuture -> Color.Transparent
+                                            else -> colors.bgRaised2
+                                        },
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = when {
+                                            isSelected -> colors.accent
+                                            isFuture -> colors.border.copy(alpha = 0.4f)
+                                            else -> colors.border
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
+                                    .feedbackClick(enabled = !isFuture) { onSelect(target) }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
+                                val label = month
+                                    .getDisplayName(TextStyle.SHORT, locale)
+                                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
                                 Text(
-                                    text = session.localDate.dayOfWeek
-                                        .getDisplayName(TextStyle.SHORT, locale)
-                                        .take(3)
-                                        .uppercase(locale),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.accent,
-                                )
-                                Text(
-                                    text = session.localDate.dayOfMonth.toString(),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary,
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = session.sessionName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary,
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = when {
+                                        isFuture -> colors.textTertiary.copy(alpha = 0.4f)
+                                        isSelected -> colors.accent
+                                        else -> colors.textPrimary
+                                    },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = metaParts,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                )
                             }
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronRight,
-                                contentDescription = stringResource(R.string.home_view_day),
-                                tint = colors.textTertiary,
-                                modifier = Modifier.size(18.dp),
-                            )
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

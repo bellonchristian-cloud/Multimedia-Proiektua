@@ -179,6 +179,7 @@ fun HomeScreen(
             locale = locale,
             onDayClick = progressViewModel::openHistoryDay,
             onShiftMonth = progressViewModel::shiftCalendarMonth,
+            onSelectMonth = progressViewModel::selectCalendarMonth,
         )
         Spacer(Modifier.height(16.dp))
     }

@@ -425,7 +425,6 @@
 
     <string name="history_sessions_section">Session history</string>
     <string name="progress_sessions_list_title">Session history</string>
-    <string name="calendar_month_sessions">Sessions this month</string>
     <string name="history_sessions_empty">No completed sessions yet.</string>
     <string name="history_day_exercises">EXERCISES</string>
     <string name="history_day_sets">SETS</string>
@@ -445,6 +444,9 @@
     <string name="history_edit_added_weight_title">Added weight (kg)</string>
     <string name="history_edit_rir_title">RIR</string>
     <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_pick_month_year">Select month and year</string>
+    <string name="calendar_year_label">Year</string>
+    <string name="calendar_month_label">Month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="history_repeat_session">Train again</string>
     <string name="history_delete_session">Delete saved session</string>
