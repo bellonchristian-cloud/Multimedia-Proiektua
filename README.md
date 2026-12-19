@@ -17,7 +17,7 @@ PumpGrid — aplicación Android de entrenamiento (fuerza y cardio) con planific
 
 - Fases 0–4 implementadas: fundaciones, núcleo offline (planes, sesiones, series, cardio, biblioteca), recuperación/mapa muscular/check-in, progreso (doble progresión, PR, predicción, niveles, consistencia, pasos, logros) y área social opcional con Supabase.
 - Biblioteca con búsqueda sin tildes en español/euskera e inglés, tarjetas con nombre traducido y original como subtítulo, y detalle con pasos de instrucciones.
-- Área social con inicio de sesión por email o Google (OAuth por deep link) e importación local de planes, sesiones, PRs, peso y pasos desde backups/CSV de GymMane.
+- Área social opcional con inicio de sesión por email y contraseña e importación local de planes, sesiones, PRs, peso y pasos desde backups/CSV de GymMane.
 - Nombres de ejercicios es/eu revisados (`ASSISTED_REVIEWED`); instrucciones en euskera generadas de forma asistida (`MACHINE_ASSISTED`), pendientes de revisión editorial.
 
 ## Compilación rápida

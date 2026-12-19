@@ -494,8 +494,6 @@
     <string name="social_intro">Kontu soziala aukerakoa da eta zure profil eta argazkirako bakarrik erabiltzen da. Apparen gainerakoa internet barik funtzionatzen du.</string>
     <string name="social_login">Hasi saioa</string>
     <string name="social_register">Kontua sortu</string>
-    <string name="social_google">Jarraitu Google-rekin</string>
-    <string name="social_or_email">edo zure emailarekin</string>
     <string name="social_email">Emaila</string>
     <string name="social_password">Pasahitza</string>
     <string name="social_username">Erabiltzailea</string>

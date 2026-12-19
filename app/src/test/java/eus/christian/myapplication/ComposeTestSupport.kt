@@ -56,7 +56,6 @@ class NoopSocialRepository : SocialRepository {
     override suspend fun awaitInitialization() = Unit
     override suspend fun signUp(email: String, password: String, username: String, displayName: String): Boolean = false
     override suspend fun signIn(email: String, password: String) = Unit
-    override suspend fun signInWithGoogle() = Unit
     override suspend fun signOut() = Unit
     override suspend fun resetPassword(email: String) = Unit
     override suspend fun loadProfile(): SocialProfile? = null

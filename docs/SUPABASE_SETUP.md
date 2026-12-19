@@ -58,15 +58,6 @@ La app pasa `redirectTo = eus.christian.myapplication://auth-callback` en el reg
 
 Los enlaces OTP son de un solo uso y caducan: si abres o reenvías un enlace antiguo, o un antivirus lo visita antes, verás `otp_expired`. Genera un correo nuevo después de configurar las URLs y ábrelo una sola vez en el dispositivo.
 
-### Inicio de sesión con Google
-
-La pantalla social incluye **Continuar con Google** (`signInWith(Google, eus.christian.myapplication://auth-callback)`):
-
-1. En Google Cloud Console crea un **OAuth client ID** de tipo *Web application* y añade como URI de redirección autorizada `https://<project-ref>.supabase.co/auth/v1/callback`.
-2. En **Authentication → Providers → Google** de Supabase activa el proveedor e introduce el Client ID y el Client Secret del cliente web.
-3. Si usas también un cliente Android, añade su ID a los *Authorized Client IDs* del proveedor. Para el flujo por navegador de esta app basta el cliente web y las Redirect URLs del apartado anterior (`eus.christian.myapplication://auth-callback`).
-4. La app abre el navegador del sistema y recibe la sesión por el deep link `eus.christian.myapplication://auth-callback`, ya configurado en `MainActivity`.
-
 ## 4. Desplegar la Edge Function de borrado de cuenta
 
 La eliminación de cuenta usa la `service_role` únicamente en el servidor:
@@ -83,9 +74,10 @@ El código está en [`supabase/functions/delete-account/index.ts`](../supabase/f
 
 1. Instalar la app y abrir **Ajustes → Cuenta social**.
 2. Crear cuenta con email, contraseña (≥ 8), usuario (3–24 letras/números/_) y nombre visible.
-3. Iniciar sesión, editar perfil, cambiar foto (selector del sistema; se comprime a 256 px WebP < 2 MB) y cerrar sesión.
-4. Probar “¿Olvidaste tu contraseña?”.
-5. Eliminar cuenta: debe desaparecer el perfil, el avatar y el usuario de Auth.
+3. Confirmar el correo si está activada la confirmación y abrir el enlace en el dispositivo.
+4. Iniciar sesión, editar perfil, cambiar foto (selector del sistema; se comprime a 256 px WebP < 2 MB) y cerrar sesión.
+5. Probar “¿Olvidaste tu contraseña?”.
+6. Eliminar cuenta: debe desaparecer el perfil, el avatar y el usuario de Auth.
 
 ## 6. Seguridad
 

@@ -494,8 +494,6 @@
     <string name="social_intro">La cuenta social es opcional y solo se usa para tu perfil y foto. El resto de la app funciona sin internet.</string>
     <string name="social_login">Iniciar sesión</string>
     <string name="social_register">Crear cuenta</string>
-    <string name="social_google">Continuar con Google</string>
-    <string name="social_or_email">o con tu email</string>
     <string name="social_email">Email</string>
     <string name="social_password">Contraseña</string>
     <string name="social_username">Usuario</string>

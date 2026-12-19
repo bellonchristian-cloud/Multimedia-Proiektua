@@ -171,7 +171,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 ## 8. Supabase (social opcional)
 
 - **Proyecto**: creado en West EU (Ireland); credenciales en `local.properties` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) → BuildConfig (sin commit; ver `local.properties.example`); si faltan, la sección social se desactiva con mensaje. La contraseña de Postgres/`service_role` no se usa en la app (solo migraciones/Edge Function en servidor).
-- **Auth**: email + contraseña y Google OAuth por navegador (confirmación/recuperación y callback con deep link `eus.christian.myapplication://auth-callback`; password mínimo 8; sesión persistente con almacenamiento seguro de tokens de supabase-kt; sign-out limpia sesión local). Nombre visible en perfil. El proveedor Google se configura en Supabase (ver `SUPABASE_SETUP.md`).
+- **Auth**: email + contraseña (confirmación/recuperación y callback con deep link `eus.christian.myapplication://auth-callback`; password mínimo 8; sesión persistente con almacenamiento seguro de tokens de supabase-kt; sign-out limpia sesión local). Nombre visible en perfil. Solo se usa Email como proveedor en Supabase (ver `SUPABASE_SETUP.md`); el inicio de sesión con Google se descartó para no depender de Google Cloud.
 - **Tablas**:
   - `profiles(id uuid PK references auth.users on delete cascade, username text unique (lower), display_name text not null, bio text, avatar_path text, created_at timestamptz, updated_at timestamptz)`.
   - Trigger `handle_new_user` crea perfil al registrarse; validación username `^[a-zA-Z0-9_]{3,24}$`.
@@ -198,7 +198,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - **Check-in**: hoja/carrusel con hasta 3 músculos fatigados; predicho %; "Cuadra"/"No cuadra"; motivos + nota; fecha/hora; opción "todo recuperado".
 - **Progreso**: tarjetas métricas + sparklines; PRs por ejercicio y calculadora 1RM manual; nivel de fuerza (por patrón y global); predicción de siguiente sesión; consistencia semanal/mensual (heatmap/calendario); pasos (hoy/semana/historial/estado servicio); logros (grid, desbloqueados/bloqueados); historial de sesiones.
 - **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), exportación e importación de backup JSON, cuenta social, privacidad, licencias/créditos, versión.
-- **Social**: activar; registro/login email+contraseña o Google; verificación/recuperación; perfil (usuario, nombre, bio, foto); cerrar sesión; eliminar cuenta.
+- **Social**: activar; registro/login con email y contraseña; verificación/recuperación; perfil (usuario, nombre, bio, foto); cerrar sesión; eliminar cuenta.
 - **Licencias y créditos**: app GPL-3.0 + enlace al código fuente; dataset MIT; media © Gym visual con mención de inclusión; MuscleMapJS/MuscleMap MIT; Nunito OFL; librerías usadas.
 
 ### 9.3 Estados y calidad

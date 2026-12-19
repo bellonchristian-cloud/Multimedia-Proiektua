@@ -13,7 +13,6 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
-import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
@@ -108,12 +107,6 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
             this.email = email.trim()
             this.password = password
         }
-    }
-
-    override suspend fun signInWithGoogle() {
-        // Abre el navegador del sistema con el flujo OAuth de Supabase;
-        // la sesión se completa en MainActivity.handleAuthDeepLink mediante handleDeeplinks.
-        requireClient().auth.signInWith(Google, AUTH_REDIRECT_URL)
     }
 
     override suspend fun signOut() {

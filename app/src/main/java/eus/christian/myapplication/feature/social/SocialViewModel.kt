@@ -148,19 +148,6 @@ class SocialViewModel @Inject constructor(
         _state.update { it.copy(error = null, info = null) }
     }
 
-    fun signInWithGoogle() {
-        _state.update { it.copy(busy = true, error = null, info = null) }
-        viewModelScope.launch {
-            runCatching { repository.signInWithGoogle() }
-                .onFailure { error ->
-                    _state.update { it.copy(busy = false, error = error.message ?: "No se pudo iniciar sesión con Google") }
-                }
-                .onSuccess {
-                    _state.update { it.copy(busy = false, info = "Completa el inicio de sesión con Google en el navegador") }
-                }
-        }
-    }
-
     fun signIn(email: String, password: String) {
         if (email.isBlank() || password.length < 6) {
             _state.update { it.copy(error = "Introduce un email válido y una contraseña de al menos 6 caracteres") }

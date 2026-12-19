@@ -159,20 +159,6 @@ fun SocialScreen(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                PillButton(
-                    text = stringResource(R.string.social_google),
-                    onClick = { viewModel.signInWithGoogle() },
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.social_or_email),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textTertiary,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },

@@ -16,7 +16,6 @@ interface SocialRepository {
     suspend fun awaitInitialization()
     suspend fun signUp(email: String, password: String, username: String, displayName: String): Boolean
     suspend fun signIn(email: String, password: String)
-    suspend fun signInWithGoogle()
     suspend fun signOut()
     suspend fun resetPassword(email: String)
     suspend fun loadProfile(): SocialProfile?
