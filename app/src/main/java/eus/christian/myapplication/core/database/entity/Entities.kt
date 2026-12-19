@@ -15,6 +15,7 @@ import eus.christian.myapplication.domain.model.ProgressionMode
 import eus.christian.myapplication.domain.model.ScheduleType
 import eus.christian.myapplication.domain.model.SessionStatus
 import eus.christian.myapplication.domain.model.SessionType
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepSource
@@ -353,6 +354,7 @@ data class WorkoutSessionEntity(
     val startedAt: Instant? = null,
     val finishedAt: Instant? = null,
     val status: SessionStatus = SessionStatus.IN_PROGRESS,
+    val isLight: Boolean = false,
     val notes: String? = null,
     val localDate: LocalDate,
     val createdAt: Instant,
@@ -410,6 +412,8 @@ data class SessionSetEntity(
     val isWarmup: Boolean = false,
     val isExtraAdded: Boolean = false,
     val isPerSide: Boolean = false,
+    val setType: SetType = SetType.EFFECTIVE,
+    val restSec: Int? = null,
 )
 
 @Entity(

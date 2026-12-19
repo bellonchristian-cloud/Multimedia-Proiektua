@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.AppDatabase
@@ -17,6 +20,7 @@ import eus.christian.myapplication.data.repository.WorkoutRepositoryImpl
 import eus.christian.myapplication.domain.model.ScheduleType
 import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.StepType
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.feature.workout.WorkoutScreen
 import eus.christian.myapplication.feature.workout.WorkoutViewModel
 import java.time.Instant
@@ -110,6 +114,7 @@ class ComposeWorkoutUiTest {
             clock = clock,
             profileDao = database.profileDao(),
             publicStatsSyncManager = publicStats,
+            taxonomy = Taxonomy(context),
             context = context,
         )
 
@@ -124,7 +129,8 @@ class ComposeWorkoutUiTest {
             viewModel.state.value.detail != null
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Pecho").assertExists()
+        composeRule.onNodeWithText("barbell bench press").assertExists()
+        composeRule.onNodeWithText("EN CURSO").assertExists()
 
         val session = viewModel.state.value.detail!!.session
         assertEquals(eus.christian.myapplication.domain.model.SessionStatus.IN_PROGRESS, session.status)
@@ -144,5 +150,22 @@ class ComposeWorkoutUiTest {
         assertEquals(8, log?.reps)
         assertEquals(2, log?.rir)
         assertTrue(viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true)
+
+        composeRule.onAllNodesWithContentDescription("Opciones de la serie")[0].performClick()
+        composeRule.waitUntilIdle { composeRule.onAllNodesWithContentDescription("Opciones de la serie").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tipo de serie").assertExists()
+        composeRule.onNodeWithText("Al fallo").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Listo").performScrollTo().performClick()
+        composeRule.waitUntilIdle {
+            viewModel.state.value.detail!!.exercises.single().sets.first().set.setType == SetType.FAILURE
+        }
+
+        composeRule.onNodeWithContentDescription("Lista de ejercicios").performClick()
+        composeRule.waitUntilIdle { composeRule.onAllNodesWithText("Este entreno").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Sesión ligera").performScrollTo().performClick()
+        composeRule.waitUntilIdle { viewModel.state.value.detail?.session?.isLight == true }
     }
 }

@@ -5,7 +5,11 @@ import eus.christian.myapplication.core.database.entity.ScheduledOccurrenceEntit
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
+import eus.christian.myapplication.domain.model.ExerciseChoice
+import eus.christian.myapplication.domain.model.LastPerformanceSet
 import eus.christian.myapplication.domain.model.SessionDetail
+import eus.christian.myapplication.domain.model.SessionVolumeComparison
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.SkipReason
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +21,26 @@ interface WorkoutRepository {
     suspend fun startOrResumeSession(occurrenceId: String, today: LocalDate): String?
     suspend fun getActiveSession(): WorkoutSessionEntity?
     suspend fun getSessionDetail(sessionId: String): SessionDetail?
-    suspend fun logSet(setId: String, weightKg: Double?, reps: Int?, rir: Int?, completed: Boolean, now: java.time.Instant)
+    suspend fun logSet(
+        setId: String,
+        weightKg: Double?,
+        reps: Int?,
+        rir: Int?,
+        completed: Boolean,
+        now: java.time.Instant,
+        notes: String? = null,
+    )
+    suspend fun updateSetType(setId: String, setType: SetType, restSec: Int?)
+    suspend fun updateSetNotes(setId: String, notes: String?)
+    suspend fun updateExerciseOrder(sessionId: String, orderedExerciseIds: List<String>)
+    suspend fun addExerciseToSession(sessionId: String, exerciseId: String): String?
+    suspend fun removeSessionExercise(sessionExerciseId: String)
+    suspend fun swapSessionExercise(sessionExerciseId: String, newExerciseId: String): Boolean
+    suspend fun setSessionLight(sessionId: String, isLight: Boolean, now: java.time.Instant)
+    suspend fun searchExercises(query: String, lang: String, limit: Int = 40): List<ExerciseChoice>
+    suspend fun getExerciseChoice(exerciseId: String, lang: String): ExerciseChoice?
+    suspend fun getLastExercisePerformance(exerciseId: String): List<LastPerformanceSet>
+    suspend fun getSessionVolumeComparison(sessionId: String): SessionVolumeComparison
     suspend fun addExtraSet(sessionExerciseId: String): String?
     suspend fun deleteSessionSet(setId: String)
     suspend fun finishSession(sessionId: String, today: LocalDate, now: java.time.Instant)

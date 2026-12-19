@@ -102,6 +102,9 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSessionExercises(exercises: List<SessionExerciseEntity>)
 
+    @Update
+    suspend fun updateSessionExercises(exercises: List<SessionExerciseEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSessionSets(sets: List<SessionSetEntity>)
 
@@ -242,7 +245,25 @@ interface WorkoutDao {
     @Query("DELETE FROM session_exercises WHERE id = :sessionExerciseId")
     suspend fun deleteSessionExercise(sessionExerciseId: String)
 
-    @Query("UPDATE session_sets SET repMin = :repMin, repMax = :repMax, targetWeightKg = :targetWeightKg, targetRir = :targetRir, isWarmup = :isWarmup WHERE id = :setId")
+    @Query("DELETE FROM set_logs WHERE sessionSetId IN (SELECT id FROM session_sets WHERE sessionExerciseId = :sessionExerciseId)")
+    suspend fun deleteSetLogsForExercise(sessionExerciseId: String)
+
+    @Query("SELECT * FROM workout_sessions WHERE planSessionId = :planSessionId AND status = 'COMPLETED' AND id != :excludeSessionId ORDER BY finishedAt DESC LIMIT 1")
+    suspend fun getPreviousCompletedSession(planSessionId: String, excludeSessionId: String): WorkoutSessionEntity?
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.id = :sessionId
+        """,
+    )
+    suspend fun volumeKgForSession(sessionId: String): Double
+
+    @Query("UPDATE session_sets SET repMin = :repMin, repMax = :repMax, targetWeightKg = :targetWeightKg, targetRir = :targetRir, isWarmup = :isWarmup, setType = :setType, restSec = :restSec WHERE id = :setId")
     suspend fun updateSessionSet(
         setId: String,
         repMin: Int,
@@ -250,5 +271,7 @@ interface WorkoutDao {
         targetWeightKg: Double?,
         targetRir: Int?,
         isWarmup: Boolean,
+        setType: String,
+        restSec: Int?,
     )
 }

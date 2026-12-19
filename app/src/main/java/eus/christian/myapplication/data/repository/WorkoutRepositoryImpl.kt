@@ -18,6 +18,10 @@ import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.PrCalculator
 import eus.christian.myapplication.domain.model.CardioType
+import eus.christian.myapplication.domain.model.ExerciseChoice
+import eus.christian.myapplication.domain.model.LastPerformanceSet
+import eus.christian.myapplication.domain.model.SessionVolumeComparison
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.PrType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.OccurrenceStatus
@@ -307,6 +311,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         rir: Int?,
         completed: Boolean,
         now: Instant,
+        notes: String?,
     ) {
         val existing = workoutDao.getSetLog(setId)
         val updated = (existing ?: SetLogEntity(id = UUID.randomUUID().toString(), sessionSetId = setId)).copy(
@@ -315,11 +320,162 @@ class WorkoutRepositoryImpl @Inject constructor(
             rir = rir,
             completed = completed,
             completedAt = if (completed) (existing?.completedAt ?: now) else null,
+            notes = if (notes != null) notes.trim().takeIf { it.isNotEmpty() } else existing?.notes,
         )
         workoutDao.upsertSetLogs(listOf(updated))
         if (completed) {
             recordPrIfNeeded(setId, updated)
         }
+    }
+
+    override suspend fun updateSetType(setId: String, setType: SetType, restSec: Int?) {
+        val set = workoutDao.getSessionSet(setId) ?: return
+        workoutDao.updateSessionSet(
+            setId = setId,
+            repMin = set.repMin,
+            repMax = set.repMax,
+            targetWeightKg = set.targetWeightKg,
+            targetRir = set.targetRir,
+            isWarmup = setType == SetType.WARMUP,
+            setType = setType.name,
+            restSec = restSec,
+        )
+    }
+
+    override suspend fun updateSetNotes(setId: String, notes: String?) {
+        val existing = workoutDao.getSetLog(setId)
+        val normalized = notes?.trim()?.takeIf { it.isNotEmpty() }
+        val updated = (existing ?: SetLogEntity(
+            id = UUID.randomUUID().toString(),
+            sessionSetId = setId,
+            completed = false,
+        )).copy(notes = normalized)
+        workoutDao.upsertSetLogs(listOf(updated))
+    }
+
+    override suspend fun updateExerciseOrder(sessionId: String, orderedExerciseIds: List<String>) {
+        val current = workoutDao.getSessionExercises(sessionId)
+        val byId = current.associateBy { it.id }
+        val reordered = orderedExerciseIds.mapIndexedNotNull { index, id ->
+            byId[id]?.copy(orderIndex = index)
+        }
+        if (reordered.isNotEmpty()) {
+            val missing = current.filter { it.id !in orderedExerciseIds }
+                .mapIndexed { i, item -> item.copy(orderIndex = reordered.size + i) }
+            workoutDao.updateSessionExercises(reordered + missing)
+        }
+    }
+
+    override suspend fun addExerciseToSession(sessionId: String, exerciseId: String): String? =
+        database.withTransaction {
+            val exercise = exerciseDao.getById(exerciseId) ?: return@withTransaction null
+            val session = workoutDao.getSessionById(sessionId) ?: return@withTransaction null
+            val existing = workoutDao.getSessionExercises(sessionId)
+            val name = exerciseDao.getTranslations(exerciseId).firstOrNull { it.lang == "es" }?.name
+                ?: exercise.nameOriginal
+            val id = UUID.randomUUID().toString()
+            workoutDao.upsertSessionExercises(
+                listOf(
+                    SessionExerciseEntity(
+                        id = id,
+                        workoutSessionId = sessionId,
+                        exerciseId = exerciseId,
+                        nameSnapshot = name,
+                        orderIndex = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1,
+                        restSec = 120,
+                        notes = null,
+                    ),
+                ),
+            )
+            val sets = (0 until 3).map { index ->
+                SessionSetEntity(
+                    id = UUID.randomUUID().toString(),
+                    sessionExerciseId = id,
+                    setIndex = index,
+                    repMin = 8,
+                    repMax = 12,
+                    targetRir = 2,
+                )
+            }
+            workoutDao.upsertSessionSets(sets)
+            session.id
+            id
+        }
+
+    override suspend fun removeSessionExercise(sessionExerciseId: String) {
+        workoutDao.deleteSessionExercise(sessionExerciseId)
+    }
+
+    override suspend fun swapSessionExercise(sessionExerciseId: String, newExerciseId: String): Boolean =
+        database.withTransaction {
+            val current = workoutDao.getSessionExercise(sessionExerciseId) ?: return@withTransaction false
+            val exercise = exerciseDao.getById(newExerciseId) ?: return@withTransaction false
+            val name = exerciseDao.getTranslations(newExerciseId).firstOrNull { it.lang == "es" }?.name
+                ?: exercise.nameOriginal
+            workoutDao.deleteSetLogsForExercise(sessionExerciseId)
+            workoutDao.updateSessionExercises(
+                listOf(current.copy(exerciseId = newExerciseId, nameSnapshot = name)),
+            )
+            true
+        }
+
+    override suspend fun setSessionLight(sessionId: String, isLight: Boolean, now: Instant) {
+        val session = workoutDao.getSessionById(sessionId) ?: return
+        workoutDao.updateSession(session.copy(isLight = isLight, updatedAt = now))
+    }
+
+    override suspend fun searchExercises(query: String, lang: String, limit: Int): List<ExerciseChoice> =
+        exerciseDao.search(query = query, lang = lang, limit = limit)
+            .map { row ->
+                ExerciseChoice(
+                    id = row.exercise.id,
+                    name = row.displayName ?: row.exercise.nameOriginal,
+                    imageAsset = row.exercise.imageAsset,
+                    gifAsset = row.exercise.gifAsset,
+                    target = row.exercise.target,
+                    primaryMuscleId = row.primaryMuscleId,
+                )
+            }
+
+    override suspend fun getExerciseChoice(exerciseId: String, lang: String): ExerciseChoice? {
+        val exercise = exerciseDao.getById(exerciseId) ?: return null
+        val name = exerciseDao.getTranslations(exerciseId).firstOrNull { it.lang == lang }?.name
+            ?: exerciseDao.getTranslations(exerciseId).firstOrNull { it.lang == "es" }?.name
+            ?: exercise.nameOriginal
+        val primary = exerciseDao.getMuscles(exerciseId).firstOrNull { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }?.muscleId
+        return ExerciseChoice(
+            id = exercise.id,
+            name = name,
+            imageAsset = exercise.imageAsset,
+            gifAsset = exercise.gifAsset,
+            target = exercise.target,
+            primaryMuscleId = primary,
+        )
+    }
+
+    override suspend fun getLastExercisePerformance(exerciseId: String): List<LastPerformanceSet> {
+        val rows = workoutDao.getRecentCompletedSetsForExercise(exerciseId)
+        val lastSessionId = rows.firstOrNull()?.sessionId ?: return emptyList()
+        return rows.filter { it.sessionId == lastSessionId }
+            .filter { !it.isWarmup }
+            .asReversed()
+            .map { LastPerformanceSet(weightKg = it.weightKg, reps = it.reps, rir = it.rir) }
+    }
+
+    override suspend fun getSessionVolumeComparison(sessionId: String): SessionVolumeComparison {
+        val session = workoutDao.getSessionById(sessionId)
+        val current = workoutDao.volumeKgForSession(sessionId)
+        val planSessionId = session?.planSessionId
+        val previous = if (planSessionId != null) {
+            workoutDao.getPreviousCompletedSession(planSessionId, sessionId)
+        } else {
+            null
+        }
+        return SessionVolumeComparison(
+            currentKg = current,
+            previousKg = previous?.let { workoutDao.volumeKgForSession(it.id) },
+            previousDate = previous?.localDate,
+        )
     }
 
     private suspend fun recordPrIfNeeded(setId: String, log: SetLogEntity) {

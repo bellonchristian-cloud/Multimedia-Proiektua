@@ -26,6 +26,8 @@ enum class SkipReason { ILLNESS, FATIGUE, WORK_TRAVEL, LACK_OF_TIME, MOTIVATION,
 
 enum class SessionStatus { IN_PROGRESS, COMPLETED, DISCARDED }
 
+enum class SetType { EFFECTIVE, WARMUP, DROP, FAILURE, REST_PAUSE, CLUSTER }
+
 enum class CardioType {
     RUNNING,
     WALKING,

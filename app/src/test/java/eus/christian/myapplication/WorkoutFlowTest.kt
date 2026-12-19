@@ -15,12 +15,14 @@ import eus.christian.myapplication.domain.model.SessionStatus
 import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
+import eus.christian.myapplication.domain.model.SetType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,6 +163,111 @@ class WorkoutFlowTest {
         assertEquals(1, day1Occurrences.size)
         assertEquals(StepType.REST, day1Occurrences.single().stepType)
         assertEquals(OccurrenceStatus.REST, day1Occurrences.single().status)
+    }
+
+
+    @Test
+    fun sessionOverhaulRenamesReorderSwapAndLightSession() = runBlocking {
+        seedExercise()
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "ex2",
+                    nameOriginal = "barbell row",
+                    category = "back",
+                    bodyPart = "back",
+                    equipment = "barbell",
+                    target = "lats",
+                ),
+            ),
+        )
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val sessionRunId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val detail = workouts.getSessionDetail(sessionRunId)!!
+        val firstExercise = detail.exercises.single()
+        val firstSet = firstExercise.sets.first().set
+
+        workouts.logSet(firstSet.id, 60.0, 8, 2, completed = true, now = clock.now(), notes = "Agarre firme")
+        workouts.updateSetType(firstSet.id, SetType.WARMUP, restSec = 90)
+        var updated = workouts.getSessionDetail(sessionRunId)!!
+        val warmupSet = updated.exercises.single().sets.first()
+        assertEquals(SetType.WARMUP, warmupSet.set.setType)
+        assertEquals(true, warmupSet.set.isWarmup)
+        assertEquals(90, warmupSet.set.restSec)
+        assertEquals("Agarre firme", warmupSet.log?.notes)
+
+        workouts.updateSetType(firstSet.id, SetType.FAILURE, restSec = null)
+        updated = workouts.getSessionDetail(sessionRunId)!!
+        assertFalse(updated.exercises.single().sets.first().set.isWarmup)
+        assertEquals(SetType.FAILURE, updated.exercises.single().sets.first().set.setType)
+
+        val addedId = workouts.addExerciseToSession(sessionRunId, "ex2")!!
+        updated = workouts.getSessionDetail(sessionRunId)!!
+        assertEquals(2, updated.exercises.size)
+        assertEquals("barbell row", updated.exercises.first { it.exercise.id == addedId }.displayName)
+        assertEquals(3, updated.exercises.first { it.exercise.id == addedId }.sets.size)
+
+        val exerciseIds = updated.exercises.map { it.exercise.id }
+        workouts.updateExerciseOrder(sessionRunId, exerciseIds.reversed())
+        assertEquals(exerciseIds.reversed(), workouts.getSessionDetail(sessionRunId)!!.exercises.map { it.exercise.id })
+
+        val addedSessionExercise = updated.exercises.first { it.exercise.id == addedId }
+        val addedSetId = addedSessionExercise.sets.first().set.id
+        workouts.logSet(addedSetId, 50.0, 10, 1, completed = true, now = clock.now())
+        assertNotNull(database.workoutDao().getSetLog(addedSetId))
+        assertTrue(workouts.swapSessionExercise(addedSessionExercise.exercise.id, "ex1"))
+        val swapped = workouts.getSessionDetail(sessionRunId)!!.exercises.first { it.exercise.id == addedSessionExercise.exercise.id }
+        assertEquals("ex1", swapped.exercise.exerciseId)
+        assertTrue(swapped.sets.all { it.log == null })
+
+        workouts.setSessionLight(sessionRunId, true, clock.now())
+        assertTrue(workouts.getSessionDetail(sessionRunId)!!.session.isLight)
+
+        val comparisons = workouts.searchExercises("row", "es", 10)
+        assertTrue(comparisons.any { it.id == "ex2" })
+        val choice = workouts.getExerciseChoice("ex2", "es")
+        assertEquals("barbell row", choice?.name)
+        workouts.finishSession(sessionRunId, clock.today(), clock.now())
+        val history = workouts.getLastExercisePerformance("ex1")
+        assertTrue(history.isNotEmpty())
+    }
+
+    @Test
+    fun volumeComparisonUsesPreviousCompletedSessionOfSamePlanSession() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "ex1")
+        plans.updateSet(
+            plans.getPlanSets(planExerciseId).first().copy(repMin = 8, repMax = 8, targetWeightKg = 60.0),
+        )
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setScheduleDay(planId, 6, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+
+        val friday = clock.today()
+        val fridayOccurrence = workouts.ensureSchedule(friday).single()
+        val fridayRun = workouts.startOrResumeSession(fridayOccurrence.id, friday)!!
+        val fridaySet = workouts.getSessionDetail(fridayRun)!!.exercises.single().sets.first().set
+        workouts.logSet(fridaySet.id, 60.0, 8, 2, completed = true, now = clock.now())
+        workouts.finishSession(fridayRun, friday, clock.now())
+
+        clock.instant = clock.instant.plusSeconds(24 * 3600)
+        val saturday = clock.today()
+        val saturdayOccurrence = workouts.ensureSchedule(saturday).single()
+        val saturdayRun = workouts.startOrResumeSession(saturdayOccurrence.id, saturday)!!
+        val saturdaySet = workouts.getSessionDetail(saturdayRun)!!.exercises.single().sets.first().set
+        workouts.logSet(saturdaySet.id, 70.0, 8, 2, completed = true, now = clock.now())
+        val comparison = workouts.getSessionVolumeComparison(saturdayRun)
+        assertEquals(560.0, comparison.currentKg, 0.001)
+        assertEquals(480.0, comparison.previousKg!!, 0.001)
+        assertEquals(friday, comparison.previousDate)
     }
 
     @Test

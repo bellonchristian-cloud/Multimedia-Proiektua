@@ -13,6 +13,7 @@ import eus.christian.myapplication.domain.model.ProgressionMode
 import eus.christian.myapplication.domain.model.ScheduleType
 import eus.christian.myapplication.domain.model.SessionStatus
 import eus.christian.myapplication.domain.model.SessionType
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepSource
@@ -78,6 +79,9 @@ class Converters {
 
     @TypeConverter fun sessionStatusToString(v: SessionStatus?): String? = v?.name
     @TypeConverter fun stringToSessionStatus(v: String?): SessionStatus? = v?.let { runCatching { SessionStatus.valueOf(it) }.getOrNull() }
+
+    @TypeConverter fun setTypeToString(v: SetType?): String? = v?.name
+    @TypeConverter fun stringToSetType(v: String?): SetType? = v?.let { runCatching { SetType.valueOf(it) }.getOrNull() }
 
     @TypeConverter fun cardioTypeToString(v: CardioType?): String? = v?.name
     @TypeConverter fun stringToCardioType(v: String?): CardioType? = v?.let { runCatching { CardioType.valueOf(it) }.getOrNull() }

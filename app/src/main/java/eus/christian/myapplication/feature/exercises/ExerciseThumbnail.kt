@@ -2,6 +2,7 @@ package eus.christian.myapplication.feature.exercises
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -18,13 +19,12 @@ import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 @Composable
 fun ExerciseThumbnail(
     imageAsset: String,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.size(56.dp),
 ) {
     val colors = LocalExtendedColors.current
     val context = LocalContext.current
     Box(
         modifier = modifier
-            .size(56.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.mutedFill),
         contentAlignment = Alignment.Center,
@@ -34,7 +34,7 @@ fun ExerciseThumbnail(
                 model = "file:///android_asset/$imageAsset",
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             Text("H", color = colors.textTertiary)

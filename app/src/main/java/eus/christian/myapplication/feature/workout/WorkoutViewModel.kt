@@ -13,15 +13,24 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import eus.christian.myapplication.core.database.dao.ProfileDao
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
-import eus.christian.myapplication.domain.engine.CycleEngine
+import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.data.PublicStatsSyncManager
+import eus.christian.myapplication.domain.engine.CycleEngine
 import eus.christian.myapplication.domain.model.CardioType
+import eus.christian.myapplication.domain.model.ExerciseChoice
 import eus.christian.myapplication.domain.model.Intensity
+import eus.christian.myapplication.domain.model.LastPerformanceSet
+import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.SessionDetail
+import eus.christian.myapplication.domain.model.SessionStatus
+import eus.christian.myapplication.domain.model.SessionVolumeComparison
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.WorkoutRepository
 import eus.christian.myapplication.service.SessionReminderWorker
 import eus.christian.myapplication.service.WorkoutTimerService
+import java.time.Duration
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,9 +45,17 @@ import kotlin.math.roundToInt
 data class WorkoutUiState(
     val loading: Boolean = true,
     val detail: SessionDetail? = null,
+    val selectedExerciseId: String? = null,
     val restRunning: Boolean = false,
     val restRemainingSec: Int = 0,
     val restTotalSec: Int = 0,
+    val paused: Boolean = false,
+    val elapsedSec: Long = 0,
+    val exerciseInfo: Map<String, ExerciseChoice> = emptyMap(),
+    val lastPerformance: Map<String, List<LastPerformanceSet>> = emptyMap(),
+    val exerciseChoices: List<ExerciseChoice> = emptyList(),
+    val exerciseSearchLoading: Boolean = false,
+    val comparison: SessionVolumeComparison? = null,
     val error: String? = null,
 )
 
@@ -49,11 +66,15 @@ class WorkoutViewModel @Inject constructor(
     private val clock: AppClock,
     private val profileDao: ProfileDao,
     private val publicStatsSyncManager: PublicStatsSyncManager,
+    private val taxonomy: Taxonomy,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _state = MutableStateFlow(WorkoutUiState())
     val state: StateFlow<WorkoutUiState> = _state.asStateFlow()
     private var restJob: Job? = null
+    private var elapsedJob: Job? = null
+    private var pausedAtMs: Long? = null
+    private var pausedTotalMs: Long = 0L
 
     init {
         loadOrStart()
@@ -68,7 +89,7 @@ class WorkoutViewModel @Inject constructor(
                 var active = workoutRepository.getActiveSession()
                 if (active == null) {
                     val planned = workoutRepository.getTodayOccurrences(today)
-                        .firstOrNull { it.stepType != eus.christian.myapplication.domain.model.StepType.REST && it.status == eus.christian.myapplication.domain.model.OccurrenceStatus.PLANNED }
+                        .firstOrNull { it.stepType != StepType.REST && it.status == OccurrenceStatus.PLANNED }
                     if (planned != null) {
                         val newId = workoutRepository.startOrResumeSession(planned.id, today)
                         if (newId != null) active = workoutRepository.getActiveSession()
@@ -84,8 +105,19 @@ class WorkoutViewModel @Inject constructor(
                     WorkoutTimerService.stop(context)
                 }
                 SessionReminderWorker.cancelNotification(context)
+                pausedAtMs = null
+                pausedTotalMs = 0L
                 val detail = workoutRepository.getSessionDetail(active.id)
-                _state.value = WorkoutUiState(loading = false, detail = detail)
+                val firstExerciseId = detail?.exercises?.firstOrNull()?.exercise?.id
+                _state.value = WorkoutUiState(
+                    loading = false,
+                    detail = detail,
+                    selectedExerciseId = firstExerciseId,
+                    elapsedSec = elapsedSeconds(active.startedAt?.toEpochMilli()),
+                )
+                ensureExerciseMetadata(detail)
+                loadComparison(active.id)
+                startElapsedTicker()
                 val savedRest = preferences.readActiveRest()
                 if (savedRest != null && savedRest.first == active.id && savedRest.second > System.currentTimeMillis()) {
                     val remaining = ((savedRest.second - System.currentTimeMillis() + 999) / 1000).toInt().coerceAtLeast(1)
@@ -99,10 +131,147 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshDetail() {
+    private fun elapsedSeconds(startedAtMs: Long?): Long {
+        val start = startedAtMs ?: return _state.value.elapsedSec
+        val now = pausedAtMs ?: System.currentTimeMillis()
+        return ((now - start - pausedTotalMs) / 1000L).coerceAtLeast(0)
+    }
+
+    private fun startElapsedTicker() {
+        elapsedJob?.cancel()
+        elapsedJob = viewModelScope.launch {
+            while (true) {
+                val session = _state.value.detail?.session ?: break
+                if (!_state.value.paused) {
+                    _state.update { it.copy(elapsedSec = elapsedSeconds(session.startedAt?.toEpochMilli())) }
+                }
+                delay(500)
+            }
+        }
+    }
+
+    fun togglePause() {
+        val session = _state.value.detail?.session ?: return
+        val nowMs = System.currentTimeMillis()
+        val paused = !_state.value.paused
+        if (paused) {
+            pausedAtMs = nowMs
+        } else {
+            pausedAtMs?.let { pausedTotalMs += (nowMs - it).coerceAtLeast(0) }
+            pausedAtMs = null
+        }
+        _state.update {
+            it.copy(paused = paused, elapsedSec = elapsedSeconds(session.startedAt?.toEpochMilli()))
+        }
+    }
+
+    private suspend fun ensureExerciseMetadata(detail: SessionDetail?) {
+        val exercises = detail?.exercises.orEmpty()
+        val known = _state.value.exerciseInfo
+        val missing = exercises.map { it.exercise.exerciseId }.distinct().filter { it !in known }
+        if (missing.isEmpty()) return
+        val info = missing.associateWith { id ->
+            runCatching { workoutRepository.getExerciseChoice(id, "es") }.getOrNull()
+        }.filterValues { it != null }.mapValues { it.value!! }
+        val last = missing.associateWith { id ->
+            runCatching { workoutRepository.getLastExercisePerformance(id) }.getOrDefault(emptyList())
+        }
+        _state.update {
+            it.copy(
+                exerciseInfo = it.exerciseInfo + info,
+                lastPerformance = it.lastPerformance + last,
+            )
+        }
+    }
+
+    private fun loadComparison(sessionId: String) {
+        viewModelScope.launch {
+            runCatching { workoutRepository.getSessionVolumeComparison(sessionId) }
+                .onSuccess { comparison -> _state.update { it.copy(comparison = comparison) } }
+        }
+    }
+
+    private suspend fun refreshDetail(selectExerciseId: String? = null) {
         val sessionId = _state.value.detail?.session?.id ?: return
         val detail = workoutRepository.getSessionDetail(sessionId)
-        _state.update { it.copy(detail = detail) }
+        ensureExerciseMetadata(detail)
+        val currentSelection = selectExerciseId ?: _state.value.selectedExerciseId
+        val validSelection = detail?.exercises?.firstOrNull { it.exercise.id == currentSelection }?.exercise?.id
+            ?: detail?.exercises?.firstOrNull()?.exercise?.id
+        _state.update { it.copy(detail = detail, selectedExerciseId = validSelection) }
+        loadComparison(sessionId)
+    }
+
+    fun selectExercise(sessionExerciseId: String) {
+        if (_state.value.detail?.exercises?.any { it.exercise.id == sessionExerciseId } != true) return
+        _state.update { it.copy(selectedExerciseId = sessionExerciseId) }
+    }
+
+    fun nextExercise() {
+        val exercises = _state.value.detail?.exercises.orEmpty()
+        if (exercises.isEmpty()) return
+        val index = exercises.indexOfFirst { it.exercise.id == _state.value.selectedExerciseId }
+        val next = exercises.getOrNull(index + 1) ?: return
+        _state.update { it.copy(selectedExerciseId = next.exercise.id) }
+    }
+
+    fun previousExercise() {
+        val exercises = _state.value.detail?.exercises.orEmpty()
+        if (exercises.isEmpty()) return
+        val index = exercises.indexOfFirst { it.exercise.id == _state.value.selectedExerciseId }
+        val prev = exercises.getOrNull(index - 1) ?: return
+        _state.update { it.copy(selectedExerciseId = prev.exercise.id) }
+    }
+
+    fun moveExercise(sessionExerciseId: String, delta: Int) {
+        val exercises = _state.value.detail?.exercises.orEmpty().map { it.exercise.id }
+        val index = exercises.indexOf(sessionExerciseId)
+        val target = index + delta
+        if (index < 0 || target !in exercises.indices) return
+        val reordered = exercises.toMutableList().apply {
+            val item = removeAt(index)
+            add(target, item)
+        }
+        viewModelScope.launch {
+            workoutRepository.updateExerciseOrder(_state.value.detail!!.session.id, reordered)
+            refreshDetail()
+        }
+    }
+
+    fun removeExercise(sessionExerciseId: String) {
+        viewModelScope.launch {
+            workoutRepository.removeSessionExercise(sessionExerciseId)
+            refreshDetail()
+        }
+    }
+
+    fun swapExercise(sessionExerciseId: String, newExerciseId: String) {
+        viewModelScope.launch {
+            workoutRepository.swapSessionExercise(sessionExerciseId, newExerciseId)
+            _state.update {
+                it.copy(
+                    exerciseInfo = it.exerciseInfo - (it.detail?.exercises?.firstOrNull { ex -> ex.exercise.id == sessionExerciseId }?.exercise?.exerciseId ?: ""),
+                )
+            }
+            refreshDetail()
+        }
+    }
+
+    fun addExercise(exerciseId: String) {
+        viewModelScope.launch {
+            val sessionId = _state.value.detail?.session?.id ?: return@launch
+            val newId = workoutRepository.addExerciseToSession(sessionId, exerciseId)
+            refreshDetail(selectExerciseId = newId)
+        }
+    }
+
+    fun searchExercises(query: String, lang: String) {
+        _state.update { it.copy(exerciseSearchLoading = true) }
+        viewModelScope.launch {
+            val choices = runCatching { workoutRepository.searchExercises(query, lang, 40) }
+                .getOrDefault(emptyList())
+            _state.update { it.copy(exerciseChoices = choices, exerciseSearchLoading = false) }
+        }
     }
 
     fun completeSet(
@@ -111,13 +280,41 @@ class WorkoutViewModel @Inject constructor(
         reps: Int?,
         rir: Int?,
         restSec: Int,
+        notes: String? = null,
     ) {
         viewModelScope.launch {
             val sessionId = _state.value.detail?.session?.id ?: return@launch
-            workoutRepository.logSet(setId, weightKg, reps, rir, completed = true, now = clock.now())
+            workoutRepository.logSet(setId, weightKg, reps, rir, completed = true, now = clock.now(), notes = notes)
             refreshDetail()
             val effectiveRest = (restSec * cycleRestMultiplier()).roundToInt()
             if (effectiveRest > 0) startRest(sessionId, effectiveRest)
+        }
+    }
+
+    fun updateSetOptions(
+        setId: String,
+        setType: SetType,
+        restSec: Int?,
+        rir: Int?,
+        notes: String?,
+        weightKg: Double?,
+        reps: Int?,
+    ) {
+        viewModelScope.launch {
+            val existingLog = _state.value.detail?.exercises
+                ?.flatMap { it.sets }
+                ?.firstOrNull { it.set.id == setId }?.log
+            workoutRepository.updateSetType(setId, setType, restSec)
+            workoutRepository.logSet(
+                setId = setId,
+                weightKg = weightKg ?: existingLog?.weightKg,
+                reps = reps ?: existingLog?.reps,
+                rir = rir,
+                completed = existingLog?.completed == true,
+                now = clock.now(),
+                notes = notes,
+            )
+            refreshDetail()
         }
     }
 
@@ -144,6 +341,14 @@ class WorkoutViewModel @Inject constructor(
     fun deleteSet(setId: String) {
         viewModelScope.launch {
             workoutRepository.deleteSessionSet(setId)
+            refreshDetail()
+        }
+    }
+
+    fun toggleLightSession() {
+        viewModelScope.launch {
+            val session = _state.value.detail?.session ?: return@launch
+            workoutRepository.setSessionLight(session.id, !session.isLight, clock.now())
             refreshDetail()
         }
     }
@@ -179,6 +384,7 @@ class WorkoutViewModel @Inject constructor(
             workoutRepository.finishSession(session.id, clock.today(), clock.now())
             publicStatsSyncManager.triggerSessionFinishedSync()
             restJob?.cancel()
+            elapsedJob?.cancel()
             preferences.clearActiveRest()
             WorkoutTimerService.stop(context)
             SessionReminderWorker.cancelNotification(context)
@@ -191,6 +397,7 @@ class WorkoutViewModel @Inject constructor(
             val session = _state.value.detail?.session ?: return@launch
             workoutRepository.discardSession(session.id, session.occurrenceId, clock.now())
             restJob?.cancel()
+            elapsedJob?.cancel()
             preferences.clearActiveRest()
             WorkoutTimerService.stop(context)
             SessionReminderWorker.cancelNotification(context)
@@ -252,6 +459,9 @@ class WorkoutViewModel @Inject constructor(
         _state.update { it.copy(restRunning = false, restRemainingSec = 0, restTotalSec = 0) }
     }
 
+    fun muscleLabel(muscleId: String?, lang: String): String? =
+        muscleId?.let { taxonomy.muscleLabel(it, lang) }
+
     private suspend fun playRestFinishedFeedback() {
         if (preferences.soundEnabled.first()) {
             runCatching {
@@ -281,5 +491,6 @@ class WorkoutViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         restJob?.cancel()
+        elapsedJob?.cancel()
     }
 }
