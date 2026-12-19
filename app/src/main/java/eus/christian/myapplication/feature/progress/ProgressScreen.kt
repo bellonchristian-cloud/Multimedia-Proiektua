@@ -66,7 +66,6 @@ import eus.christian.myapplication.domain.engine.E1RmFormula
 import eus.christian.myapplication.domain.engine.LiftPattern
 import eus.christian.myapplication.domain.engine.PeriodConsistency
 import eus.christian.myapplication.domain.engine.PrCalculator
-import eus.christian.myapplication.domain.engine.PredictionConfidence
 import eus.christian.myapplication.domain.engine.StrengthLevel
 import eus.christian.myapplication.domain.model.PrType
 import eus.christian.myapplication.domain.model.Sex
@@ -146,8 +145,6 @@ fun ProgressDashboard(
 
         Spacer(Modifier.height(16.dp))
         ConsistencyCard(state, onDayClick = viewModel::openHistoryDay)
-        Spacer(Modifier.height(16.dp))
-        ProgressionCard(state)
         Spacer(Modifier.height(16.dp))
 
         if (state.muscleVolumes.isNotEmpty()) {
@@ -646,44 +643,6 @@ private fun ConsistencyCard(
     }
 }
 
-@Composable
-private fun ProgressionCard(state: ProgressUiState) {
-    val colors = LocalExtendedColors.current
-    EmberCard(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            SectionLabel(stringResource(R.string.progression_title))
-            Spacer(Modifier.height(8.dp))
-            if (state.suggestions.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.progression_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-            } else {
-                state.suggestions.forEach { item ->
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        Text(item.exerciseName, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        val weightText = item.weightKg?.let { "${it} kg" } ?: "—"
-                        Text(
-                            text = stringResource(R.string.progression_line, weightText, item.repsMin, item.repsMax),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                        )
-                        val details = buildList {
-                            add(stringResource(confidenceLabel(item.confidence)))
-                            if (!item.hasHistory) add(stringResource(R.string.progression_no_history))
-                            if (item.lightWarning) add(stringResource(R.string.progression_warning_light))
-                            else if (item.recoveryWarning) add(stringResource(R.string.progression_warning_recovery))
-                            if (item.cycleWarning) add(stringResource(R.string.progression_warning_cycle))
-                        }.joinToString(" · ")
-                        Text(details, style = MaterialTheme.typography.bodySmall, color = colors.accent)
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun adherenceText(period: PeriodConsistency?): String {
     val pct = period?.adherencePercent ?: return "—"
     return "${pct.roundToInt()} %"
@@ -908,12 +867,6 @@ private fun prTypeLabel(type: PrType): Int = when (type) {
     PrType.MAX_WEIGHT -> R.string.pr_type_weight
     PrType.MAX_E1RM -> R.string.pr_type_e1rm
     PrType.MAX_REPS -> R.string.pr_type_reps
-}
-
-private fun confidenceLabel(confidence: PredictionConfidence): Int = when (confidence) {
-    PredictionConfidence.HIGH -> R.string.progression_confidence_high
-    PredictionConfidence.MEDIUM -> R.string.progression_confidence_medium
-    PredictionConfidence.LOW -> R.string.progression_confidence_low
 }
 
 private fun patternLabel(pattern: LiftPattern): Int = when (pattern) {

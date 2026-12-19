@@ -130,7 +130,6 @@
     <string name="cycle_phase_pregnancy_first">Embarazo · primer trimestre</string>
     <string name="cycle_phase_pregnancy_second">Embarazo · segundo trimestre</string>
     <string name="cycle_phase_pregnancy_third">Embarazo · tercer trimestre</string>
-    <string name="progression_warning_cycle">Fase del ciclo: carga sugerida ajustada</string>
     <string name="progress_muscle_volume_title">Volumen por parte muscular</string>
     <string name="progress_muscle_volume_hint">Volumen acumulado ponderado según la dominancia de cada parte en el ejercicio.</string>
     <string name="progress_effective_sets_title">Series efectivas esta semana</string>
@@ -486,15 +485,6 @@
     <string name="consistency_month">Mes: %1$s</string>
     <string name="consistency_counts">Completadas %1$d · Justificadas %2$d · Injustificadas %3$d</string>
     <string name="consistency_month_summary">Mes: %1$d completadas de %2$d planificadas</string>
-    <string name="progression_title">Sugerencia próxima sesión</string>
-    <string name="progression_empty">No hay sesión planificada para hoy.</string>
-    <string name="progression_line">Peso: %1$s · Reps: %2$d–%3$d</string>
-    <string name="progression_no_history">Sin historial (objetivo del plan)</string>
-    <string name="progression_warning_light">Recuperación muy baja: sesión ligera sugerida</string>
-    <string name="progression_warning_recovery">Recuperación baja: mantén repeticiones</string>
-    <string name="progression_confidence_high">Confianza alta</string>
-    <string name="progression_confidence_medium">Confianza media</string>
-    <string name="progression_confidence_low">Confianza baja</string>
     <string name="prs_title">Records personales</string>
     <string name="prs_empty">Aún no hay PRs. Registra una serie para empezar.</string>
     <string name="pr_type_weight">Peso máx.</string>

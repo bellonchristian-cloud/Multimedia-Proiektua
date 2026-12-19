@@ -130,7 +130,6 @@
     <string name="cycle_phase_pregnancy_first">Haurdunaldia · lehen hiruhilekoa</string>
     <string name="cycle_phase_pregnancy_second">Haurdunaldia · bigarren hiruhilekoa</string>
     <string name="cycle_phase_pregnancy_third">Haurdunaldia · hirugarren hiruhilekoa</string>
-    <string name="progression_warning_cycle">Ziklo-fasea: karga gomendatua egokituta</string>
     <string name="progress_muscle_volume_title">Bolumena muskulu-zatiaren arabera</string>
     <string name="progress_muscle_volume_hint">Metatutako bolumena haztatuta, zati bakoitzaren nagusitasunaren arabera ariketa bakoitzean.</string>
     <string name="progress_effective_sets_title">Aste honetako serie eraginkorrak</string>
@@ -486,15 +485,6 @@
     <string name="consistency_month">Hilabetea: %1$s</string>
     <string name="consistency_counts">Osatuta %1$d · Justifikatuta %2$d · Justifikatu gabe %3$d</string>
     <string name="consistency_month_summary">Hilabetea: %1$d osatuta %2$d planifikatutatik</string>
-    <string name="progression_title">Hurrengo saioko iradokizuna</string>
-    <string name="progression_empty">Ez dago gaurko saiorik planifikatuta.</string>
-    <string name="progression_line">Pisua: %1$s · Errep.: %2$d–%3$d</string>
-    <string name="progression_no_history">Historikorik ez (planaren helburua)</string>
-    <string name="progression_warning_light">Berreskurapen oso baxua: saio arina gomendatzen da</string>
-    <string name="progression_warning_recovery">Berreskurapen baxua: mantendu errepikapenak</string>
-    <string name="progression_confidence_high">Konfiantza handia</string>
-    <string name="progression_confidence_medium">Konfiantza ertaina</string>
-    <string name="progression_confidence_low">Konfiantza baxua</string>
     <string name="prs_title">Errekor pertsonalak</string>
     <string name="prs_empty">Oraindik ez dago PRik. Erregistratu serie bat hasteko.</string>
     <string name="pr_type_weight">Pisu max.</string>
