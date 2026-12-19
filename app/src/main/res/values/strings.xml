@@ -133,6 +133,10 @@
     <string name="progression_warning_cycle">Fase del ciclo: carga sugerida ajustada</string>
     <string name="progress_muscle_volume_title">Volumen por parte muscular</string>
     <string name="progress_muscle_volume_hint">Volumen acumulado ponderado según la dominancia de cada parte en el ejercicio.</string>
+    <string name="progress_effective_sets_title">Series efectivas esta semana</string>
+    <string name="progress_effective_sets_hint">Series de trabajo completadas esta semana repartidas por músculo o parte; las indirectas se ponderan según su papel en cada ejercicio. Referencia orientativa: 12–20 series por grupo y semana, no un límite rígido.</string>
+    <string name="progress_effective_sets_split">%1$s directas · %2$s indirectas</string>
+    <string name="progress_effective_sets_value">%1$s series</string>
     <string name="settings_cycle_title">Ciclo y salud femenina</string>
     <string name="settings_cycle_intro">Ajusta recuperación, descanso y predicciones según tu fase del ciclo o embarazo. Es orientativo y no sustituye consejo médico.</string>
     <string name="cycle_enable">Activar seguimiento del ciclo</string>

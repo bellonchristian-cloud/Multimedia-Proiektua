@@ -118,6 +118,12 @@ class WorkoutFlowTest {
         // Verificar estado completado en la sesión
         val sessionEntity = database.workoutDao().getSessionById(sessionRunId)
         assertEquals(SessionStatus.COMPLETED, sessionEntity?.status)
+
+        val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val completedSets = database.workoutDao().getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
+        assertEquals(1, completedSets.size)
+        assertEquals("ex1", completedSets.single().exerciseId)
+        assertEquals(true, completedSets.single().isPerSide)
     }
 
     @Test

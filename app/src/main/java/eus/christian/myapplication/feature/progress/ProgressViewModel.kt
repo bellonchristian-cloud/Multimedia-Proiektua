@@ -23,6 +23,8 @@ import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.engine.MuscleEffectiveSetEngine
+import eus.christian.myapplication.domain.engine.MuscleSetShare
 import eus.christian.myapplication.domain.engine.MuscleVolumeEngine
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.engine.ConsistencyEngine
@@ -91,6 +93,13 @@ data class MuscleVolumeUi(
     val volumeKg: Double,
 )
 
+data class EffectiveSetUi(
+    val muscleId: String,
+    val totalSets: Double,
+    val directSets: Double,
+    val indirectSets: Double,
+)
+
 data class ProgressUiState(
     val loading: Boolean = true,
     val sessions: List<WorkoutSessionEntity> = emptyList(),
@@ -114,6 +123,7 @@ data class ProgressUiState(
     val totalSessions: Int = 0,
     val cycleState: CycleState? = null,
     val muscleVolumes: List<MuscleVolumeUi> = emptyList(),
+    val effectiveSets: List<EffectiveSetUi> = emptyList(),
 )
 
 @HiltViewModel
@@ -337,6 +347,47 @@ class ProgressViewModel @Inject constructor(
                 .take(12)
                 .map { MuscleVolumeUi(it.key, it.value) }
 
+            val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+            val weekSetRows = workoutDao.getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
+            val weekSharesByExercise = weekSetRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
+                val exercise = exerciseDao.getById(exerciseId)
+                if (exercise == null) {
+                    emptyMap()
+                } else {
+                    val activationContext = ExerciseActivationContext(
+                        nameOriginal = exercise.nameOriginal,
+                        target = exercise.target,
+                        muscleGroup = exercise.muscleGroup,
+                        equipment = exercise.equipment,
+                        category = exercise.category,
+                        bodyPart = exercise.bodyPart,
+                    )
+                    MuscleActivationEngine.parts(activationContext, exerciseDao.getMuscles(exerciseId))
+                        .associate { part ->
+                            part.muscleId to MuscleSetShare(part.stimulus, part.role)
+                        }
+                }
+            }
+            val effectiveSets = MuscleEffectiveSetEngine.aggregate(
+                sets = weekSetRows.map {
+                    MuscleEffectiveSetEngine.CompletedSet(
+                        exerciseId = it.exerciseId,
+                        isPerSide = it.isPerSide,
+                    )
+                },
+                sharesByExercise = weekSharesByExercise,
+            ).entries
+                .sortedByDescending { it.value.totalSets }
+                .take(15)
+                .map { (muscleId, totals) ->
+                    EffectiveSetUi(
+                        muscleId = muscleId,
+                        totalSets = totals.totalSets,
+                        directSets = totals.directSets,
+                        indirectSets = totals.indirectSets,
+                    )
+                }
+
             _state.update {
                 it.copy(
                     loading = false,
@@ -355,6 +406,7 @@ class ProgressViewModel @Inject constructor(
                     totalSessions = workoutDao.countSessionsWithStatus(SessionStatus.COMPLETED),
                     cycleState = cycleState,
                     muscleVolumes = muscleVolumes,
+                    effectiveSets = effectiveSets,
                 )
             }
         }

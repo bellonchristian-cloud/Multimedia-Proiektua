@@ -182,6 +182,56 @@ fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
             Spacer(Modifier.height(16.dp))
         }
 
+        if (state.effectiveSets.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.progress_effective_sets_title))
+            Spacer(Modifier.height(8.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.progress_effective_sets_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textTertiary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    state.effectiveSets.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = viewModel.muscleLabel(item.muscleId, lang),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.progress_effective_sets_split,
+                                        formatSetCount(item.directSets),
+                                        formatSetCount(item.indirectSets),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textTertiary,
+                                )
+                            }
+                            Text(
+                                text = stringResource(
+                                    R.string.progress_effective_sets_value,
+                                    formatSetCount(item.totalSets),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
         SectionLabel(stringResource(R.string.prs_title))
         Spacer(Modifier.height(8.dp))
         EmberCard(modifier = Modifier.fillMaxWidth()) {
@@ -823,6 +873,8 @@ private fun StrengthProfileDialog(
         },
     )
 }
+
+private fun formatSetCount(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
 
 private fun prTypeLabel(type: PrType): Int = when (type) {
     PrType.MAX_WEIGHT -> R.string.pr_type_weight

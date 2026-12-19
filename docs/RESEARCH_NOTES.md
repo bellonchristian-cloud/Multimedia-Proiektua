@@ -491,7 +491,8 @@
   - Idea futura respaldada por la evidencia: que el RIR objetivo/real y la carga relativa modulen la fatiga de forma algo más fina (con cargas bajas se justifica acercarse más al fallo; Refalo 2023), y opcionalmente registrar RPE de sesión/discomfort (Refalo 2025) como señal de check-in/deload.
 - `app/src/main/java/eus/christian/myapplication/feature/progress/ProgressViewModel.kt`, `core/database/dao/WorkoutDao.kt`, `ProgressScreen.kt`:
   - La tarjeta de volumen por parte muscular implementa la idea de volumen efectivo por músculo/parte y cuenta el trabajo indirecto ponderado, en línea con Schoenfeld 2016/2017/2019 y Tsartsapakis 2026.
-  - Mejora futura: mostrar también **series semanales efectivas por grupo/parte** (no solo kg) y avisos suaves de rendimientos decrecientes o de volumen alto, usando 12–20 series/semana como referencia orientativa, nunca como límite duro.
+  - **Series efectivas (2026-12-19)**: `MuscleEffectiveSetEngine` + `WorkoutDao.getCompletedWorkingSetRows` calculan series directas/indirectas ponderadas por parte para la semana local actual con las mismas participaciones que el volumen; el panel de Progreso muestra totales por parte y directas/indirectas, con referencia orientativa 12–20 series/semana (Pelland 2026).
+  - Mejora futura: añadir avisos suaves de rendimientos decrecientes o de volumen alto por grupo/parte, usando 12–20 series/semana como referencia orientativa, nunca como límite duro.
   - La revisión 2026 avisa de que músculos como tríceps/isquios pueden saturar antes que cuádriceps/bíceps; no asumir que más volumen siempre es mejor.
 - `app/src/main/java/eus/christian/myapplication/feature/exercises/ExerciseDetailViewModel.kt` y `ExerciseDetailScreen.kt`:
   - La UI muestra % de estímulo relativo y "Dominante"; revisar que el texto deje claro que es una **estimación de dominancia** del ejercicio, no una medición exacta.

@@ -133,6 +133,10 @@
     <string name="progression_warning_cycle">Ziklo-fasea: karga gomendatua egokituta</string>
     <string name="progress_muscle_volume_title">Bolumena muskulu-zatiaren arabera</string>
     <string name="progress_muscle_volume_hint">Metatutako bolumena haztatuta, zati bakoitzaren nagusitasunaren arabera ariketa bakoitzean.</string>
+    <string name="progress_effective_sets_title">Aste honetako serie eraginkorrak</string>
+    <string name="progress_effective_sets_hint">Aste honetan osatutako lan-serieak muskulu edo zati bakoitzaren arabera banatuta; zeharkakoak ariketa bakoitzean duten paperaren arabera haztatzen dira. Erreferentzia orientagarria: 12–20 serie talde eta aste bakoitzeko, ez muga zurruna.</string>
+    <string name="progress_effective_sets_split">%1$s zuzenak · %2$s zeharkakoak</string>
+    <string name="progress_effective_sets_value">%1$s serie</string>
     <string name="settings_cycle_title">Zikloa eta emakumeen osasuna</string>
     <string name="settings_cycle_intro">Egokitu berreskurapena, atsedena eta iragarpenak zure ziklo-fasaren edo haurdunaldiaren arabera. Orientagarria da eta ez du ordezkatzen mediku-aholkua.</string>
     <string name="cycle_enable">Gaitu zikloaren jarraipena</string>

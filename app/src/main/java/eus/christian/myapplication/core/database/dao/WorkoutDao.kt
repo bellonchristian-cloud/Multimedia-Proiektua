@@ -35,6 +35,11 @@ data class VolumeSetRow(
     val isPerSide: Boolean,
 )
 
+data class CompletedWorkingSetRow(
+    val exerciseId: String,
+    val isPerSide: Boolean,
+)
+
 @Dao
 interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -158,6 +163,20 @@ interface WorkoutDao {
         """,
     )
     suspend fun getVolumeSetRows(): List<VolumeSetRow>
+
+    @Query(
+        """
+        SELECT se.exerciseId AS exerciseId,
+               s.isPerSide AS isPerSide
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+          AND ws.localDate BETWEEN :from AND :to
+        """,
+    )
+    suspend fun getCompletedWorkingSetRows(from: LocalDate, to: LocalDate): List<CompletedWorkingSetRow>
 
     @Query(
         """
