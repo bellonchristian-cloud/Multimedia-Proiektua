@@ -60,8 +60,10 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,6 +152,7 @@ data class ProgressUiState(
     val historyDay: DayHistoryDetail? = null,
     val historyDayLoading: Boolean = false,
     val historyDayCanRepeat: Boolean = false,
+    val historyExercisePicker: HistoryExercisePickerState = HistoryExercisePickerState(),
 )
 
 @HiltViewModel
@@ -178,6 +181,7 @@ class ProgressViewModel @Inject constructor(
     private var occurrenceInputs: List<OccurrenceInput> = emptyList()
     private var selectedCalendarMonth: YearMonth? = null
     private var refreshJob: Job? = null
+    private var historyPickerSearchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -639,7 +643,81 @@ class ProgressViewModel @Inject constructor(
     }
 
     fun closeHistoryDay() {
-        _state.update { it.copy(historyDay = null, historyDayLoading = false) }
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = null
+        _state.update {
+            it.copy(
+                historyDay = null,
+                historyDayLoading = false,
+                historyExercisePicker = HistoryExercisePickerState(),
+            )
+        }
+    }
+
+    fun openHistoryExercisePicker() {
+        _state.update {
+            it.copy(
+                historyExercisePicker = HistoryExercisePickerState(
+                    visible = true,
+                    loading = true,
+                ),
+            )
+        }
+        searchHistoryExercisePicker("")
+    }
+
+    fun closeHistoryExercisePicker() {
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = null
+        _state.update { it.copy(historyExercisePicker = HistoryExercisePickerState()) }
+    }
+
+    fun searchHistoryExercisePicker(query: String) {
+        _state.update {
+            it.copy(
+                historyExercisePicker = it.historyExercisePicker.copy(
+                    query = query,
+                    loading = true,
+                ),
+            )
+        }
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = viewModelScope.launch {
+            if (query.isNotBlank()) delay(180)
+            val rows = try {
+                withContext(Dispatchers.Default) {
+                    workoutRepository.searchExercises(query, contentLang, 60)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _state.update { current ->
+                if (!current.historyExercisePicker.visible) {
+                    current
+                } else {
+                    current.copy(
+                        historyExercisePicker = current.historyExercisePicker.copy(
+                            rows = rows,
+                            loading = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun addHistoryLooseExercise(exerciseId: String, sessionName: String) {
+        val date = _state.value.historyDay?.date ?: return
+        closeHistoryExercisePicker()
+        viewModelScope.launch {
+            val created = workoutRepository.addLooseExercise(date, exerciseId, sessionName)
+            if (created != null) {
+                reloadHistoryDay()
+                refresh()
+            }
+        }
     }
 
     private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail {

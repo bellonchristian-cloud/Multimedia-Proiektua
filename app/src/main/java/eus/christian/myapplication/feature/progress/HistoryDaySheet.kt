@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +60,7 @@ import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.model.SessionSetData
 import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.feature.common.ConfirmDialog
+import eus.christian.myapplication.feature.exercises.ExerciseThumbnail
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -84,6 +88,8 @@ private data class HistoryValueEdit(
 fun HistoryDaySheet(
     day: DayHistoryDetail,
     canRepeat: Boolean,
+    canAddLooseSet: Boolean,
+    picker: HistoryExercisePickerState,
     locale: Locale,
     onDismiss: () -> Unit,
     onSaveExercise: (String, List<HistorySetEdit>, () -> Unit) -> Unit,
@@ -92,6 +98,10 @@ fun HistoryDaySheet(
     onRemoveExercise: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
     onRepeat: (String) -> Unit,
+    onOpenLoosePicker: () -> Unit,
+    onCloseLoosePicker: () -> Unit,
+    onSearchLoosePicker: (String) -> Unit,
+    onPickLooseExercise: (String) -> Unit,
 ) {
     var editingExerciseId by remember(day.date) { mutableStateOf<String?>(null) }
     var deleteSessionTarget by remember(day.date) { mutableStateOf<DayHistorySession?>(null) }
@@ -242,6 +252,14 @@ fun HistoryDaySheet(
                     Spacer(Modifier.height(8.dp))
                 }
             }
+            if (canAddLooseSet) {
+                Spacer(Modifier.height(8.dp))
+                PillButton(
+                    text = stringResource(R.string.history_add_loose_set),
+                    onClick = onOpenLoosePicker,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (canRepeat && day.sessions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 PillButton(
@@ -251,6 +269,14 @@ fun HistoryDaySheet(
                 )
             }
         }
+    }
+    if (picker.visible) {
+        HistoryLooseExercisePickerDialog(
+            picker = picker,
+            onQueryChange = onSearchLoosePicker,
+            onPick = onPickLooseExercise,
+            onDismiss = onCloseLoosePicker,
+        )
     }
     deleteSessionTarget?.let { target ->
         ConfirmDialog(
@@ -264,6 +290,97 @@ fun HistoryDaySheet(
             onDismiss = { deleteSessionTarget = null },
         )
     }
+}
+
+@Composable
+private fun HistoryLooseExercisePickerDialog(
+    picker: HistoryExercisePickerState,
+    onQueryChange: (String) -> Unit,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgRaised,
+        title = {
+            Text(
+                text = stringResource(R.string.history_loose_picker_title),
+                color = colors.textPrimary,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = picker.query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.workout_search_exercise)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                )
+                Spacer(Modifier.height(8.dp))
+                if (picker.loading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(80.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = colors.accent)
+                    }
+                } else if (picker.rows.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.workout_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        picker.rows.forEach { choice ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .feedbackClick { onPick(choice.id) }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ExerciseThumbnail(imageAsset = choice.imageAsset)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = choice.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = choice.target,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -892,10 +1009,13 @@ fun HistoryDayHost(
     viewModel: ProgressViewModel,
     onOpenWorkout: () -> Unit,
 ) {
+    val looseSessionName = stringResource(R.string.history_loose_session_name)
     state.historyDay?.let { day ->
         HistoryDaySheet(
             day = day,
             canRepeat = state.historyDayCanRepeat,
+            canAddLooseSet = !day.date.isAfter(state.today),
+            picker = state.historyExercisePicker,
             locale = locale,
             onDismiss = viewModel::closeHistoryDay,
             onSaveExercise = { exerciseId, edits, onDone ->
@@ -906,6 +1026,12 @@ fun HistoryDayHost(
             onRemoveExercise = viewModel::removeHistoryExercise,
             onDeleteSession = viewModel::deleteHistorySession,
             onRepeat = { sessionId -> viewModel.repeatHistorySession(sessionId, onOpenWorkout) },
+            onOpenLoosePicker = viewModel::openHistoryExercisePicker,
+            onCloseLoosePicker = viewModel::closeHistoryExercisePicker,
+            onSearchLoosePicker = viewModel::searchHistoryExercisePicker,
+            onPickLooseExercise = { exerciseId ->
+                viewModel.addHistoryLooseExercise(exerciseId, looseSessionName)
+            },
         )
     }
 }

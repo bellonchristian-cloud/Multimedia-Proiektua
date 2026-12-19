@@ -426,6 +426,9 @@
     <string name="history_day_time">TIEMPO</string>
     <string name="history_day_hint">Toca un ejercicio para corregirlo.</string>
     <string name="history_day_empty">No hay sesiones completadas este día.</string>
+    <string name="history_loose_session_name">Series sueltas</string>
+    <string name="history_add_loose_set">Añadir serie suelta</string>
+    <string name="history_loose_picker_title">Elegir ejercicio</string>
     <string name="history_day_edit_hint">Corrige repeticiones, peso, RIR o tipo de cualquier serie.</string>
     <string name="history_set_completed">Hecha</string>
     <string name="history_set_not_completed">Sin hacer</string>
