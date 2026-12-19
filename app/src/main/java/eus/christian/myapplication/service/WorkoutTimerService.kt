@@ -380,7 +380,7 @@ class WorkoutTimerService : Service() {
             setOnClickPendingIntent(R.id.notif_action_pause, serviceAction(ACTION_TOGGLE_PAUSE, 12))
         }
         val builder = NotificationCompat.Builder(this, NotificationChannels.WORKOUT_TIMER)
-            .setSmallIcon(R.drawable.ic_stat_workout_runner)
+            .setSmallIcon(R.drawable.ic_stat_workout)
             .setCustomContentView(fullViews)
             .setContentIntent(openApp)
             .setOngoing(true)
@@ -448,7 +448,7 @@ class WorkoutTimerService : Service() {
         }
         val timerText = if (resting) formatDuration(remainingMs) else formatElapsed(snapshot.elapsedMsAt(nowMs))
         val builder = Notification.Builder(this, NotificationChannels.WORKOUT_TIMER)
-            .setSmallIcon(R.drawable.ic_stat_workout_runner)
+            .setSmallIcon(R.drawable.ic_stat_workout)
             .setSubText(if (snapshot.exerciseTotal > 0) "${snapshot.exerciseIndex}/${snapshot.exerciseTotal}" else null)
             .setColor(accent)
             .setOngoing(true)
@@ -478,7 +478,7 @@ class WorkoutTimerService : Service() {
         actions.forEachIndexed { index, (label, action) ->
             builder.addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_stat_workout_runner),
+                    Icon.createWithResource(this, R.drawable.ic_stat_workout),
                     label,
                     serviceAction(action, 10 + index),
                 ).build(),
