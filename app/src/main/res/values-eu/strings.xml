@@ -80,6 +80,7 @@
     <string name="settings_language">Hizkuntza</string>
     <string name="settings_language_system">Sistemaren hizkuntza</string>
     <string name="settings_language_spanish">Gaztelania</string>
+    <string name="settings_language_english">Ingelesa</string>
     <string name="settings_language_basque">Euskara</string>
     <string name="settings_notifications">Jakinarazpenak</string>
     <string name="settings_notif_checkin">Check-in gogorarazpena</string>
@@ -155,6 +156,7 @@
     <string name="cycle_health_no_data">Ez da menstruazio-erregistrorik aurkitu Health Connect-en.</string>
     <string name="cycle_health_permission_denied">Menstruazioa irakurtzeko baimena ukatu da.</string>
     <string name="cycle_health_error">Ezin izan dira Health Connect-eko datuak irakurri.</string>
+    <string name="health_connect_rationale">PumpGrid-ek Health Connect-etik zuk baimendutako eguneroko pausoak eta hileroko erregistroak baino ez ditu irakurtzen. Pausoak zure gailuan bertan gordetzen dira zure estatistiketarako; hileroko erregistroak zure zikloaren fasea kalkulatzeko eta errekuperazioa, atsedena eta iragarpenak doitzen ditu. Ez da ezer bidaltzen zerbitzarietara. Orientazioa da eta ez du ordezkatzen aholku medikoa.</string>
     <string name="cycle_pick_date">Aukeratu data</string>
     <string name="cycle_phase_label">Egungo fasea</string>
     <string name="settings_about">Honi buruz</string>
@@ -621,6 +623,8 @@
     <string name="social_remove_reply">Erantzuna ezabatu</string>
     <string name="social_reply_to">@%1$s erabiltzaileari erantzuten</string>
     <string name="social_replies_title">Erantzunak</string>
+    <string name="social_attach">Erantsi</string>
+    <string name="social_remove_attachment">Kendu</string>
     <string name="social_publish">Argitaratu</string>
     <string name="social_post_title_label">Izenburua (aukerakoa)</string>
     <string name="social_post_body_label">Zelan doa zure entrenamendua?</string>

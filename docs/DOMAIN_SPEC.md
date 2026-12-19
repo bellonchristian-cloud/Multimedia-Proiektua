@@ -76,7 +76,7 @@ Cualquier ocurrencia `REST` se marca `REST` (no es sesión).
 ### 3.3 Recordatorio de sesión planificada
 - Ajustes locales: `sessionReminderEnabled` (activo por defecto) y `sessionReminderHour` (18:00 por defecto; 0–23 configurable).
 - `SessionReminderWorker` (WorkManager periódico cada 24 h, hora local): llama a `ensureSchedule(today)` y consulta las ocurrencias de hoy del plan activo; notifica solo si hay alguna `PLANNED` de tipo `WORKOUT`/`CARDIO` y no hay sesión activa. En días de descanso, saltados, completados o con sesión en curso no notifica y limpia una notificación anterior.
-- `SessionReminderScheduler` actualiza/cancela el trabajo periódico al cambiar el ajuste o la hora, y se reprograma en `App.onCreate`; al iniciar, saltar, reprogramar o terminar una sesión se cancela la notificación vigente. Canal `session_reminder`, permiso `POST_NOTIFICATIONS`; textos es/eu.
+- `SessionReminderScheduler` actualiza/cancela el trabajo periódico al cambiar el ajuste o la hora, y se reprograma en `App.onCreate`; al iniciar, saltar, reprogramar o terminar una sesión se cancela la notificación vigente. Canal `session_reminder`, permiso `POST_NOTIFICATIONS`; textos es/eu/en.
 
 ### 3.4 Fondo, persistencia y notificación de sesión
 - El estado del temporizador activo se persiste en `DataStore` (`WorkoutTimerSnapshot`): sesión, ejercicio/índice, serie actual, peso/reps, descanso restante, pausa y tiempo pausado acumulado. La UI (`WorkoutViewModel`) y el servicio leen el mismo flujo, por lo que al salir y volver a la app (o si el proceso muere) se restaura cronómetro y descanso.
@@ -93,6 +93,10 @@ Cualquier ocurrencia `REST` se marca `REST` (no es sesión).
 ### 3.5 Serie eraginkorrak astean
 - Ventana semanal local de lunes a domingo; se cuentan solo sesiones `COMPLETED`, series de trabajo (`isWarmup = 0`) y logs `completed = 1`; una serie `isPerSide` multiplica por 2.
 - `MuscleEffectiveSetEngine` usa las mismas participaciones de `MuscleActivationEngine.parts`: las partes `PRIMARY` suman serie directa y las `SECONDARY`/`STABILIZER` serie indirecta ponderada (p. ej. 1 serie de press de banca: 1,0 serie directa repartida 0,32/0,68 entre pecho superior/inferior, 0,315 indirecta para tríceps y ~0,30 para deltoides). El panel de Progreso muestra los totales por parte y la referencia orientativa 12–20 series por grupo/semana, sin presentarla como límite rígido.
+
+### 3.6 Área social (opcional)
+- Perfil propio accesible como botón con la foto (muestra información y acciones de cuenta).
+- Blog de comunidad: cada publicación admite mensaje de texto personalizado, menciones `@usuario` (resaltadas y clicables; sugerencias al escribir) y adjuntos de PR, rutina, estadísticas o foto; el compositor principal permite adjuntar PR y/o foto y publicarlos junto al mensaje. Las publicaciones y respuestas se guardan en Supabase (`posts`, `post_replies`), con respuestas anidadas similares a un grupo y borrado propio.
 
 ## 4. Recuperación muscular
 
@@ -147,7 +151,8 @@ recuperación_m(t) = 100 * (1 - min(1, fatiga_m(t) / 100))
 
 Se construye en el pipeline de importación (`tools/import_exercises.py`) una tabla `ExerciseMuscle`:
 
-- **Target (primario, coef. 1.0)**, `muscle_group` (secundario, coef. 0.5) y `secondary_muscles` (estabilizador, coef. 0.25), usando este mapeo normalizado. Después `tools/muscle_roles.py` revisa los roles por patrón de movimiento y promueve a `SECONDARY` (coef. 0.5) sinergistas claros que el dataset dejaba como `STABILIZER` (p. ej., deltoides anterior y tríceps en press de banca/empujes, bíceps en tracciones, isquiotibiales en sentadillas/zancadas y cuádriceps en peso muerto). El músculo primario (`target`) no se modifica:
+- **Target (primario, coef. 1.0)**, `muscle_group` (secundario, coef. 0.5) y `secondary_muscles` (estabilizador, coef. 0.25), usando este mapeo normalizado. Después `tools/muscle_roles.py` revisa los roles por patrón de movimiento y promueve a `SECONDARY` (coef. 0.5) sinergistas claros que el dataset dejaba como `STABILIZER` (p. ej., deltoides anterior y tríceps en press de banca/empujes, bíceps en tracciones, isquiotibiales en sentadillas/zancadas y cuádriceps en peso muerto). El mapeo base de claves es el de la tabla siguiente (antes de la revisión individual).
+- **Revisión anatómica individual (versión 14)**: los 1.324 ejercicios se revisaron uno a uno (cabezas específicas cuando procede: `upper-chest`/`lower-chest`, `front-deltoid`/`lateral-deltoid`/`rear-deltoid`, `upper-trapezius`/`lower-trapezius`, etc.) y sus asignaciones finales viven en `tools/exercise_muscle_review.json`. `tools/apply_muscle_review.py` las aplica al catálogo; `tools/import_exercises.py` y `tools/import_gymgifsdb.py` las preservan al reimportar. Cada ejercicio de fuerza tiene ≥ 1 `PRIMARY`, sin `muscleId` duplicados ni IDs fuera de los 36 de MuscleMap y con coeficientes canónicos 1.0/0.5/0.25.
 
 | Clave dataset | Músculo(s) MuscleMap |
 |---|---|
@@ -312,7 +317,7 @@ Definiciones declarativas en código/assets con claves i18n (`achievement_<id>_t
 
 ## 10. Pasos (servicio en primer plano)
 
-- `StepCounterService` (FGS tipo `health`, notificación persistente): escucha `TYPE_STEP_COUNTER`, guarda línea base y actualiza `StepDay` del día local. `StepDay` es acumulativo diario; al cambiar de día se guarda el total y se reinicia contador base.
+- **Pasos estilo GymMane (Health Connect)**: en dispositivos con Health Connect disponible se solicita `android.permission.health.READ_STEPS` mediante `PermissionController`; al activar o volver a la app se leen los pasos diarios de los últimos 30 días con `StepsRecord.COUNT_TOTAL` agrupados por día (`aggregateGroupByPeriod`) y se guardan en `StepDay` con origen `HEALTH_CONNECT` (solo se actualizan días con datos > 0). No requiere servicio en primer plano. En dispositivos sin Health Connect se mantiene el sensor `TYPE_STEP_COUNTER` + `StepCounterService` (FGS tipo `health`) con línea base y actualización diaria (`SENSOR`).
 - Detecta reinicio del dispositivo (valor del sensor < último valor o reinicio de línea base) sin perder el día iniciado.
 - Usuario activa/desactiva el servicio explícitamente en onboarding/ajustes (nunca se inicia sin consentimiento); permisos `ACTIVITY_RECOGNITION`, `FOREGROUND_SERVICE_HEALTH`, `POST_NOTIFICATIONS`. Si se deniega, se explica y se ofrece conteo solo con app abierta o desactivar.
 - No hay `BOOT_COMPLETED`: tras reiniciar, el servicio se inicia al abrir la app si el usuario lo tenía activado (se muestra aviso).
@@ -329,10 +334,10 @@ Definiciones declarativas en código/assets con claves i18n (`achievement_<id>_t
 
 ## 12. Idioma, traducciones y búsqueda
 
-- **Locales soportados**: `es` (por defecto/fallback), `eu`. Detección: preferencia guardada en DataStore (`system`/`es`/`eu`) > locale del sistema (si es `eu` o `es`) > `es`.
+- **Locales soportados**: `es` (por defecto/fallback), `eu`, `en`. Detección: preferencia guardada en DataStore (`system`/`es`/`eu`/`en`) > locale del sistema (si es `eu`, `en` o `es`) > `es`.
 - **Cambio en app**: `AppCompatDelegate.setApplicationLocales` (backport per-app locales) + recrear actividad/Compose.
-- **Texto de UI**: recursos Android `values/` (español por defecto), `values-eu/` (euskera); plurals/géneros revisados; fechas/números con locale.
-- **Catálogo**: nombres, etiquetas de taxonomía e instrucciones/pasos en `ExerciseTranslation` (`es`/`eu`) con original inglés; pipeline garantiza los 1.324 ejercicios en ambos idiomas.
+- **Texto de UI**: recursos Android `values/` (español por defecto), `values-eu/` (euskera) y `values-en/` (inglés); preferencia `AppLanguage` (sistema/es/eu/en), `locales_config.xml` con los tres idiomas y fechas/números con el locale activo.
+- **Catálogo**: nombres, etiquetas de taxonomía e instrucciones/pasos en `ExerciseTranslation` (`es`/`eu`/`en`) con el original inglés como referencia; pipeline garantiza los 1.324 ejercicios en los tres idiomas (inglés con nombre e instrucciones del dataset original; fallback a español si faltase algún paso).
 - **Fallback runtime**: locale actual → `es` → original inglés (solo si faltara una traducción).
 - **Búsqueda**: normaliza minúsculas y diacríticos (`Normalizer.NFD`, eliminar marcas) sobre nombre traducido + original + etiquetas; filtros por grupo muscular/equipo/categoría; 1324 elementos permiten consulta SQL ligera (no se requiere FTS).
 

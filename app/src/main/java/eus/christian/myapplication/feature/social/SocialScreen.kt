@@ -103,7 +103,8 @@ fun SocialScreen(
     var showPrDialog by remember { mutableStateOf(false) }
     var showRoutineDialog by remember { mutableStateOf(false) }
     var showStatsDialog by remember { mutableStateOf(false) }
-    var postPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingPr by remember { mutableStateOf<LocalPrOption?>(null) }
+    var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAuthor by remember { mutableStateOf<SocialProfile?>(null) }
     var deletePostTarget by remember { mutableStateOf<SocialPost?>(null) }
     var expandedPhotoUrl by remember { mutableStateOf<String?>(null) }
@@ -115,7 +116,7 @@ fun SocialScreen(
         if (uri != null) viewModel.uploadAvatar(uri)
     }
     val postPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) postPhotoUri = uri
+        if (uri != null) pendingPhotoUri = uri
     }
     val mentionProfiles = remember(state.profiles, state.profile, state.feed) {
         (state.profiles + listOfNotNull(state.profile) +
@@ -280,6 +281,49 @@ fun SocialScreen(
                             profiles = mentionProfiles.filter { it.id != profile?.id },
                             onPick = { username -> blogText = applyMention(blogText, username) },
                         )
+                        pendingPr?.let { pr ->
+                            Spacer(Modifier.height(6.dp))
+                            EmberCard(modifier = Modifier.fillMaxWidth(), padding = 10.dp) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "PR · ${pr.exerciseName}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${pr.weightKg} kg × ${pr.reps}" +
+                                                (pr.rir?.let { " · RIR $it" } ?: ""),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary,
+                                        )
+                                    }
+                                    TextButton(onClick = { pendingPr = null }) {
+                                        Text(stringResource(R.string.social_remove_attachment))
+                                    }
+                                }
+                            }
+                        }
+                        if (pendingPhotoUri != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                AdaptivePhoto(
+                                    model = pendingPhotoUri,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    TextButton(onClick = { pendingPhotoUri = null }) {
+                                        Text(stringResource(R.string.social_remove_attachment))
+                                    }
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(6.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -297,12 +341,20 @@ fun SocialScreen(
                             text = stringResource(R.string.social_publish),
                             onClick = {
                                 val text = blogText.trim()
-                                if (text.isNotEmpty()) {
+                                val pr = pendingPr
+                                val photo = pendingPhotoUri
+                                if (pr != null) {
+                                    viewModel.publishPr(pr, text, photo)
+                                } else if (photo != null) {
+                                    viewModel.publishPhoto(photo, text)
+                                } else if (text.isNotEmpty()) {
                                     viewModel.publishStatus(null, text)
-                                    blogText = ""
                                 }
+                                blogText = ""
+                                pendingPr = null
+                                pendingPhotoUri = null
                             },
-                            enabled = blogText.isNotBlank() && !state.busy,
+                            enabled = (blogText.isNotBlank() || pendingPr != null || pendingPhotoUri != null) && !state.busy,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -449,11 +501,11 @@ fun SocialScreen(
         )
     }
     if (showPrDialog) {
-        PrPostDialog(
+        PrAttachDialog(
             prs = state.localPrs,
             onDismiss = { showPrDialog = false },
-            onPublish = { pr, note ->
-                viewModel.publishPr(pr, note)
+            onAttach = { pr ->
+                pendingPr = pr
                 showPrDialog = false
             },
         )
@@ -476,16 +528,6 @@ fun SocialScreen(
             onPublish = { note ->
                 viewModel.publishStats(note)
                 showStatsDialog = false
-            },
-        )
-    }
-    postPhotoUri?.let { uri ->
-        PhotoPostDialog(
-            uri = uri,
-            onDismiss = { postPhotoUri = null },
-            onPublish = { caption ->
-                viewModel.publishPhoto(uri, caption)
-                postPhotoUri = null
             },
         )
     }
@@ -864,6 +906,15 @@ private fun PostCard(
                 }
                 SocialPostKind.STATUS -> Unit
             }
+            if (post.kind != SocialPostKind.PHOTO && !post.imageUrl.isNullOrBlank()) {
+                Spacer(Modifier.height(6.dp))
+                AdaptivePhoto(
+                    model = post.imageUrl,
+                    contentDescription = stringResource(R.string.social_photo_open),
+                    onClick = { onPhotoClick(post.imageUrl) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (post.replies.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 SectionLabel(stringResource(R.string.social_replies_title))
@@ -1141,13 +1192,12 @@ private fun StatusPostDialog(onDismiss: () -> Unit, onPublish: (String?, String)
 }
 
 @Composable
-private fun PrPostDialog(
+private fun PrAttachDialog(
     prs: List<LocalPrOption>,
     onDismiss: () -> Unit,
-    onPublish: (LocalPrOption, String) -> Unit,
+    onAttach: (LocalPrOption) -> Unit,
 ) {
     var selected by remember { mutableStateOf(prs.firstOrNull()) }
-    var note by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.social_compose_pr)) },
@@ -1164,21 +1214,14 @@ private fun PrPostDialog(
                             onClick = { selected = pr },
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it.take(500) },
-                        label = { Text(stringResource(R.string.social_post_note_label)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { selected?.let { onPublish(it, note) } },
+                onClick = { selected?.let(onAttach) },
                 enabled = selected != null,
-            ) { Text(stringResource(R.string.social_publish)) }
+            ) { Text(stringResource(R.string.social_attach)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }

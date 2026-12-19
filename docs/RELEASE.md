@@ -33,5 +33,5 @@ keytool -genkeypair -v -keystore release.keystore -alias app -keyalg RSA -keysiz
 - `versionCode` incrementado y `versionName` actualizado.
 - `LICENSE`, `NOTICE.md`, `docs/PRIVACY.md`, `docs/SUPABASE_SETUP.md` y créditos actualizados.
 - Si cambia Supabase: migraciones SQL y Edge Function desplegadas y probadas.
-- Probar en dispositivo: modo claro/oscuro/AMOLED, es/eu, sesión completa, recuperación/check-in, pasos, social opcional y borrado de cuenta.
+- Probar en dispositivo: modo claro/oscuro/AMOLED, es/eu/en, sesión completa, recuperación/check-in, pasos (Health Connect y sensor), social opcional (adjuntos de PR/foto y respuestas) y borrado de cuenta.
 - Limpiar datos de prueba antes de publicar.

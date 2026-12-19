@@ -73,6 +73,7 @@ class ComposeWorkoutUiTest {
             database.workoutDao(),
             database.exerciseDao(),
             clock,
+            context,
         )
     }
 

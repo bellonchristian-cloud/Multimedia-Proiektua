@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.AppDatabase
 import eus.christian.myapplication.core.designsystem.theme.AppTheme
 import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.health.HealthConnectManager
 import eus.christian.myapplication.data.repository.PlanRepositoryImpl
 import eus.christian.myapplication.data.repository.RecoveryRepositoryImpl
 import eus.christian.myapplication.data.repository.WorkoutRepositoryImpl
@@ -79,6 +80,7 @@ class ComposePlanUiTest {
             workoutDao = database.workoutDao(),
             exerciseDao = database.exerciseDao(),
             clock = clock,
+            context = context,
         )
     }
 
@@ -127,6 +129,7 @@ class ComposePlanUiTest {
             taxonomy = Taxonomy(context),
             preferences = preferences,
             clock = clock,
+            healthConnectManager = HealthConnectManager(context),
             context = context,
         )
     }

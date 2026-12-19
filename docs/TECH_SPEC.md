@@ -16,7 +16,7 @@
 | Serialización | `kotlinx.serialization` JSON (catálogo, export/import, configs) |
 | Imágenes | **Coil 3** (`coil-compose`, `coil-gif`) para GIF/WebP animado y miniaturas locales desde `assets/` |
 | Gráficas | **Canvas propio** en Compose (sparkline, anillo, heatmap, mapa muscular); sin Vico |
-| Locales | **AppCompat** + `AppCompatDelegate.setApplicationLocales` + `locales_config.xml` (es/eu, sistema + override) |
+| Locales | **AppCompat** + `AppCompatDelegate.setApplicationLocales` + `locales_config.xml` (es/eu/en, sistema + override) |
 | Background | `WorkManager` (recordatorios/rollover diario) + 2 servicios en primer plano (`StepCounterService`, `WorkoutTimerService`) |
 | Iconos | Material Icons Extended (Apache-2.0) + iconos vectoriales propios si faltan |
 | Tipografía | **Nunito** (SIL OFL), incluida en `res/font` con su licencia |
@@ -92,7 +92,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 | `DailyCheckin` | `id` PK, `localDate`, `muscleId`, `predictedRecovery`, `perceivedRecovery?`, `isAccurate`, `reasonCode?` (SLEEP/CALORIES/OTHER_EFFORT/STRESS/ILLNESS/NO_REASON), `note?`, `createdAt` | unique(`localDate`,`muscleId`); idx `localDate` |
 | `ContextLog` | `localDate` PK, `sleepAdequate?`, `caloriesAdequate?`, `extraEffort?`, `stress?`, `illness?`, `note?`, `createdAt`, `updatedAt` | compartido por día |
 | `PRRecord` | `id` PK, `exerciseId`, `type` (MAX_WEIGHT/MAX_E1RM/MAX_REPS), `value`, `weightKg`, `reps`, `rir?`, `estimated`, `achievedAt`, `localDate`, `workoutSessionId?`, `setLogId?` | FKs SET_NULL; idx(`exerciseId`,`type`,`achievedAt`) |
-| `StepDay` | `localDate` PK, `steps`, `source` (SENSOR), `updatedAt` | — |
+| `StepDay` | `localDate` PK, `steps`, `source` (SENSOR/HEALTH_CONNECT), `updatedAt` | — |
 | `AchievementState` | `achievementId` PK, `unlockedAt?`, `seenAt?`, `progressJson?` | — |
 
 - Relación `ScheduledOccurrence` ↔ `WorkoutSession`: la sesión apunta a la ocurrencia (`occurrenceId` único); al actualizar estado se hace en transacción.
@@ -105,15 +105,16 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - `tools/import_exercises.py`:
   1. Lee `data/exercises.json` de un checkout/descarga del repo fijado a un commit (hash guardado en `catalogVersion`).
   2. Valida 1.324 ejercicios, campos y ausencia de duplicados.
-  3. Aplica mapeo de músculos (`DOMAIN_SPEC §4.3`) a `ExerciseMuscle`; marca `isCardio` para los 29 de `cardiovascular system`; falla si un ejercicio de fuerza queda sin músculo primario.
-  4. Aplica traducciones es/eu de nombres, etiquetas e instrucciones/pasos desde `tools/translations/` (JSON por idioma); falla si falta alguna entrada (`--allow-fallback` solo para desarrollo).
+  3. Aplica el mapeo base de músculos (`DOMAIN_SPEC §4.3`) a `ExerciseMuscle` y lo sustituye por la revisión anatómica individual de `tools/exercise_muscle_review.json`; marca `isCardio` para los 29 de `cardiovascular system`; falla si falta revisión para un ejercicio o si un ejercicio de fuerza queda sin músculo primario.
+  4. Aplica traducciones es/eu/en de nombres, etiquetas e instrucciones/pasos desde `tools/translations/` (JSON por idioma); falla si falta alguna entrada (`--allow-fallback` solo para desarrollo).
   5. Copia miniaturas a `app/src/main/assets/exercises/images/` y GIFs a `app/src/main/assets/exercises/videos/`; opcional `--webp`: convierte GIF→WebP animado y lo usa solo si reduce ≥ 20 % y decodifica correctamente (informe de tamaños).
   6. Genera `app/src/main/assets/catalog/catalog.json` (versión, ejercicios, traducciones, músculos, atribución/licencias) y un resumen de tamaño; `catalogVersion` incrementa con cada importación.
   7. Copia textos de licencia/atribución a `app/src/main/assets/licenses/`.
-- `tools/import_musclemap.py`: lee `src/data/*-paths.ts` y `src/core/muscles.ts` de MuscleMapJS (commit fijado), genera `app/src/main/assets/muscles/{male_front,male_back,female_front,female_back}.json` y `muscles.json` (36 ids, jerarquía, nombres es/eu) + créditos MIT.
-- `tools/muscle_roles.py`: reglas heurísticas por patrón de movimiento que distinguen estabilizadores de sinergistas secundarios (p. ej. deltoides anterior/tríceps como SECONDARY en press de banca, no STABILIZER) y se aplican en `import_exercises.py` e `import_gymgifsdb.py`.
-- `tools/refine_catalog_roles.py`: aplica esas reglas a un `catalog.json` ya generado sin reimportar medios y sube `catalogVersion` si hay cambios (se usó para pasar de la versión 6 a la 7).
-- `tools/translations/`: `taxonomy_es.json`, `taxonomy_eu.json`, `exercise_names_es.json`, `exercise_names_eu.json`, `exercise_names_es_base.json`, `exercise_instructions_eu.json` (es viene del dataset) con revisión; `tools/review_exercise_names.py` aplica overrides curados y naturalización conservando paréntesis/variantes; test/script de completitud.
+- `tools/import_musclemap.py`: lee `src/data/*-paths.ts` y `src/core/muscles.ts` de MuscleMapJS (commit fijado), genera `app/src/main/assets/muscles/{male_front,male_back,female_front,female_back}.json` y `muscles.json` (36 ids, jerarquía, nombres es/eu/en) + créditos MIT.
+- `tools/muscle_roles.py`: reglas heurísticas base por patrón de movimiento que distinguen estabilizadores de sinergistas secundarios; se usan como respaldo en `import_exercises.py` e `import_gymgifsdb.py` cuando falta una entrada en la revisión.
+- `tools/exercise_muscle_review.json`: revisión anatómica curada de los 1.324 ejercicios (roles y coeficientes finales); `tools/muscle_review.py` la carga/valida y `tools/apply_muscle_review.py` la aplica a un `catalog.json` existente subiendo `catalogVersion` (se usó para pasar a la versión 14). `import_exercises.py` e `import_gymgifsdb.py` aplican esta revisión para que futuras reimportaciones no la pisen.
+- `tools/refine_catalog_roles.py`: aplica la revisión curada (o las heurísticas si faltase una entrada) a un `catalog.json` ya generado sin reimportar medios y sube `catalogVersion` si hay cambios.
+- `tools/translations/`: `taxonomy_{es,eu,en}.json`, `exercise_names_{es,eu,en}.json`, `exercise_instructions_{eu,en}.json`, `exercise_names_es_base.json` con revisión; `tools/review_exercise_names.py` aplica overrides curados y naturalización conservando paréntesis/variantes; test/script de completitud.
 - `tools/import` se ejecuta manualmente en desarrollo y sus salidas se commitean al repo (F-Droid construye sin red).
 
 ### 4.2 Seed
@@ -144,9 +145,10 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - `VIBRATE`, `WAKE_LOCK` (normal): avisos y temporizador fiable durante descanso.
 - Sin `BOOT_COMPLETED`, sin alarmas exactas, sin ubicación/cámara/almacenamiento (foto vía Photo Picker).
 
-### 6.2 `StepCounterService`
-- Iniciado solo desde UI en primer plano al activar en onboarding/ajustes; `startForeground` inmediato con notificación del canal `steps_service` (importancia baja, persistente, acción "Desactivar").
-- Escucha `TYPE_STEP_COUNTER`; línea base persistida; actualiza `StepDay` (día local) y detecta reinicio/cambio de día; `START_STICKY`; al detener el usuario se para y se limpia.
+### 6.2 Pasos (`HealthConnectManager` + `StepCounterService`)
+- **Health Connect (estilo GymMane)**: si `HealthConnectClient` está disponible se usa como fuente principal. Se pide `android.permission.health.READ_STEPS` con `PermissionController`; `ProgressViewModel.refreshSteps()` se ejecuta al refrescar/volver a la app y lee hasta 30 días con `AggregateGroupByPeriodRequest(StepsRecord.COUNT_TOTAL, Period.ofDays(1))`, guardando cada día en `StepDay` con `StepSource.HEALTH_CONNECT`. El botón de activar pide permiso si falta y el de desactivar apaga el flag persistido.
+- **Sensor fallback**: si Health Connect no está disponible se mantiene `StepCounterService` (`foregroundServiceType="health"`): escucha `TYPE_STEP_COUNTER`, línea base persistida, actualiza `StepDay` (`SENSOR`) y detecta reinicio/cambio de día; `START_STICKY`; al detener el usuario se para.
+- Permisos: `android.permission.health.READ_STEPS`, `android.permission.health.READ_MENSTRUATION` (ciclo), `ACTIVITY_RECOGNITION` (fallback), `POST_NOTIFICATIONS`; la actividad de rationale y el alias `ViewPermissionUsageActivity` explican ambos usos de Health Connect.
 - Si el permiso se revoca/sensor ausente, notifica estado y detiene; al abrir la app informa; no inicia nada en background sin consentimiento.
 - Tras reinicio del dispositivo el servicio no arranca solo; se reanuda al abrir la app si está activado (aviso).
 
@@ -163,10 +165,10 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 
 ## 7. Localización
 
-- `values/` = español (default/fallback), `values-eu/` = euskera; `res/xml/locales_config.xml` con `es` y `eu`; `android:localeConfig` en manifest.
-- Preferencia en DataStore (`system`/`es`/`eu`); aplicar con `AppCompatDelegate.setApplicationLocales` y recrear; al arrancar resolver `system` con locale del dispositivo.
-- `app_name`, textos, plurals, content descriptions y fechas traducidas; taxonomía y nombres/instrucciones de ejercicios desde assets (`ExerciseTranslation`).
-- Fallback runtime: `lang` → `es` → `nameOriginal`; tests de scan de recursos para claves faltantes es/eu.
+- `values/` = español (default/fallback), `values-eu/` = euskera, `values-en/` = inglés; `res/xml/locales_config.xml` con `es`, `eu` y `en`; `android:localeConfig` en manifest.
+- Preferencia en DataStore (`system`/`es`/`eu`/`en`, `AppLanguage`); aplicar con `AppCompatDelegate.setApplicationLocales` y recrear; al arrancar resolver `system` con locale del dispositivo.
+- `app_name`, textos, plurals, content descriptions y fechas traducidas; taxonomía (`i18n/taxonomy_{es,eu,en}.json`), nombres de músculos (`muscles.json` con `names.es/eu/en`) y nombres/instrucciones de ejercicios desde assets (`ExerciseTranslation` con `es`/`eu`/`en`).
+- Fallback runtime: `lang` → `es` → `nameOriginal`; tests de scan de recursos para claves faltantes es/eu/en.
 
 ## 8. Supabase (social opcional)
 
@@ -189,17 +191,19 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - Rutas: `onboarding`, `main/{tab}`, `workout/{occurrenceId}` (pantalla completa sin bottom bar), `plan/{planId}`, `plan/{planId}/session/{sessionId}`, `exercise/picker`, `exercise/{exerciseId}`, `checkin`, `settings`, `licenses`, `social`, `export_import` (Fase 5).
 - Back: sesión activa pide confirmación (minimizar/descartar); predictive back soportado por Navigation.
 
+- **Catálogo en inglés**: `tools/translations/exercise_names_en.json`, `exercise_instructions_en.json` y `taxonomy_en.json` añaden el idioma `en` al catálogo (los 1.324 ejercicios con nombre, instrucciones y pasos en inglés; la entrada `0609 London Bridge` se completó asistidamente al faltar en el dataset; `ExerciseTranslation` soporta es/eu/en) y `Taxonomy` carga `taxonomy_en.json` y nombres musculares en inglés.
+
 ### 9.2 Flujos concretos
 - **Onboarding** (skippable en permisos/social): idioma detectado editable → perfil (nombre, sexo, peso, altura opcional, unidades) → crear/configurar plan (o "lo haré luego") → permisos (pasos con explicación de servicio, notificaciones) → privacidad/offline + social opcional. Marca `onboardingDone`.
 - **Inicio**: cabecera con fecha y píldora de racha; card de ocurrencia de hoy (planificada/en curso/completada/descanso/saltada) con acción principal, resumen de ejercicios/series y acceso al día; tira semanal con estado por día y apertura de la hoja del día; accesos a cardio/biblioteca; sección de **Pasos** (objetivos, activar/desactivar conteo) y después el **calendario general de consistencia** (adherencia semanal/mensual, navegación de meses con flechas y deslizamiento horizontal, estadísticas del mes, detalle/edición del día y lista de sesiones del mes seleccionado como en GymMane).
 - **Planes**: pantalla accesible desde el botón «Planes» de Rendimiento (y desde Inicio cuando no hay plan activo), con cabecera de vuelta; lista (activo/plantillas/archivados), crear plan (nombre, tipo fijo/cíclico), editor de días/ciclo con reordenación, editor de sesión (ejercicios ordenados, series con reps min/max, peso objetivo, RIR, descanso, progresión), plantillas cardio, activar/archivar, calendario de ocurrencias con acciones saltar/reprogramar.
 - **Entrenamiento**: rediseñado estilo GymMane (además, `HistoryDaySheet` + `ProgressViewModel` permiten abrir el detalle de un día desde el calendario/historial, editar sus series/ejercicios, eliminar una sesión guardada con confirmación (`deleteCompletedSession`, borra PRs de esa sesión, reabre la ocurrencia y restaura la rotación cíclica si era de hoy) y repetir una sesión el mismo día con `startRepeatSession`): cabecera (estado, cronómetro, pausar/reanudar), barra segmentada de ejercicios, ejercicio actual con grupo muscular, GIF, última marca/siguiente objetivo y cambiar ejercicio; filas de series con steppers de reps/peso y RIR visible junto a ellos, RIR general para todas las series, filas por lado con `Reps I`/`Reps D` separados, check y hoja de opciones (tipo de serie, RIR, descanso por serie, nota, borrar); temporizador de descanso con barra segmentada ±15 s/omitir; hoja «Este entreno» con lista de ejercicios, reordenar con flechas, quitar, sesión ligera, comparación con la última sesión, añadir ejercicio (buscador de catálogo) y cardio; barra inferior fija «Serie hecha»/«Siguiente ejercicio»; finalizar/descartar. Esquema Room v4 con migraciones `MIGRATION_2_3` (`workout_sessions.isLight`, `session_sets.setType`, `session_sets.restSec`) y `MIGRATION_3_4` (`set_logs.repsRight` para repeticiones izquierda/derecha de series por lado).
-- **Biblioteca**: búsqueda, chips de filtros (grupo muscular, equipo, categoría, cardio), lista con miniatura, detalle con GIF animado, instrucciones es/eu, músculos implicados (mapa resaltado), equipo, atribución; picker multi-selección para añadir a sesión.
+- **Biblioteca**: búsqueda, chips de filtros (grupo muscular, equipo, categoría, cardio), lista con miniatura, detalle con GIF animado, instrucciones es/eu/en, músculos implicados (mapa resaltado), equipo, atribución; picker multi-selección para añadir a sesión.
 - **Recuperación**: mapa front/back hombre/mujer con leyenda, toque en músculo → hoja con %, última carga, ejercicios que lo trabajan; botón check-in diario; historial de check-ins/calibración; aviso médico.
 - **Check-in**: hoja/carrusel con hasta 3 músculos fatigados; predicho %; por defecto **Cuadra** (chip seleccionado) y solo se cambia a **No cuadra** si el usuario lo toca; motivos + nota; fecha/hora; opción "todo recuperado".
 - **Rendimiento** (sustituye a la antigua pestaña Planes): tarjetas métricas + sparklines con acción: **Sesiones** abre la lista de sesiones (cada una lleva al detalle del día), **PRs** abre la lista de récords y **Racha** vuelve al calendario de Inicio; botones Herramientas y Planes; volumen por parte muscular, series efectivas semanales, PRs por ejercicio y calculadora 1RM manual; nivel de fuerza (por patrón y global); logros (grid, desbloqueados/bloqueados); cardio registrado. El calendario y los pasos viven en Inicio; el historial de sesiones como lista se eliminó porque el calendario de consistencia ya abre el detalle de cada día y las sesiones del mes aparecen bajo el calendario.
-- **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), exportación e importación de backup JSON, cuenta social, privacidad, licencias/créditos, versión.
-- **Social**: activar; registro/login con email y contraseña; verificación/recuperación; **perfil como botón con la foto** que al pulsarlo abre la información del perfil (nombre, usuario, bio, estadísticas, cambiar foto, editar perfil, estadísticas automáticas, cerrar sesión, eliminar cuenta); blog de la comunidad con compositor de texto (y PR/rutina/foto/estadísticas con nota), menciones `@usuario` con sugerencias y resaltado clicable, respuestas a publicaciones y a respuestas (hilo similar a grupo), eliminación de respuestas propias y de publicaciones propias; cerrar sesión; eliminar cuenta.
+- **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu/en), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), exportación e importación de backup JSON, cuenta social, privacidad, licencias/créditos, versión.
+- **Social**: activar; registro/login con email y contraseña; verificación/recuperación; **perfil como botón con la foto** que al pulsarlo abre la información del perfil (nombre, usuario, bio, estadísticas, cambiar foto, editar perfil, estadísticas automáticas, cerrar sesión, eliminar cuenta); blog de la comunidad con compositor de mensaje libre al que se pueden **adjuntar PR y foto** antes de publicar (el PR se añade al mensaje con su nota/pie y la foto se muestra con el texto; también se pueden publicar sólo texto, sólo PR o sólo foto), botones de rutina/estadísticas con nota, menciones `@usuario` con sugerencias y resaltado clicable, respuestas a publicaciones y a respuestas (hilo similar a grupo), eliminación de respuestas propias y de publicaciones propias; cerrar sesión; eliminar cuenta.
 - **Licencias y créditos**: app GPL-3.0 + enlace al código fuente; dataset MIT; media © Gym visual con mención de inclusión; MuscleMapJS/MuscleMap MIT; Nunito OFL; librerías usadas.
 
 ### 9.3 Estados y calidad
@@ -226,7 +230,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 ### 12.1 Tests obligatorios
 - **Dominio (JVM)**: todos los motores de `DOMAIN_SPEC`: recuperación (decaimiento, RIR, reps, secundarios, contexto, calibración y límites), progresión (subida/mantenimiento/parcial/RIR ausente/peso corporal/asistido), PR/1RM (Epley/Brzycki, RIR nulo, >12 reps), predicción (cold start/confianza/recuperación), niveles (umbrales/sexo no especificado/sin peso), consistencia (justificados neutrales, denominador 0, reprogramadas, rachas), logros, calendario fijo/cíclico/rollover/skip/reschedule, cardio, pasos, normalización búsqueda, fallback i18n.
 - **Datos**: DAOs en memoria/instrumentados, transacciones de ocurrencia/sesión, migración v1, seed de catálogo (conteos 1324, traducciones completas, mapping válido), export/import round-trip.
-- **UI (Compose + Robolectric)**: `ComposeWorkoutUiTest` cubre inicio de sesión planificada y registro de serie; `ComposeRecoveryUiTest` cubre selección en el mapa, cambio frontal/espalda y check-in; `ComposePlanUiTest` cubre creación de plan, saltar ocurrencia y reprogramar; `ComposeAppearanceUiTest` cubre tema/colores y cadenas es/eu con cambio de preferencia de idioma. Los tests usan Room en memoria, ViewModels reales inyectados y `waitUntilIdle` para drenar el looper principal de Robolectric.
+- **UI (Compose + Robolectric)**: `ComposeWorkoutUiTest` cubre inicio de sesión planificada y registro de serie; `ComposeRecoveryUiTest` cubre selección en el mapa, cambio frontal/espalda y check-in; `ComposePlanUiTest` cubre creación de plan, saltar ocurrencia y reprogramar; `ComposeAppearanceUiTest` cubre tema/colores y cadenas es/eu/en con cambio de preferencia de idioma. Los tests usan Room en memoria, ViewModels reales inyectados y `waitUntilIdle` para drenar el looper principal de Robolectric.
 - **Instrumental**: `ComposeInstrumentedSmokeTest` verifica el render de Compose con recursos localizados en dispositivo/emulador (`./gradlew connectedDebugAndroidTest`).
 - **Servicios/dispositivo**: pruebas instrumentadas/manuales de `StepCounterService` (permiso, día, reinicio), `WorkoutTimerService` (segundo plano, muerte de proceso, notificación), cambio de tema/idioma, rendimiento mapa/listas, tamaño APK.
 - **CI**: GitHub Actions en push/PR ejecuta `./gradlew testDebugUnitTest lintDebug assembleDebug` (incluye las pruebas Compose+Robolectric) y compila los tests instrumentados con `:app:compileDebugAndroidTestKotlin`; la ejecución en emulador queda disponible con `connectedDebugAndroidTest`. Sin Play.

@@ -77,7 +77,7 @@ class ExerciseDetailViewModel @Inject constructor(
                         .coerceIn(1, 100),
                 )
             }
-            val langs = listOf("es", "eu")
+            val langs = listOf("es", "eu", "en")
             val labelIds = (muscles.map { it.muscleId } + activationParts.map { it.muscleId }).distinct()
             val muscleLabels = langs.associateWith { lang ->
                 labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }

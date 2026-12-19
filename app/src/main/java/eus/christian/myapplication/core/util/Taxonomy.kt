@@ -30,6 +30,7 @@ class Taxonomy @Inject constructor(
         mapOf(
             "es" to loadTaxonomy("i18n/taxonomy_es.json"),
             "eu" to loadTaxonomy("i18n/taxonomy_eu.json"),
+            "en" to loadTaxonomy("i18n/taxonomy_en.json"),
         )
     }
     private val muscles: MusclesFile by lazy {
@@ -61,7 +62,11 @@ class Taxonomy @Inject constructor(
 
     fun isCosmeticMuscle(muscleId: String): Boolean = muscleId in setOf("feet", "knees")
 
-    private fun langOrEs(lang: String): String = if (lang == "eu") "eu" else "es"
+    private fun langOrEs(lang: String): String = when (lang) {
+        "eu" -> "eu"
+        "en" -> "en"
+        else -> "es"
+    }
 
     fun categoryLabel(key: String, lang: String): String =
         cache[langOrEs(lang)]?.categories?.get(key) ?: key
@@ -73,7 +78,11 @@ class Taxonomy @Inject constructor(
         muscles.names[langOrEs(lang)]?.get(muscleId) ?: muscleId
 
     fun targetLabel(rawTarget: String, lang: String): String = when (rawTarget.trim().lowercase()) {
-        "cardiovascular system" -> if (langOrEs(lang) == "eu") "Kardiobaskularra" else "Cardiovascular"
+        "cardiovascular system" -> when (langOrEs(lang)) {
+            "eu" -> "Kardiobaskularra"
+            "en" -> "Cardiovascular"
+            else -> "Cardiovascular"
+        }
         else -> rawTarget
     }
 }

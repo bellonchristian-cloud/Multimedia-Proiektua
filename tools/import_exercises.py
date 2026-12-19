@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from muscle_roles import refine_roles
+from muscle_review import load_review, reviewed_muscles
 
 MUSCLE_MAP: dict[str, list[str]] = {
     "abs": ["abs"],
@@ -81,9 +82,11 @@ MUSCLE_MAP: dict[str, list[str]] = {
 TRANSLATION_FILES = {
     "es": "exercise_names_es.json",
     "eu": "exercise_names_eu.json",
+    "en": "exercise_names_en.json",
 }
 INSTRUCTION_FILES = {
     "eu": "exercise_instructions_eu.json",
+    "en": "exercise_instructions_en.json",
 }
 
 
@@ -162,6 +165,24 @@ def build_translations(
             "steps": eu_steps or es_steps,
             "source": eu_source or ("MACHINE_ASSISTED" if eu_name and eu_instructions else "FALLBACK"),
         }
+
+    # English: name/instructions from dataset or English translation files.
+    en_name = names_by_lang.get("en", {}).get(item["id"])
+    en_override = instructions_by_lang.get("en", {}).get(item["id"])
+    en_instructions = en_override.get("instructions") if isinstance(en_override, dict) else None
+    en_steps = en_override.get("steps", []) if isinstance(en_override, dict) else []
+    if not en_instructions:
+        en_instructions = (item.get("instructions") or {}).get("en", "")
+        en_steps = (item.get("instruction_steps") or {}).get("en", []) or en_steps
+    en_source = en_override.get("source") if isinstance(en_override, dict) else None
+    if not en_source:
+        en_source = "DATASET" if (en_name or en_instructions) else "FALLBACK"
+    translations["en"] = {
+        "name": en_name or original,
+        "instructions": en_instructions,
+        "steps": en_steps,
+        "source": en_source,
+    }
     return translations
 
 
@@ -234,6 +255,8 @@ def main() -> int:
         print("Dataset vacío o inválido", file=sys.stderr)
         return 1
 
+    muscle_review = load_review()
+
     names_by_lang = {
         lang: load_json(args.translations_dir / filename, {})
         for lang, filename in TRANSLATION_FILES.items()
@@ -272,6 +295,11 @@ def main() -> int:
         muscles, unmapped = map_muscles(item)
         all_unmapped.update(unmapped)
         is_cardio = item.get("body_part") == "cardio" or item.get("target") == "cardiovascular system"
+        reviewed = reviewed_muscles(muscle_review, exercise_id, is_cardio=is_cardio)
+        if reviewed is None:
+            print(f"Falta revisión muscular para {exercise_id}", file=sys.stderr)
+            return 1
+        muscles = reviewed
         if not is_cardio and not any(m["role"] == "PRIMARY" for m in muscles):
             print(f"Ejercicio de fuerza sin músculo primario: {exercise_id} {item.get('name')}", file=sys.stderr)
             return 1
@@ -331,7 +359,7 @@ def main() -> int:
     # Licencias del dataset si están disponibles.
     i18n_dir = args.output / "i18n"
     i18n_dir.mkdir(parents=True, exist_ok=True)
-    for tax_name in ("taxonomy_es.json", "taxonomy_eu.json"):
+    for tax_name in ("taxonomy_es.json", "taxonomy_eu.json", "taxonomy_en.json"):
         tax_source = args.translations_dir / tax_name
         if tax_source.exists():
             shutil.copy2(tax_source, i18n_dir / tax_name)

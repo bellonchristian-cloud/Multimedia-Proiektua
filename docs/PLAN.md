@@ -42,7 +42,7 @@ Principios rectores:
 
 ### 3.3 Biblioteca de ejercicios y media
 - Catálogo de 1.324 ejercicios con categoría, parte del cuerpo, equipo, músculo objetivo, músculos secundarios, instrucciones y GIF/miniatura **empaquetados en la app** (disponibles sin red).
-- Nombres de ejercicios traducidos a **español y euskera** (conservando el nombre original en inglés como referencia); etiquetas de categorías, equipo, músculos y filtros también traducidas. **Instrucciones de los 1.324 ejercicios traducidas a español y euskera** (texto original en inglés conservado como referencia).
+- Nombres de ejercicios traducidos a **español, euskera e inglés** (conservando el nombre original en inglés como referencia); etiquetas de categorías, equipo, músculos y filtros también traducidas. **Instrucciones de los 1.324 ejercicios traducidas a español, euskera e inglés**.
 - Buscador y filtros por grupo muscular, equipo y categoría; detalle con animación e instrucciones.
 - Atribución visible a Gym visual y cumplimiento de licencias, con pantalla de "Licencias y créditos" mencionando la inclusión de todos los recursos (dataset, media, mapa muscular, fuentes, etc.).
 
@@ -77,7 +77,7 @@ Principios rectores:
 - **Privacidad/seguridad**: datos locales por defecto; la única conexión de red es Supabase para la parte social opcional (permiso `INTERNET` documentado en privacidad); RLS en Supabase; claves de Supabase fuera de Git (`local.properties`/variables); nunca guardar contraseñas localmente.
 - **Licencias y créditos**: pantalla de "Licencias y créditos" con mención explícita de todos los recursos incluidos: dataset de ejercicios (MIT), media © Gym visual (con su atribución y términos), MuscleMapJS y MuscleMap Swift (MIT), fuentes OFL y demás librerías.
 - **Accesibilidad**: tamaños táctiles, contenido descripciones, contraste, unidades configurables.
-- **Idiomas**: interfaz en **español y euskera**, detectando el idioma del sistema por defecto y con opción de cambiarlo dentro de la app (preferencia persistente). Recursos y datos preparados para añadir más idiomas (`values-es`, `values-eu`, etc.). Nombres e instrucciones de los ejercicios traducidos a es/eu (original inglés conservado).
+- **Idiomas**: interfaz en **español, euskera e inglés**, detectando el idioma del sistema por defecto y con opción de cambiarlo dentro de la app (preferencia persistente). Recursos y datos preparados para añadir más idiomas (`values-es`, `values-eu`, `values-en`, etc.). Nombres e instrucciones de los ejercicios traducidos a es/eu/en.
 - **Compatibilidad**: `minSdk 30` (Android 11+); permisos sensores en Android 10+ (`ACTIVITY_RECOGNITION`).
 - **Mantenibilidad**: arquitectura por capas, convenciones consistentes, tests de dominio.
 
@@ -94,7 +94,7 @@ Principios rectores:
 - **Imágenes/GIF**: Coil 3 (`coil-compose` + `coil-gif`), cargando recursos locales empaquetados en `assets/`.
 - **Gráficas**: Canvas propio en Compose para sparklines, anillos, heatmaps y mapa muscular (sin Vico).
 - **Supabase (única parte online)**: `supabase-kt` (Auth, PostgREST, Storage; Ktor client) en feature aislado y opcional.
-- **Idiomas**: locale del sistema por defecto + override en ajustes (DataStore) mediante locale por app (`AppCompatDelegate.setApplicationLocales`/API nativa); resolución `preferencia app > idioma del sistema > español`; recursos `values-es`/`values-eu` y traducciones de catálogo en assets.
+- **Idiomas**: locale del sistema por defecto + override en ajustes (DataStore) mediante locale por app (`AppCompatDelegate.setApplicationLocales`/API nativa); resolución `preferencia app > idioma del sistema > español`; recursos `values-es`/`values-eu`/`values-en` y traducciones de catálogo en assets.
 - **Pasos**: servicio en primer plano `StepCounterService` con notificación persistente, usando `SensorManager.TYPE_STEP_COUNTER`; permisos `ACTIVITY_RECOGNITION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_HEALTH` y `POST_NOTIFICATIONS` (Android 13+); tipo de servicio `health`. WorkManager solo para recordatorios/check-in diario.
 - **Sesión activa/descanso**: servicio en primer plano `WorkoutTimerService` mientras hay una sesión en curso o temporizador de descanso, con notificación persistente, controles ±15 s/pausar y aviso sonoro/vibración al terminar; sin depender de alarmas exactas.
 - **Testing**: JUnit + coroutines-test + Turbine, tests de Room en JVM/Android, Compose UI tests, fake clock.
@@ -141,7 +141,7 @@ eus/christian/myapplication/
 | `UserProfile` | id, nombre, sexo, fecha nacimiento (opcional), altura, unidades, objetivo semanal, `socialEnabled`, `supabaseUserId` |
 | `BodyWeightLog` | id, fecha, pesoKg, nota (historial para niveles de fuerza/peso corporal) |
 | `Exercise` | id (dataset), `nameOriginal` (en), categoría, bodyPart, equipo, target, muscleGroup, secondaryMuscles (claves en inglés), `isCardio`, `imageAsset`, `gifAsset` (rutas locales en assets), attr |
-| `ExerciseTranslation` | exerciseId, `lang` (es/eu/…), nombre, instrucciones?, pasos?, fuente (dataset/traducción) |
+| `ExerciseTranslation` | exerciseId, `lang` (es/eu/en/…), nombre, instrucciones?, pasos?, fuente (dataset/traducción) |
 | `ExerciseMuscle` | exerciseId, muscleId (taxonomía MuscleMap), role (PRIMARY/SECONDARY), coeficiente |
 | `Plan` | id, nombre, descripción, `scheduleType` (FIXED_WEEKDAYS / CYCLIC_ROTATION), activo (un único plan activo a la vez) |
 | `PlanScheduleDay` | id, planId, `dayOfWeek` (0–6), tipo (WORKOUT/REST/CARDIO), sessionId? (solo FIXED_WEEKDAYS) |
@@ -168,7 +168,7 @@ eus/christian/myapplication/
 Notas de diseño:
 - Guardar **snapshots** desde la creación de la sesión (`SessionSet`, `SessionExercise`) para que editar el plan no altere sesiones en curso ni el historial. Los cambios de plan se versionan o solo afectan a ocurrencias futuras.
 - IDs UUID/ULID para export/import y futura sincronización; fechas/horas en `Instant` UTC + fecha local calculada con la zona del usuario; pesos canónicos en kg y distancias en km (conversión solo en UI).
-- `ExerciseTranslation` soporta es/eu y nuevos idiomas; `ExerciseMuscle`: tabla curada que mapea el dataset (`target`, `muscle_group`, `secondary_muscles`, `category`) a los 36 músculos de MuscleMap. Los 29 ejercicios de cardio (`target = cardiovascular system`) se marcan `isCardio` y no requieren músculo primario; el test valida que todo ejercicio de fuerza tenga al menos un músculo primario y que el mapeo cubra los 1.324.
+- `ExerciseTranslation` soporta es/eu/en y nuevos idiomas; `ExerciseMuscle`: tabla curada que mapea el dataset (`target`, `muscle_group`, `secondary_muscles`, `category`) a los 36 músculos de MuscleMap y se ajusta con la revisión anatómica individual (`tools/exercise_muscle_review.json`). Los 29 ejercicios de cardio (`target = cardiovascular system`) se marcan `isCardio` y no requieren músculo primario; el test valida que todo ejercicio de fuerza tenga al menos un músculo primario y que el mapeo cubra los 1.324.
 - La recuperación se **deriva** de `SetLog` + calibraciones + eventos; opcionalmente cachear el estado por músculo para el mapa.
 - Migraciones Room soportadas desde la v1; **seed transaccional** del catálogo desde `catalog.json` en el primer arranque (no base pre-poblada, para no acoplar el esquema al script). Esquema completo en `docs/TECH_SPEC.md §3`.
 
@@ -423,7 +423,7 @@ Notas de diseño:
 ### Estado de implementación (2026-12-18)
 - **Fase 0 completada**: stack, Room v1, catálogo offline (1.324 ejercicios + 3.841 mapeos), Material 3 + Nunito, es/eu con override, servicios declarados, licencias, tests y CI local.
 - **Recursos**: GIFs convertidos a WebP animado con ffmpeg cuando reduce ≥20 % y SSIM ≥0.985 (1.320 WebP + 4 GIF conservados; 56,2 MB frente a 122,8 MB); catálogo JSON 3,49 MB; APK release ~77 MB.
-- **Traducciones**: 1.324 nombres es/eu revisados (`ASSISTED_REVIEWED`; español con overrides curados y naturalización, euskera desde el español revisado con léxico protegido) e instrucciones eu generadas de forma asistida (`MACHINE_ASSISTED`, pendientes de revisión editorial).
+- **Traducciones**: 1.324 nombres es/eu revisados (`ASSISTED_REVIEWED`; español con overrides curados y naturalización, euskera desde el español revisado con léxico protegido) e instrucciones eu generadas de forma asistida (`MACHINE_ASSISTED`, pendientes de revisión editorial). Se añade **inglés** completo (interfaz, taxonomía y catálogo de ejercicios; 1.324 nombres/instrucciones/pasos, con `0609` completado asistidamente) y la revisión anatómica individual de músculos para los 1.324 ejercicios (`tools/exercise_muscle_review.json`).
 - **Fase 1 completada**: planes fijos y cíclicos, editor de sesiones/ejercicios/series y cardio, calendario con ocurrencias/rollover/skip/reprogramación, ejecución de sesión con series peso/reps/RIR, temporizador de descanso persistido, biblioteca con filtros/detalle/GIF e historial básico. Añadida opción «Por lado (unilateral)» en series (Room v2).
 - **Fase 2 completada**: port de MuscleMapJS a Compose Canvas (4 modelos, 36 músculos, heatmap, selección por toque y lista accesible), `RecoveryEngine` con decaimiento/RIR/reps/por lado/cardio/contexto, `CheckinEngine` híbrido, check-in diario con motivos/dirección/nota, calibraciones auditadas, historial y recordatorio diario con WorkManager.
 - **Fase 3 completada**: doble progresión y predicción con ajuste por recuperación, PR automáticos (peso máx./1RM estimado/reps) y calculadora Epley/Brzycki, niveles de fuerza por sexo/peso corporal, consistencia semanal/mensual con calendario y racha, pasos con `StepCounterService` en primer plano y `StepBucketTracker`, logros con evaluador y catálogo de 20 logros; pantalla de Progreso ampliada.

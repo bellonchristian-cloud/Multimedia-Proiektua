@@ -20,6 +20,8 @@ import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.health.HealthConnectManager
 import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
@@ -48,6 +50,7 @@ import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.SessionSetData
 import java.time.Duration
 import eus.christian.myapplication.domain.model.StepType
+import eus.christian.myapplication.domain.model.StepSource
 import eus.christian.myapplication.domain.repository.PlanRepository
 import eus.christian.myapplication.domain.repository.RecoveryRepository
 import eus.christian.myapplication.domain.repository.WorkoutRepository
@@ -132,6 +135,8 @@ data class ProgressUiState(
     val hasProfile: Boolean = false,
     val stepDays: List<StepDayEntity> = emptyList(),
     val stepsTrackingEnabled: Boolean = false,
+    val stepsHealthConnectAvailable: Boolean = false,
+    val stepsHealthConnectGranted: Boolean = false,
     val stepDailyGoal: Int = 10_000,
     val stepWeeklyGoal: Int = 70_000,
     val unlockedAchievements: Set<String> = emptySet(),
@@ -159,8 +164,12 @@ class ProgressViewModel @Inject constructor(
     private val taxonomy: Taxonomy,
     private val preferences: AppPreferences,
     private val clock: AppClock,
+    private val healthConnectManager: HealthConnectManager,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    val stepsHealthPermissions: Set<String> get() = healthConnectManager.stepsPermissions
+    private val contentLang: String
+        get() = contentLanguage(context.resources.configuration.locales[0].language)
     private val _state = MutableStateFlow(ProgressUiState())
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
     private var occurrenceInputs: List<OccurrenceInput> = emptyList()
@@ -240,12 +249,15 @@ class ProgressViewModel @Inject constructor(
                 null
             }
             val cyclePerformanceFactor = cycleState?.impact?.performanceFactor ?: 1.0
+            refreshSteps()
 
             val rawPrs = progressDao.getAllPrs()
             val nameCache = mutableMapOf<String, String>()
             suspend fun exerciseName(id: String): String = nameCache.getOrPut(id) {
+                val translations = exerciseDao.getTranslations(id)
                 ExerciseNameFormatter.withoutVariant(
-                    exerciseDao.getTranslations(id).firstOrNull { it.lang == "es" }?.name
+                    translations.firstOrNull { it.lang == contentLang }?.name
+                        ?: translations.firstOrNull { it.lang == "es" }?.name
                         ?: exerciseDao.getById(id)?.nameOriginal
                         ?: id,
                 )
@@ -527,6 +539,61 @@ class ProgressViewModel @Inject constructor(
         }
     }
 
+    fun refreshSteps() {
+        viewModelScope.launch {
+            val available = runCatching { healthConnectManager.isAvailable() }.getOrDefault(false)
+            val granted = if (available) {
+                runCatching { healthConnectManager.hasStepsPermission() }.getOrDefault(false)
+            } else {
+                false
+            }
+            _state.update {
+                it.copy(
+                    stepsHealthConnectAvailable = available,
+                    stepsHealthConnectGranted = granted,
+                )
+            }
+            if (available && granted && preferences.stepsTrackingEnabled.first()) {
+                syncHealthConnectSteps()
+            }
+        }
+    }
+
+    private suspend fun syncHealthConnectSteps() {
+        val today = clock.today()
+        val from = today.minusDays(29)
+        val counts = healthConnectManager.readDailySteps(from, today) ?: return
+        val now = clock.now()
+        counts.forEach { (date, steps) ->
+            if (steps <= 0 || date.isBefore(from) || date.isAfter(today)) return@forEach
+            val existing = stepsDao.getDay(date)
+            if (existing == null || existing.source != StepSource.HEALTH_CONNECT || existing.steps != steps) {
+                stepsDao.upsertDay(
+                    StepDayEntity(
+                        localDate = date,
+                        steps = steps,
+                        source = StepSource.HEALTH_CONNECT,
+                        updatedAt = now,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun startHealthConnectTracking() {
+        viewModelScope.launch {
+            preferences.setStepsTrackingEnabled(true)
+            _state.update {
+                it.copy(
+                    stepsTrackingEnabled = true,
+                    stepsHealthConnectGranted = true,
+                )
+            }
+            StepCounterService.stop(context)
+            syncHealthConnectSteps()
+        }
+    }
+
     fun startStepsTracking() {
         viewModelScope.launch {
             preferences.setStepsTrackingEnabled(true)
@@ -537,6 +604,7 @@ class ProgressViewModel @Inject constructor(
     fun stopStepsTracking() {
         viewModelScope.launch {
             preferences.setStepsTrackingEnabled(false)
+            _state.update { it.copy(stepsTrackingEnabled = false) }
             StepCounterService.stop(context)
         }
     }

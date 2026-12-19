@@ -1,5 +1,6 @@
 package eus.christian.myapplication.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import eus.christian.myapplication.core.database.AppDatabase
 import eus.christian.myapplication.core.database.dao.ExerciseDao
@@ -15,6 +16,7 @@ import eus.christian.myapplication.core.database.entity.SessionSetEntity
 import eus.christian.myapplication.core.database.entity.SetLogEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.core.util.AppClock
+import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.PrCalculator
 import eus.christian.myapplication.domain.model.CardioType
@@ -34,6 +36,7 @@ import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.WorkoutRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -48,7 +51,17 @@ class WorkoutRepositoryImpl @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val exerciseDao: ExerciseDao,
     private val clock: AppClock,
+    @ApplicationContext private val context: Context,
 ) : WorkoutRepository {
+    private val contentLang: String
+        get() = contentLanguage(context.resources.configuration.locales[0].language)
+
+    private suspend fun localizedExerciseName(exerciseId: String, fallback: String): String {
+        val translations = exerciseDao.getTranslations(exerciseId)
+        return translations.firstOrNull { it.lang == contentLang }?.name
+            ?: translations.firstOrNull { it.lang == "es" }?.name
+            ?: fallback
+    }
 
     override suspend fun ensureSchedule(today: LocalDate): List<ScheduledOccurrenceEntity> =
         database.withTransaction {
@@ -253,9 +266,10 @@ class WorkoutRepositoryImpl @Inject constructor(
         var order = 0
         planExercises.forEach { planExercise ->
             val exercise = exerciseDao.getById(planExercise.exerciseId)
-            val translation = exerciseDao.getTranslations(planExercise.exerciseId)
-                .firstOrNull { it.lang == "es" }?.name
-            val snapshotName = translation ?: exercise?.nameOriginal ?: planExercise.exerciseId
+            val snapshotName = localizedExerciseName(
+                planExercise.exerciseId,
+                exercise?.nameOriginal ?: planExercise.exerciseId,
+            )
             val sessionExerciseId = UUID.randomUUID().toString()
             workoutDao.upsertSessionExercises(
                 listOf(
@@ -380,9 +394,10 @@ class WorkoutRepositoryImpl @Inject constructor(
             val sets = workoutDao.getSessionSets(sessionExercise.id).map { set ->
                 SessionSetData(set = set, log = workoutDao.getSetLog(set.id))
             }
-            val exerciseName = exerciseDao.getTranslations(sessionExercise.exerciseId)
-                .firstOrNull { it.lang == "es" }?.name
-                ?: sessionExercise.nameSnapshot
+            val exerciseName = localizedExerciseName(
+                sessionExercise.exerciseId,
+                sessionExercise.nameSnapshot,
+            )
             SessionExerciseData(exercise = sessionExercise, displayName = exerciseName, sets = sets)
         }
         val cardioLogs = workoutDao.getCardioForSession(sessionId)
@@ -459,8 +474,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             val exercise = exerciseDao.getById(exerciseId) ?: return@withTransaction null
             val session = workoutDao.getSessionById(sessionId) ?: return@withTransaction null
             val existing = workoutDao.getSessionExercises(sessionId)
-            val name = exerciseDao.getTranslations(exerciseId).firstOrNull { it.lang == "es" }?.name
-                ?: exercise.nameOriginal
+            val name = localizedExerciseName(exerciseId, exercise.nameOriginal)
             val id = UUID.randomUUID().toString()
             workoutDao.upsertSessionExercises(
                 listOf(
@@ -498,8 +512,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         database.withTransaction {
             val current = workoutDao.getSessionExercise(sessionExerciseId) ?: return@withTransaction false
             val exercise = exerciseDao.getById(newExerciseId) ?: return@withTransaction false
-            val name = exerciseDao.getTranslations(newExerciseId).firstOrNull { it.lang == "es" }?.name
-                ?: exercise.nameOriginal
+            val name = localizedExerciseName(newExerciseId, exercise.nameOriginal)
             workoutDao.deleteSetLogsForExercise(sessionExerciseId)
             workoutDao.updateSessionExercises(
                 listOf(current.copy(exerciseId = newExerciseId, nameSnapshot = name)),

@@ -54,7 +54,14 @@ class WorkoutFlowTest {
             .build()
         clock = FakeClock(Instant.parse("2026-12-18T10:00:00Z"))
         plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock)
-        workouts = WorkoutRepositoryImpl(database, database.planDao(), database.workoutDao(), database.exerciseDao(), clock)
+        workouts = WorkoutRepositoryImpl(
+            database,
+            database.planDao(),
+            database.workoutDao(),
+            database.exerciseDao(),
+            clock,
+            context,
+        )
     }
 
     @After

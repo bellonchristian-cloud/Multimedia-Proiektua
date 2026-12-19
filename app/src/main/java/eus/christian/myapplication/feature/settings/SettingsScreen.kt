@@ -796,4 +796,5 @@ private fun languageLabel(language: AppLanguage): Int = when (language) {
     AppLanguage.SYSTEM -> R.string.settings_language_system
     AppLanguage.SPANISH -> R.string.settings_language_spanish
     AppLanguage.BASQUE -> R.string.settings_language_basque
+    AppLanguage.ENGLISH -> R.string.settings_language_english
 }

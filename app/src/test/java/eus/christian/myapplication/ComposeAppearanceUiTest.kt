@@ -97,7 +97,26 @@ class ComposeAppearanceUiTest {
     }
 
     @Test
-    fun languagePreferenceSwitchBetweenSpanishAndBasqueIsObservable() = runBlocking<Unit> {
+    @Config(qualifiers = "en")
+    fun englishLocaleRendersEnglishStrings() {
+        composeRule.setContent {
+            AppTheme(themeMode = ThemeMode.LIGHT) {
+                Column {
+                    Text(stringResource(R.string.settings_title))
+                    Text(stringResource(R.string.home_start_workout))
+                    Text(stringResource(R.string.nav_performance))
+                    Text(stringResource(R.string.settings_language_english))
+                }
+            }
+        }
+        composeRule.onNodeWithText("Settings").assertExists()
+        composeRule.onNodeWithText("Start session").assertExists()
+        composeRule.onNodeWithText("Performance").assertExists()
+        composeRule.onNodeWithText("English").assertExists()
+    }
+
+    @Test
+    fun languagePreferenceSwitchBetweenLanguagesIsObservable() = runBlocking<Unit> {
         var observedLanguage: AppLanguage? = null
         composeRule.setContent {
             val language by preferences.language.collectAsState(initial = AppLanguage.SYSTEM)
@@ -111,6 +130,9 @@ class ComposeAppearanceUiTest {
                 Button(onClick = { scope.launch { preferences.setLanguage(AppLanguage.SPANISH) } }) {
                     Text("to-es")
                 }
+                Button(onClick = { scope.launch { preferences.setLanguage(AppLanguage.ENGLISH) } }) {
+                    Text("to-en")
+                }
             }
         }
         composeRule.waitUntilIdle { observedLanguage == AppLanguage.SPANISH }
@@ -121,6 +143,11 @@ class ComposeAppearanceUiTest {
         composeRule.waitUntilIdle { observedLanguage == AppLanguage.BASQUE }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("lang=BASQUE").assertExists()
+
+        composeRule.onNodeWithText("to-en").performClick()
+        composeRule.waitUntilIdle { observedLanguage == AppLanguage.ENGLISH }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("lang=ENGLISH").assertExists()
 
         composeRule.onNodeWithText("to-es").performClick()
         composeRule.waitUntilIdle { observedLanguage == AppLanguage.SPANISH }

@@ -1,0 +1,103 @@
+package eus.christian.myapplication
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import eus.christian.myapplication.core.database.CatalogFile
+import eus.christian.myapplication.domain.model.ExerciseRole
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CatalogReviewIntegrityTest {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val allowedMuscles = setOf(
+        "abs", "adductors", "ankles", "biceps", "calves", "central-quad", "chest",
+        "deltoids", "feet", "forearm", "front-deltoid", "gluteal", "hamstring",
+        "hip-flexors", "inner-quad", "knees", "lateral-deltoid", "lower-abs",
+        "lower-back", "lower-chest", "lower-trapezius", "neck", "obliques",
+        "outer-quad", "quadriceps", "rear-deltoid", "rhomboids", "rotator-cuff",
+        "serratus", "tibialis", "trapezius", "triceps", "upper-abs", "upper-back",
+        "upper-chest", "upper-trapezius",
+    )
+    private val roleCoeff = mapOf(
+        ExerciseRole.PRIMARY.name to 1.0,
+        ExerciseRole.SECONDARY.name to 0.5,
+        ExerciseRole.STABILIZER.name to 0.25,
+    )
+
+    @Test
+    fun bundledCatalogCoversReviewedMusclesAndAllTranslations() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val payload = context.assets.open("catalog/catalog.json")
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val catalog = json.decodeFromString(CatalogFile.serializer(), payload)
+
+        assertEquals(1324, catalog.exercises.size)
+        assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
+        assertEquals(29, catalog.exercises.count { it.isCardio })
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 14)
+
+        catalog.exercises.forEach { exercise ->
+            setOf("es", "eu", "en").forEach { lang ->
+                val translation = exercise.translations[lang]
+                assertTrue("${exercise.id}: falta traducción $lang", translation != null)
+                assertTrue("${exercise.id}: nombre vacío en $lang", translation!!.name.isNotBlank())
+                assertTrue("${exercise.id}: instrucciones vacías en $lang", translation.instructions.isNotBlank())
+                assertTrue("${exercise.id}: sin pasos en $lang", translation.steps.isNotEmpty())
+            }
+            val muscles = exercise.muscles
+            assertTrue("${exercise.id}: sin músculos", muscles.isNotEmpty())
+            assertTrue("${exercise.id}: demasiados músculos (${muscles.size})", muscles.size <= 7)
+            assertEquals(
+                "${exercise.id}: muscleId duplicado",
+                muscles.size,
+                muscles.map { it.muscleId }.toSet().size,
+            )
+            muscles.forEach { muscle ->
+                assertTrue("${exercise.id}: muscleId inválido ${muscle.muscleId}", muscle.muscleId in allowedMuscles)
+                val expected = roleCoeff[muscle.role]
+                assertTrue("${exercise.id}: rol inválido ${muscle.role}", expected != null)
+                assertEquals("${exercise.id}/${muscle.muscleId}: coeficiente", expected!!, muscle.coefficient, 0.0001)
+            }
+            if (!exercise.isCardio) {
+                assertTrue(
+                    "${exercise.id}: ejercicio de fuerza sin PRIMARY",
+                    muscles.any { it.role == ExerciseRole.PRIMARY.name },
+                )
+            }
+            val rank = mapOf(
+                ExerciseRole.PRIMARY.name to 0,
+                ExerciseRole.SECONDARY.name to 1,
+                ExerciseRole.STABILIZER.name to 2,
+            )
+            val sorted = muscles.sortedWith(compareBy({ rank.getValue(it.role) }, { it.muscleId }))
+            assertEquals("${exercise.id}: músculos fuera de orden canónico", sorted, muscles)
+        }
+
+        val byId = catalog.exercises.associateBy { it.id }
+        // Correcciones representativas de la revisión anatómica individual.
+        val bench = byId.getValue("0025").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("chest").role)
+        assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps").role)
+        assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("rotator-cuff").role)
+        val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
+        val sideBend = byId.getValue("0407").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, sideBend.getValue("obliques").role)
+        val calfRaise = byId.getValue("1379").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, calfRaise.getValue("calves").role)
+        assertFalse(calfRaise.containsKey("hamstring"))
+        // Excepción inglesa completada al no existir instrucciones en el dataset.
+        val londonBridge = byId.getValue("0609").translations.getValue("en")
+        assertTrue(londonBridge.instructions.isNotBlank())
+        assertEquals("MACHINE_ASSISTED", londonBridge.source)
+    }
+}

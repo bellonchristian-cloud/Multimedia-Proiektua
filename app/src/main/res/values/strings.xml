@@ -80,6 +80,7 @@
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Idioma del sistema</string>
     <string name="settings_language_spanish">Español</string>
+    <string name="settings_language_english">Inglés</string>
     <string name="settings_language_basque">Euskera</string>
     <string name="settings_notifications">Notificaciones</string>
     <string name="settings_notif_checkin">Recordatorio de check-in</string>
@@ -155,6 +156,7 @@
     <string name="cycle_health_no_data">No se encontraron registros de menstruación en Health Connect.</string>
     <string name="cycle_health_permission_denied">Permiso de lectura de menstruación denegado.</string>
     <string name="cycle_health_error">No se pudieron leer los datos de Health Connect.</string>
+    <string name="health_connect_rationale">PumpGrid solo lee de Health Connect los pasos diarios y los registros de menstruación que tú autorices. Los pasos se guardan solo en tu dispositivo para tus estadísticas; los registros de menstruación se usan para estimar tu fase del ciclo y ajustar recuperación, descanso y predicciones. Nada se envía a servidores. Es una orientación y no sustituye consejo médico.</string>
     <string name="cycle_pick_date">Elegir fecha</string>
     <string name="cycle_phase_label">Fase actual</string>
     <string name="settings_about">Acerca de</string>
@@ -621,6 +623,8 @@
     <string name="social_remove_reply">Eliminar respuesta</string>
     <string name="social_reply_to">Respondiendo a @%1$s</string>
     <string name="social_replies_title">Respuestas</string>
+    <string name="social_attach">Adjuntar</string>
+    <string name="social_remove_attachment">Quitar</string>
     <string name="social_publish">Publicar</string>
     <string name="social_post_title_label">Título (opcional)</string>
     <string name="social_post_body_label">¿Cómo va tu entrenamiento?</string>

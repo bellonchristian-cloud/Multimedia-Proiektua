@@ -9,9 +9,13 @@ fun applyAppLanguage(language: AppLanguage) {
         AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
         AppLanguage.SPANISH -> LocaleListCompat.forLanguageTags("es")
         AppLanguage.BASQUE -> LocaleListCompat.forLanguageTags("eu")
+        AppLanguage.ENGLISH -> LocaleListCompat.forLanguageTags("en")
     }
     AppCompatDelegate.setApplicationLocales(locales)
 }
 
-fun contentLanguage(localeLanguageTag: String): String =
-    if (localeLanguageTag.startsWith("eu", ignoreCase = true)) "eu" else "es"
+fun contentLanguage(localeLanguageTag: String): String = when {
+    localeLanguageTag.startsWith("eu", ignoreCase = true) -> "eu"
+    localeLanguageTag.startsWith("en", ignoreCase = true) -> "en"
+    else -> "es"
+}

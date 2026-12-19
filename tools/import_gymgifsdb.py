@@ -4,7 +4,8 @@
 - Empareja los ejercicios del catálogo con el repositorio por nombre original normalizado.
 - Convierte cada GIF a WebP animado manteniendo el fondo blanco original y el timing.
 - Conserva los nombres en español revisados (no los sobrescribe con la API del
-  repositorio) y reclasifica músculos en PRIMARY / SECONDARY / STABILIZER.
+  repositorio) y aplica la revisión anatómica curada de músculos
+  (`tools/exercise_muscle_review.json`).
 - Incrementa catalogVersion para que la app vuelva a sembrar el catálogo.
 - Tras importar GIFs, ejecutar `tools/review_exercise_names.py` si se actualiza
   la revisión de nombres.
@@ -23,54 +24,13 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from import_exercises import MUSCLE_MAP  # noqa: E402
-from muscle_roles import ROLE_COEFF, refine_roles  # noqa: E402
+from muscle_review import load_review, reviewed_muscles  # noqa: E402
 
 
 def normalize_name(value: str) -> str:
     text = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().lower()
     text = re.sub(r"\bv\s*\.?\s*(\d+)\b", r"v\1", text)
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
-
-
-def map_raw_muscle(raw: str | None) -> list[str]:
-    if not raw:
-        return []
-    key = raw.strip().lower()
-    return list(MUSCLE_MAP.get(key, []))
-
-
-def compute_muscles(item: dict) -> list[dict]:
-    primary: list[str] = []
-    for raw in [item.get("target")]:
-        for muscle_id in map_raw_muscle(raw):
-            if muscle_id not in primary:
-                primary.append(muscle_id)
-
-    secondary: list[str] = []
-    for raw in [item.get("muscleGroup")]:
-        for muscle_id in map_raw_muscle(raw):
-            if muscle_id not in primary and muscle_id not in secondary:
-                secondary.append(muscle_id)
-
-    stabilizer: list[str] = []
-    for raw in item.get("secondaryMuscles") or []:
-        for muscle_id in map_raw_muscle(raw):
-            if muscle_id not in primary and muscle_id not in secondary and muscle_id not in stabilizer:
-                stabilizer.append(muscle_id)
-
-    if not secondary and stabilizer:
-        secondary.append(stabilizer.pop(0))
-
-    result = []
-    for role, ids in (("PRIMARY", primary), ("SECONDARY", secondary), ("STABILIZER", stabilizer)):
-        for muscle_id in sorted(ids):
-            result.append({
-                "muscleId": muscle_id,
-                "role": role,
-                "coefficient": ROLE_COEFF[role],
-            })
-    return refine_roles(item.get("nameOriginal", ""), result)
 
 
 def convert(job: tuple[str, str, str]) -> tuple[str, str]:
@@ -104,6 +64,14 @@ def main() -> int:
 
     catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
     exercises = catalog["exercises"]
+    muscle_review = load_review()
+    for item in exercises:
+        reviewed = reviewed_muscles(
+            muscle_review, str(item["id"]), is_cardio=bool(item.get("isCardio"))
+        )
+        if reviewed is None:
+            raise SystemExit(f"Falta revisión muscular para {item['id']}")
+        item["muscles"] = reviewed
     repo_en = json.loads((args.repo / "api/en/exercises.json").read_text(encoding="utf-8"))["exercises"]
     repo_es = {
         item["id"]: item
@@ -150,7 +118,6 @@ def main() -> int:
             es_name = reviewed_name.strip()
             item.setdefault("translations", {}).setdefault("es", {})["name"] = es_name
             es_names[item["id"]] = es_name
-        item["muscles"] = compute_muscles(item)
 
     print(f"Emparejados: {matched}/{len(exercises)}; sin GIF en repo: {len(missing)} {missing[:5]}", flush=True)
     ok = errors = 0

@@ -58,7 +58,7 @@ enum class CalibrationEventType {
 
 enum class PrType { MAX_WEIGHT, MAX_E1RM, MAX_REPS }
 
-enum class StepSource { SENSOR }
+enum class StepSource { SENSOR, HEALTH_CONNECT }
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT, AMOLED }
 
@@ -66,4 +66,5 @@ enum class AppLanguage(val tag: String?) {
     SYSTEM(null),
     SPANISH("es"),
     BASQUE("eu"),
+    ENGLISH("en"),
 }

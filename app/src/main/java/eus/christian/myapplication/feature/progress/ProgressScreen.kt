@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.PermissionController
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -151,6 +152,18 @@ fun StepsSection(
             stepPermissionError = true
         }
     }
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { granted ->
+        if (granted.containsAll(viewModel.stepsHealthPermissions)) {
+            viewModel.startHealthConnectTracking()
+            stepPermissionError = false
+        } else {
+            stepPermissionError = true
+        }
+    }
+    val trackingActive = state.stepsTrackingEnabled &&
+        (!state.stepsHealthConnectAvailable || state.stepsHealthConnectGranted)
     val today = state.today
     val todaySteps = state.stepDays.firstOrNull { it.localDate == today }?.steps ?: 0
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -182,7 +195,7 @@ fun StepsSection(
                     Text(stringResource(R.string.steps_edit_goals))
                 }
                 Spacer(Modifier.height(4.dp))
-                if (state.stepsTrackingEnabled) {
+                if (trackingActive) {
                     PillButton(
                         text = stringResource(R.string.steps_disable),
                         onClick = { viewModel.stopStepsTracking() },
@@ -192,11 +205,19 @@ fun StepsSection(
                     PillButton(
                         text = stringResource(R.string.steps_enable),
                         onClick = {
-                            val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                            if (state.stepsHealthConnectAvailable) {
+                                if (state.stepsHealthConnectGranted) {
+                                    viewModel.startHealthConnectTracking()
+                                } else {
+                                    healthPermissionLauncher.launch(viewModel.stepsHealthPermissions)
+                                }
+                            } else {
+                                val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                permissionLauncher.launch(permissions.toTypedArray())
                             }
-                            permissionLauncher.launch(permissions.toTypedArray())
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )

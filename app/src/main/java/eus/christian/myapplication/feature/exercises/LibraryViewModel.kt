@@ -49,7 +49,11 @@ class LibraryViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     fun load(lang: String, query: String) {
-        val normalizedLang = if (lang == "eu") "eu" else "es"
+        val normalizedLang = when (lang) {
+            "eu" -> "eu"
+            "en" -> "en"
+            else -> "es"
+        }
         val current = _state.value
         if (current.lang == normalizedLang && allRows.isNotEmpty() && current.totalCount > 0) {
             _state.value = current.copy(query = query)

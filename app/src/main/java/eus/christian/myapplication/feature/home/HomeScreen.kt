@@ -89,7 +89,10 @@ fun HomeScreen(
     val date = todayState.today.takeIf { !it.isEqual(LocalDate.MIN) } ?: LocalDate.now()
     val configuration = LocalConfiguration.current
     val locale = Locale.forLanguageTag(contentLanguage(configuration.locales[0].language))
-    val datePattern = if (locale.language == "eu") "EEEE, MMMM d" else "EEEE, d 'de' MMMM"
+    val datePattern = when (locale.language) {
+        "eu", "en" -> "EEEE, MMMM d"
+        else -> "EEEE, d 'de' MMMM"
+    }
     val dateLabel = date.format(DateTimeFormatter.ofPattern(datePattern, locale))
         .replaceFirstChar { it.uppercase(locale) }
 

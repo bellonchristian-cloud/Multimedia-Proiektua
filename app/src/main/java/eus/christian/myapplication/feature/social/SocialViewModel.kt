@@ -16,6 +16,7 @@ import eus.christian.myapplication.core.database.dao.StepsDao
 import eus.christian.myapplication.core.database.dao.WorkoutDao
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
+import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.data.PublicStatsSyncManager
 import eus.christian.myapplication.data.remote.PublicStats
@@ -98,6 +99,8 @@ class SocialViewModel @Inject constructor(
     private val clock: AppClock,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    private val contentLang: String
+        get() = contentLanguage(context.resources.configuration.locales[0].language)
     private val _state = MutableStateFlow(SocialUiState(configured = repository.isConfigured, loading = repository.isConfigured))
     val state: StateFlow<SocialUiState> = _state.asStateFlow()
 
@@ -302,7 +305,8 @@ class SocialViewModel @Inject constructor(
                 progressDao.getAllPrs().take(30).map { pr ->
                     val name = nameCache.getOrPut(pr.exerciseId) {
                         ExerciseNameFormatter.withoutVariant(
-                            exerciseDao.getTranslations(pr.exerciseId).firstOrNull { it.lang == "es" }?.name
+                            exerciseDao.getTranslations(pr.exerciseId).firstOrNull { it.lang == contentLang }?.name
+                                ?: exerciseDao.getTranslations(pr.exerciseId).firstOrNull { it.lang == "es" }?.name
                                 ?: exerciseDao.getById(pr.exerciseId)?.nameOriginal
                                 ?: pr.exerciseId,
                         )
@@ -339,7 +343,7 @@ class SocialViewModel @Inject constructor(
         publishPost(SocialPostKind.STATUS, title, body, null, null)
     }
 
-    fun publishPr(pr: LocalPrOption, note: String) {
+    fun publishPr(pr: LocalPrOption, note: String, photoUri: Uri? = null) {
         val payload = buildJsonObject {
             put("exerciseId", pr.exerciseId)
             put("exercise", pr.exerciseName)
@@ -349,7 +353,20 @@ class SocialViewModel @Inject constructor(
             pr.rir?.let { put("rir", it) }
             pr.e1rm?.let { put("e1rm", it) }
         }
-        publishPost(SocialPostKind.PR, pr.exerciseName, note, payload, null)
+        if (photoUri == null) {
+            publishPost(SocialPostKind.PR, pr.exerciseName, note, payload, null)
+            return
+        }
+        _state.update { it.copy(busy = true, error = null, info = null) }
+        viewModelScope.launch {
+            val bytes = runCatching { compressPostImage(photoUri) }.getOrNull()
+            if (bytes == null) {
+                _state.update { it.copy(busy = false, error = "No se pudo procesar la imagen") }
+                return@launch
+            }
+            _state.update { it.copy(busy = false) }
+            publishPost(SocialPostKind.PR, pr.exerciseName, note, payload, bytes)
+        }
     }
 
     fun publishRoutine(option: ShareRoutineOption, note: String) {
@@ -387,8 +404,9 @@ class SocialViewModel @Inject constructor(
 
         val sessions = planRepository.getSessions(planId).map { session ->
             val exercises = planRepository.getPlanExercises(session.id).map { planExercise ->
-                val translation = exerciseDao.getTranslations(planExercise.exerciseId)
-                    .firstOrNull { it.lang == "es" }?.name
+                val translations = exerciseDao.getTranslations(planExercise.exerciseId)
+                val translation = translations.firstOrNull { it.lang == contentLang }?.name
+                    ?: translations.firstOrNull { it.lang == "es" }?.name
                 val original = exerciseDao.getById(planExercise.exerciseId)?.nameOriginal
                 val sets = planRepository.getPlanSets(planExercise.id).map { set ->
                     SetData(

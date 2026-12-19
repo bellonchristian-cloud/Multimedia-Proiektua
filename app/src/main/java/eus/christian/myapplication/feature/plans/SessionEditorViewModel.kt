@@ -1,9 +1,11 @@
 package eus.christian.myapplication.feature.plans
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import eus.christian.myapplication.core.database.dao.ExerciseDao
 import eus.christian.myapplication.core.database.dao.ExerciseDisplayRow
 import eus.christian.myapplication.core.database.entity.CardioTemplateEntity
@@ -11,6 +13,7 @@ import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
 import eus.christian.myapplication.core.database.entity.PlanSessionEntity
 import eus.christian.myapplication.core.database.entity.PlanSetEntity
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
+import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
@@ -50,8 +53,11 @@ class SessionEditorViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val exerciseDao: ExerciseDao,
     savedStateHandle: SavedStateHandle,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     val sessionId: String = savedStateHandle.get<String>("sessionId").orEmpty()
+    private val contentLang: String
+        get() = contentLanguage(context.resources.configuration.locales[0].language)
     private val refresh = MutableStateFlow(0)
 
     val state: StateFlow<SessionEditorUiState> = refresh.mapLatest { load() }
@@ -64,8 +70,9 @@ class SessionEditorViewModel @Inject constructor(
         val session = planRepository.getSession(sessionId) ?: return SessionEditorUiState(loading = false)
         val exercises = planRepository.getPlanExercises(sessionId).map { planExercise ->
             val exercise = exerciseDao.getById(planExercise.exerciseId)
-            val translated = exerciseDao.getTranslations(planExercise.exerciseId)
-                .firstOrNull { it.lang == "es" }?.name
+            val translations = exerciseDao.getTranslations(planExercise.exerciseId)
+            val translated = translations.firstOrNull { it.lang == contentLang }?.name
+                ?: translations.firstOrNull { it.lang == "es" }?.name
             PlanExerciseUi(
                 exercise = planExercise,
                 name = ExerciseNameFormatter.withoutVariant(
@@ -108,10 +115,11 @@ class SessionEditorViewModel @Inject constructor(
         _picker.value = _picker.value.copy(query = query)
         viewModelScope.launch {
             val normalized = TextNormalizer.normalize(query)
+            val lang = contentLang
             val rows = if (normalized.isBlank()) {
-                exerciseDao.getDisplayPage("es", limit = 60, offset = 0)
+                exerciseDao.getDisplayPage(lang, limit = 60, offset = 0)
             } else {
-                exerciseDao.search(normalized, "es", limit = 60)
+                exerciseDao.search(normalized, lang, limit = 60)
             }
             _picker.value = _picker.value.copy(rows = rows)
         }
