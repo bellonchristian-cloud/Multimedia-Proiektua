@@ -482,13 +482,6 @@
     <string name="recovery_checkin_body">Responde rápido para hasta %1$d músculos fatigados.</string>
     <string name="recovery_checkin_start">Empezar check-in</string>
     <string name="recovery_enable_reminder">Activar recordatorio diario</string>
-    <string name="recovery_group_chest">Pecho</string>
-    <string name="recovery_group_back">Espalda</string>
-    <string name="recovery_group_shoulders">Hombros</string>
-    <string name="recovery_group_arms">Brazos</string>
-    <string name="recovery_group_core">Abdomen y core</string>
-    <string name="recovery_group_legs">Piernas y glúteos</string>
-    <string name="recovery_group_neck">Cuello</string>
     <string name="recovery_group_expand">Desplegar grupo</string>
     <string name="recovery_group_collapse">Plegar grupo</string>
     <string name="section_expand">Desplegar sección</string>

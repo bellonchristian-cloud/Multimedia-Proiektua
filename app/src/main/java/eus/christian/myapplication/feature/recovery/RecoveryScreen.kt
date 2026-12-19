@@ -293,52 +293,81 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             muscleListSections.forEach { section ->
                 val expanded = section.id in expandedGroups
+                val sectionRecovery = if (section.hasParts) {
+                    overview?.let { RecoveryEngine.groupRecovery(it.muscles, section.id) }
+                } else {
+                    overview?.muscles?.get(section.id)
+                }
+                val sectionPct = sectionRecovery?.recoveryPercent?.roundToInt() ?: 100
+                val sectionSelected = state.selectedMuscleId in section.allMuscleIds
                 EmberCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .feedbackClick {
-                            expandedGroups = if (expanded) {
-                                expandedGroups - section.id
+                            if (section.hasParts) {
+                                expandedGroups = if (expanded) {
+                                    expandedGroups - section.id
+                                } else {
+                                    expandedGroups + section.id
+                                }
                             } else {
-                                expandedGroups + section.id
+                                viewModel.selectMuscle(section.id)
                             }
                         },
                     padding = 12.dp,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    recoveryColor(
+                                        sectionRecovery,
+                                        colors.danger,
+                                        colors.warn,
+                                        colors.sage,
+                                        colors.mutedFill,
+                                    ),
+                                ),
+                        )
+                        Spacer(Modifier.size(8.dp))
                         Text(
-                            text = stringResource(section.titleRes),
+                            text = viewModel.muscleLabel(section.id, lang),
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary,
+                            color = if (sectionSelected) colors.accent else colors.textPrimary,
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(
-                            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = stringResource(
-                                if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
-                            ),
-                            tint = colors.textSecondary,
+                        Text(
+                            text = "$sectionPct%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textSecondary,
                         )
+                        if (section.hasParts) {
+                            Spacer(Modifier.size(4.dp))
+                            Icon(
+                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = stringResource(
+                                    if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                                ),
+                                tint = colors.textSecondary,
+                            )
+                        }
                     }
                 }
-                if (expanded) {
+                if (expanded && section.hasParts) {
                     Column(
                         modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        section.muscleIds.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pair.forEach { id ->
-                                    MuscleListRow(
-                                        label = viewModel.muscleLabel(id, lang),
-                                        recovery = overview?.muscles?.get(id),
-                                        selected = state.selectedMuscleId == id,
-                                        onClick = { viewModel.selectMuscle(id) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
+                        section.partIds.forEach { id ->
+                            MuscleListRow(
+                                label = viewModel.muscleLabel(id, lang),
+                                recovery = overview?.muscles?.get(id),
+                                selected = state.selectedMuscleId == id,
+                                onClick = { viewModel.selectMuscle(id) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -575,7 +604,7 @@ private fun CheckinDialog(
             buildSet {
                 initialExpandedGroup?.let { add(it) }
                 muscleListSections.forEach { section ->
-                    if (section.muscleIds.any { id ->
+                    if (section.hasParts && section.allMuscleIds.any { id ->
                             entriesById[id]?.muscle?.recoveryPercent?.let { it < 100.0 } == true
                         }
                     ) {
@@ -599,7 +628,7 @@ private fun CheckinDialog(
                 muscleListSections.forEach { section ->
                     val expanded = section.id in expandedGroups
                     val groupEntry = groupsById[section.id] ?: CheckinGroupState(section.id)
-                    val groupMuscles = section.muscleIds.mapNotNull { entriesById[it] }
+                    val groupMuscles = section.allMuscleIds.mapNotNull { entriesById[it] }
                     val groupBaseAvg = if (groupMuscles.isEmpty()) {
                         100.0
                     } else {
@@ -618,7 +647,7 @@ private fun CheckinDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(MaterialTheme.shapes.small)
-                                .feedbackClick {
+                                .feedbackClick(enabled = section.hasParts) {
                                     expandedGroups = if (expanded) {
                                         expandedGroups - section.id
                                     } else {
@@ -645,7 +674,7 @@ private fun CheckinDialog(
                             Spacer(Modifier.size(6.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(section.titleRes),
+                                    text = labelFor(section.id),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary,
                                 )
@@ -661,13 +690,15 @@ private fun CheckinDialog(
                                     color = if (groupEntry.adjusted) colors.accent else colors.textSecondary,
                                 )
                             }
-                            Icon(
-                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = stringResource(
-                                    if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
-                                ),
-                                tint = colors.textSecondary,
-                            )
+                            if (section.hasParts) {
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = stringResource(
+                                        if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                                    ),
+                                    tint = colors.textSecondary,
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             CheckinChoiceChip(
@@ -694,9 +725,9 @@ private fun CheckinDialog(
                             )
                         }
                     }
-                    if (expanded) {
+                    if (expanded && section.hasParts) {
                         Column(modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) {
-                            section.muscleIds.forEach { id ->
+                            section.partIds.forEach { id ->
                                 val entry = entriesById[id] ?: return@forEach
                                 CheckinMuscleEntry(
                                     entry = entry,

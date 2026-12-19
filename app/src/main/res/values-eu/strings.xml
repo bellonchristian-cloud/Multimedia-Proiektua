@@ -482,13 +482,6 @@
     <string name="recovery_checkin_body">Erantzun azkar %1$d muskulu nekaturentzat.</string>
     <string name="recovery_checkin_start">Hasi check-in-a</string>
     <string name="recovery_enable_reminder">Gaitu eguneroko gogorarazpena</string>
-    <string name="recovery_group_chest">Bularra</string>
-    <string name="recovery_group_back">Bizkarra</string>
-    <string name="recovery_group_shoulders">Sorbaldak</string>
-    <string name="recovery_group_arms">Besoak</string>
-    <string name="recovery_group_core">Sabelaldea eta muina</string>
-    <string name="recovery_group_legs">Hankak eta gluteoak</string>
-    <string name="recovery_group_neck">Lepoa</string>
     <string name="recovery_group_expand">Taldea zabaldu</string>
     <string name="recovery_group_collapse">Taldea tolestu</string>
     <string name="section_expand">Atala zabaldu</string>

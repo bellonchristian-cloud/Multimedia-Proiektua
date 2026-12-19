@@ -482,13 +482,6 @@
     <string name="recovery_checkin_body">Answer quickly for up to %1$d fatigued muscles.</string>
     <string name="recovery_checkin_start">Start check-in</string>
     <string name="recovery_enable_reminder">Enable daily reminder</string>
-    <string name="recovery_group_chest">Chest</string>
-    <string name="recovery_group_back">Back</string>
-    <string name="recovery_group_shoulders">Shoulders</string>
-    <string name="recovery_group_arms">Arms</string>
-    <string name="recovery_group_core">Abs and core</string>
-    <string name="recovery_group_legs">Legs and glutes</string>
-    <string name="recovery_group_neck">Neck</string>
     <string name="recovery_group_expand">Expand group</string>
     <string name="recovery_group_collapse">Collapse group</string>
     <string name="section_expand">Expand section</string>

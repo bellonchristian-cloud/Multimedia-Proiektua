@@ -1,56 +1,39 @@
 package eus.christian.myapplication.feature.recovery
 
-import eus.christian.myapplication.R
-
 data class MuscleListSection(
     val id: String,
-    val titleRes: Int,
-    val muscleIds: List<String>,
-)
+    val partIds: List<String> = emptyList(),
+) {
+    val hasParts: Boolean get() = partIds.isNotEmpty()
+    val allMuscleIds: List<String> get() = listOf(id) + partIds
+}
 
 val muscleListSections = listOf(
-    MuscleListSection(
-        id = "chest",
-        titleRes = R.string.recovery_group_chest,
-        muscleIds = listOf("chest", "upper-chest", "lower-chest"),
-    ),
-    MuscleListSection(
-        id = "back",
-        titleRes = R.string.recovery_group_back,
-        muscleIds = listOf(
-            "upper-back", "lower-back", "trapezius", "upper-trapezius", "lower-trapezius",
-            "rhomboids", "rotator-cuff", "serratus",
-        ),
-    ),
-    MuscleListSection(
-        id = "shoulders",
-        titleRes = R.string.recovery_group_shoulders,
-        muscleIds = listOf("deltoids", "front-deltoid", "lateral-deltoid", "rear-deltoid"),
-    ),
-    MuscleListSection(
-        id = "arms",
-        titleRes = R.string.recovery_group_arms,
-        muscleIds = listOf("biceps", "triceps", "forearm"),
-    ),
-    MuscleListSection(
-        id = "core",
-        titleRes = R.string.recovery_group_core,
-        muscleIds = listOf("abs", "upper-abs", "lower-abs", "obliques", "hip-flexors"),
-    ),
-    MuscleListSection(
-        id = "legs",
-        titleRes = R.string.recovery_group_legs,
-        muscleIds = listOf(
-            "quadriceps", "central-quad", "inner-quad", "outer-quad", "hamstring", "gluteal",
-            "adductors", "calves", "tibialis", "ankles", "feet", "knees",
-        ),
-    ),
-    MuscleListSection(
-        id = "neck",
-        titleRes = R.string.recovery_group_neck,
-        muscleIds = listOf("neck"),
-    ),
+    MuscleListSection("chest", listOf("upper-chest", "lower-chest")),
+    MuscleListSection("upper-back"),
+    MuscleListSection("lower-back"),
+    MuscleListSection("trapezius", listOf("upper-trapezius", "lower-trapezius")),
+    MuscleListSection("rhomboids"),
+    MuscleListSection("rotator-cuff"),
+    MuscleListSection("serratus"),
+    MuscleListSection("deltoids", listOf("front-deltoid", "lateral-deltoid", "rear-deltoid")),
+    MuscleListSection("biceps"),
+    MuscleListSection("triceps"),
+    MuscleListSection("forearm"),
+    MuscleListSection("abs", listOf("upper-abs", "lower-abs")),
+    MuscleListSection("obliques"),
+    MuscleListSection("hip-flexors"),
+    MuscleListSection("quadriceps", listOf("central-quad", "inner-quad", "outer-quad")),
+    MuscleListSection("hamstring"),
+    MuscleListSection("gluteal"),
+    MuscleListSection("adductors"),
+    MuscleListSection("calves"),
+    MuscleListSection("tibialis"),
+    MuscleListSection("feet"),
+    MuscleListSection("ankles"),
+    MuscleListSection("knees"),
+    MuscleListSection("neck"),
 )
 
 val muscleSectionByMuscle: Map<String, String> =
-    muscleListSections.flatMap { section -> section.muscleIds.map { it to section.id } }.toMap()
+    muscleListSections.flatMap { section -> section.allMuscleIds.map { it to section.id } }.toMap()

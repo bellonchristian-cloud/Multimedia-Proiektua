@@ -139,7 +139,7 @@ class RecoveryViewModel @Inject constructor(
     private fun openCheckin(focusMuscleId: String?) {
         val overview = _state.value.overview ?: return
         val entries = muscleListSections.flatMap { section ->
-            section.muscleIds.mapNotNull { id ->
+            section.allMuscleIds.mapNotNull { id ->
                 overview.muscles[id]?.let { CheckinEntryState(it) }
             }
         }
