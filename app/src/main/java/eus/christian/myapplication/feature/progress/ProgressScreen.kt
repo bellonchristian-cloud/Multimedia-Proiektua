@@ -1248,27 +1248,22 @@ private fun CalendarDayCell(
     val colors = LocalExtendedColors.current
     val bg = when (mark) {
         CalendarDayMark.COMPLETED -> colors.sage
-        CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.18f)
-        CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.18f)
+        CalendarDayMark.JUSTIFIED -> colors.warn
+        CalendarDayMark.UNJUSTIFIED -> colors.danger
         CalendarDayMark.REST -> colors.mutedFill
         CalendarDayMark.PLANNED -> colors.warn.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
     val fg = when {
-        mark == CalendarDayMark.COMPLETED -> colors.onEmber
-        mark == CalendarDayMark.JUSTIFIED -> colors.info
-        mark == CalendarDayMark.UNJUSTIFIED -> colors.danger
+        mark == CalendarDayMark.COMPLETED ||
+            mark == CalendarDayMark.JUSTIFIED ||
+            mark == CalendarDayMark.UNJUSTIFIED -> colors.onEmber
         mark == CalendarDayMark.REST -> colors.textTertiary
         mark == CalendarDayMark.PLANNED -> colors.warn
         isToday -> colors.textPrimary
         else -> colors.textSecondary
     }
-    val borderColor = when {
-        mark == CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.5f)
-        mark == CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.5f)
-        isToday && mark != CalendarDayMark.COMPLETED -> colors.accent
-        else -> null
-    }
+    val borderColor = if (isToday && mark != CalendarDayMark.COMPLETED) colors.accent else null
     Box(
         modifier = modifier
             .height(40.dp)

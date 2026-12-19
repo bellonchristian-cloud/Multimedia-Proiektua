@@ -414,26 +414,25 @@ private fun HomeWeekStrip(
                         .uppercase(locale)
                     val bg = when (day.mark) {
                         CalendarDayMark.COMPLETED -> colors.sage
-                        CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.18f)
-                        CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.18f)
+                        CalendarDayMark.JUSTIFIED -> colors.warn
+                        CalendarDayMark.UNJUSTIFIED -> colors.danger
                         CalendarDayMark.REST -> colors.mutedFill
                         CalendarDayMark.PLANNED -> colors.bgRaised2
                         CalendarDayMark.NONE -> Color.Transparent
                     }
                     val fg = when {
                         day.isFuture && day.mark == CalendarDayMark.NONE -> colors.textTertiary.copy(alpha = 0.5f)
-                        day.mark == CalendarDayMark.COMPLETED -> colors.onEmber
-                        day.mark == CalendarDayMark.JUSTIFIED -> colors.info
-                        day.mark == CalendarDayMark.UNJUSTIFIED -> colors.danger
+                        day.mark == CalendarDayMark.COMPLETED ||
+                            day.mark == CalendarDayMark.JUSTIFIED ||
+                            day.mark == CalendarDayMark.UNJUSTIFIED -> colors.onEmber
                         day.mark == CalendarDayMark.REST -> colors.textTertiary
                         day.isToday -> colors.textPrimary
                         else -> colors.textSecondary
                     }
-                    val borderColor = when {
-                        day.mark == CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.5f)
-                        day.mark == CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.5f)
-                        day.isToday && day.mark != CalendarDayMark.COMPLETED -> colors.accent
-                        else -> null
+                    val borderColor = if (day.isToday && day.mark != CalendarDayMark.COMPLETED) {
+                        colors.accent
+                    } else {
+                        null
                     }
                     Column(
                         modifier = Modifier
