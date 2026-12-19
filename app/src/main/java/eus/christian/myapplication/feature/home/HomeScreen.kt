@@ -47,6 +47,7 @@ import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.feature.progress.ProgressDashboard
+import eus.christian.myapplication.feature.progress.ProgressViewModel
 import eus.christian.myapplication.feature.workout.CardioLogDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -59,6 +60,7 @@ fun HomeScreen(
     onOpenPlans: () -> Unit,
     onOpenWorkout: () -> Unit,
     todayViewModel: TodayViewModel = hiltViewModel(),
+    progressViewModel: ProgressViewModel = hiltViewModel(),
 ) {
     val colors = LocalExtendedColors.current
     val todayState by todayViewModel.state.collectAsStateWithLifecycle()
@@ -129,7 +131,7 @@ fun HomeScreen(
         Spacer(Modifier.height(18.dp))
         SectionLabel(stringResource(R.string.progress_title))
         Spacer(Modifier.height(10.dp))
-        ProgressDashboard()
+        ProgressDashboard(progressViewModel)
         Spacer(Modifier.height(16.dp))
     }
 

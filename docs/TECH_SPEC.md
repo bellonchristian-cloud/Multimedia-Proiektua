@@ -20,7 +20,7 @@
 | Background | `WorkManager` (recordatorios/rollover diario) + 2 servicios en primer plano (`StepCounterService`, `WorkoutTimerService`) |
 | Iconos | Material Icons Extended (Apache-2.0) + iconos vectoriales propios si faltan |
 | Tipografía | **Nunito** (SIL OFL), incluida en `res/font` con su licencia |
-| Testing | JUnit4, `kotlinx-coroutines-test`, Turbine, fakes; Room/Compose/UI instrumentados; Robolectric para tests JVM de DAOs/ViewModels si aporta |
+| Testing | JUnit4, `kotlinx-coroutines-test`, Turbine, fakes; Room en memoria; **Compose UI con Robolectric** para flujos de pantalla en JVM/CI y smoke instrumental con `createComposeRule` |
 | Distribución | GitHub Releases (APK firmado) + opcional F-Droid; sin Play Store; **GPL-3.0** |
 
 No se usan: Health Connect, Google Play Services, Firebase, Vico, Navigation 3, Hilt alternatives en producción salvo fallback.
@@ -225,9 +225,10 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 ### 12.1 Tests obligatorios
 - **Dominio (JVM)**: todos los motores de `DOMAIN_SPEC`: recuperación (decaimiento, RIR, reps, secundarios, contexto, calibración y límites), progresión (subida/mantenimiento/parcial/RIR ausente/peso corporal/asistido), PR/1RM (Epley/Brzycki, RIR nulo, >12 reps), predicción (cold start/confianza/recuperación), niveles (umbrales/sexo no especificado/sin peso), consistencia (justificados neutrales, denominador 0, reprogramadas, rachas), logros, calendario fijo/cíclico/rollover/skip/reschedule, cardio, pasos, normalización búsqueda, fallback i18n.
 - **Datos**: DAOs en memoria/instrumentados, transacciones de ocurrencia/sesión, migración v1, seed de catálogo (conteos 1324, traducciones completas, mapping válido), export/import round-trip.
-- **UI**: Compose tests de registrar serie (RIR opcional/prefill), skip con/sin justificación, reprogramar, check-in, crear plan fijo/cíclico, cambio idioma, estados vacíos/error.
+- **UI (Compose + Robolectric)**: `ComposeWorkoutUiTest` cubre inicio de sesión planificada y registro de serie; `ComposeRecoveryUiTest` cubre selección en el mapa, cambio frontal/espalda y check-in; `ComposePlanUiTest` cubre creación de plan, saltar ocurrencia y reprogramar; `ComposeAppearanceUiTest` cubre tema/colores y cadenas es/eu con cambio de preferencia de idioma. Los tests usan Room en memoria, ViewModels reales inyectados y `waitUntilIdle` para drenar el looper principal de Robolectric.
+- **Instrumental**: `ComposeInstrumentedSmokeTest` verifica el render de Compose con recursos localizados en dispositivo/emulador (`./gradlew connectedDebugAndroidTest`).
 - **Servicios/dispositivo**: pruebas instrumentadas/manuales de `StepCounterService` (permiso, día, reinicio), `WorkoutTimerService` (segundo plano, muerte de proceso, notificación), cambio de tema/idioma, rendimiento mapa/listas, tamaño APK.
-- **CI**: GitHub Actions con JDK 17: `./gradlew testDebugUnitTest lintDebug assembleDebug` en push/PR; workflow separado opcional para instrumentados en emulador. Sin Play.
+- **CI**: GitHub Actions en push/PR ejecuta `./gradlew testDebugUnitTest lintDebug assembleDebug` (incluye las pruebas Compose+Robolectric) y compila los tests instrumentados con `:app:compileDebugAndroidTestKotlin`; la ejecución en emulador queda disponible con `connectedDebugAndroidTest`. Sin Play.
 
 ### 12.2 Checklist de release
 - `./gradlew clean testDebugUnitTest lintDebug assembleRelease` sin errores; APK firmado; versión incrementada; tag `vX.Y.Z` y release notes en GitHub.

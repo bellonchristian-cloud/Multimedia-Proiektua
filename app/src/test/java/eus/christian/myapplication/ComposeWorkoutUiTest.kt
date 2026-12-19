@@ -1,0 +1,148 @@
+package eus.christian.myapplication
+
+import android.content.Context
+import android.os.Looper
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import eus.christian.myapplication.core.database.AppDatabase
+import eus.christian.myapplication.core.designsystem.theme.AppTheme
+import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.data.PublicStatsSyncManager
+import eus.christian.myapplication.data.repository.PlanRepositoryImpl
+import eus.christian.myapplication.data.repository.WorkoutRepositoryImpl
+import eus.christian.myapplication.domain.model.ScheduleType
+import eus.christian.myapplication.domain.model.SessionType
+import eus.christian.myapplication.domain.model.StepType
+import eus.christian.myapplication.feature.workout.WorkoutScreen
+import eus.christian.myapplication.feature.workout.WorkoutViewModel
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "es")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class ComposeWorkoutUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var context: Context
+    private lateinit var database: AppDatabase
+    private lateinit var plans: PlanRepositoryImpl
+    private lateinit var workouts: WorkoutRepositoryImpl
+    private lateinit var preferences: eus.christian.myapplication.core.datastore.AppPreferences
+    private val today = java.time.LocalDate.of(2026, 12, 18)
+    private val clock = FixedClock(Instant.parse("2026-12-18T10:00:00Z"), today)
+
+    @Before
+    fun setUp() = runBlocking<Unit> {
+        context = ApplicationProvider.getApplicationContext()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        preferences = defaultTestPreferences(context)
+        preferences.setWorkoutNotificationsEnabled(false)
+        preferences.setSoundEnabled(false)
+        preferences.setHapticsEnabled(false)
+        plans = PlanRepositoryImpl(database, database.planDao(), database.workoutDao(), clock)
+        workouts = WorkoutRepositoryImpl(
+            database,
+            database.planDao(),
+            database.workoutDao(),
+            database.exerciseDao(),
+            clock,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun startsPlannedSessionAndLogsWorkingSetFromWorkoutScreen() = runBlocking<Unit> {
+        seedBenchExercise(database)
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "ex1")
+        val planExercise = plans.getPlanExercises(sessionId).single().copy(restSec = 0)
+        plans.updatePlanExercise(planExercise)
+        val firstSet = plans.getPlanSets(planExerciseId).first()
+        plans.updateSet(
+            firstSet.copy(
+                repMin = 8,
+                repMax = 8,
+                targetWeightKg = 60.0,
+                targetRir = 2,
+            ),
+        )
+        plans.setScheduleDay(planId, today.dayOfWeek.value, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+
+        val publicStats = PublicStatsSyncManager(
+            context = context,
+            database = database,
+            workoutDao = database.workoutDao(),
+            progressDao = database.progressDao(),
+            preferences = preferences,
+            socialRepository = NoopSocialRepository(),
+            clock = clock,
+        )
+        val viewModel = WorkoutViewModel(
+            workoutRepository = workouts,
+            preferences = preferences,
+            clock = clock,
+            profileDao = database.profileDao(),
+            publicStatsSyncManager = publicStats,
+            context = context,
+        )
+
+        composeRule.setContent {
+            AppTheme {
+                WorkoutScreen(onBack = {}, onDone = {}, viewModel = viewModel)
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            viewModel.state.value.detail != null
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Pecho").assertExists()
+
+        val session = viewModel.state.value.detail!!.session
+        assertEquals(eus.christian.myapplication.domain.model.SessionStatus.IN_PROGRESS, session.status)
+        val setId = viewModel.state.value.detail!!.exercises.single().sets.first().set.id
+        assertEquals(null, database.workoutDao().getSetLog(setId))
+
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true
+        }
+        composeRule.waitForIdle()
+
+        val log = database.workoutDao().getSetLog(setId)
+        assertEquals(true, log?.completed)
+        assertEquals(60.0, log?.weightKg)
+        assertEquals(8, log?.reps)
+        assertEquals(2, log?.rir)
+        assertTrue(viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true)
+    }
+}
