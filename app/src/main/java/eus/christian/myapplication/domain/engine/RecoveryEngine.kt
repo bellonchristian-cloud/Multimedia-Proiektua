@@ -29,7 +29,7 @@ object RecoveryEngine {
     const val RECOVERED_THRESHOLD = 99.5
 
     private val LARGE_MUSCLES = setOf("chest", "upper-back", "quadriceps", "hamstring", "gluteal", "lower-back")
-    private val SMALL_MUSCLES = setOf("calves", "tibialis", "neck", "adductors", "feet", "knees", "ankles")
+    private val SMALL_MUSCLES = setOf("calves", "tibialis", "neck", "adductors", "knees", "ankles")
 
     /** Subgrupos que heredan visualmente la recuperación del músculo padre si no tienen fatiga propia. */
     /** Miembros que forman cada grupo muscular mostrado en el mapa. */
@@ -39,6 +39,16 @@ object RecoveryEngine {
         "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
         "deltoids" to listOf("lateral-deltoid", "front-deltoid", "rear-deltoid"),
         "trapezius" to listOf("upper-trapezius", "lower-trapezius"),
+        "biceps" to listOf(
+            "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
+        ),
+        "triceps" to listOf("triceps-long-head", "triceps-lateral-head", "triceps-medial-head"),
+        "forearm" to listOf("forearm-anterior", "forearm-posterior", "forearm-lateral"),
+        "hamstring" to listOf(
+            "semitendinosus", "semimembranosus",
+            "biceps-femoris-long-head", "biceps-femoris-short-head",
+        ),
+        "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
     )
 
     private val SUBGROUP_PARENT = mapOf(
@@ -56,8 +66,24 @@ object RecoveryEngine {
         "upper-trapezius" to "trapezius",
         "lower-trapezius" to "trapezius",
         "serratus" to "obliques",
-        "ankles" to "feet",
         "adductors" to "hamstring",
+        "biceps-long-head" to "biceps",
+        "biceps-short-head" to "biceps",
+        "brachialis" to "biceps",
+        "coracobrachialis" to "biceps",
+        "triceps-long-head" to "triceps",
+        "triceps-lateral-head" to "triceps",
+        "triceps-medial-head" to "triceps",
+        "forearm-anterior" to "forearm",
+        "forearm-posterior" to "forearm",
+        "forearm-lateral" to "forearm",
+        "semitendinosus" to "hamstring",
+        "semimembranosus" to "hamstring",
+        "biceps-femoris-long-head" to "hamstring",
+        "biceps-femoris-short-head" to "hamstring",
+        "gluteus-maximus" to "gluteal",
+        "gluteus-medius" to "gluteal",
+        "gluteus-minimus" to "gluteal",
     )
 
     private val MUSCLE_TO_GROUP: Map<String, String> = buildMap {

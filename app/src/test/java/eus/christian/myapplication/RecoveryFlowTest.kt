@@ -64,8 +64,36 @@ class RecoveryFlowTest {
     @Test
     fun overviewReturnsAllMusclesAndEligibleList() = runBlocking {
         val overview = repository.getOverview(now, today)
-        assertEquals(36, overview.muscles.size)
+        assertEquals(52, overview.muscles.size)
         assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
+        assertFalse("feet" in overview.muscles)
+        assertTrue(
+            listOf(
+                "semitendinosus", "semimembranosus", "biceps-femoris-long-head",
+                "biceps-femoris-short-head", "biceps-long-head", "biceps-short-head",
+                "brachialis", "coracobrachialis", "triceps-long-head", "triceps-lateral-head",
+                "triceps-medial-head", "forearm-anterior", "forearm-posterior", "forearm-lateral",
+                "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+            ).all { it in overview.muscles },
+        )
+    }
+
+    @Test
+    fun recoverySectionsCoverTaxonomyAndLocalizedLabels() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val taxonomy = Taxonomy(context)
+        val ids = taxonomy.allMuscleIds
+        assertEquals(52, ids.size)
+        assertEquals(ids.size, ids.toSet().size)
+        assertFalse("feet" in ids)
+        val sectionIds = eus.christian.myapplication.feature.recovery.muscleListSections.flatMap { it.allMuscleIds }
+        assertEquals(ids.toSet(), sectionIds.toSet())
+        assertEquals(sectionIds.size, sectionIds.toSet().size)
+        listOf("es", "eu", "en").forEach { lang ->
+            assertTrue(
+                ids.all { id -> taxonomy.muscleLabel(id, lang).isNotBlank() && taxonomy.muscleLabel(id, lang) != id },
+            )
+        }
     }
 
     @Test

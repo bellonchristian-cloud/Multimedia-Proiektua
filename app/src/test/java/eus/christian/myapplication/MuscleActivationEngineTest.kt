@@ -42,6 +42,11 @@ class MuscleActivationEngineTest {
     private fun recoveryStimulus(name: String, muscles: List<ExerciseMuscleEntity>): Map<String, Double> =
         MuscleActivationEngine.recoveryStimuli(context(name), muscles).associate { it.muscleId to it.implication }
 
+    private fun coarseStimulus(name: String, muscles: List<ExerciseMuscleEntity>): Map<String, Double> =
+        MuscleActivationEngine.parts(context(name), muscles)
+            .groupBy { it.coarseMuscleId }
+            .mapValues { (_, items) -> items.sumOf { it.stimulus } }
+
     @Test
     fun benchVariationsDistributeChestAndShoulderDominance() {
         val flat = stimulus("barbell bench press", benchMuscles)
@@ -72,22 +77,28 @@ class MuscleActivationEngineTest {
         val parts = MuscleActivationEngine.parts(context("barbell bench press"), benchMuscles)
         val byId = parts.associateBy { it.muscleId }
         val frontDeltoid = byId.getValue("front-deltoid")
-        val triceps = byId.getValue("triceps")
+        val tricepsParts = parts.filter { it.coarseMuscleId == "triceps" }
+        val tricepsStimulus = tricepsParts.sumOf { it.stimulus }
         val lowerChest = byId.getValue("lower-chest")
         assertEquals(ExerciseRole.SECONDARY, frontDeltoid.role)
-        assertEquals(ExerciseRole.SECONDARY, triceps.role)
+        assertTrue(tricepsParts.isNotEmpty())
+        assertTrue(tricepsParts.all { it.role == ExerciseRole.SECONDARY })
         // El deltoides anterior recibe un estímulo apreciable (≈31% del pecho
         // inferior y ≈66% del tríceps), no un residual de estabilizador.
         assertTrue(frontDeltoid.stimulus > lowerChest.stimulus * 0.25)
-        assertTrue(frontDeltoid.stimulus > triceps.stimulus * 0.60)
+        assertTrue(frontDeltoid.stimulus > tricepsStimulus * 0.60)
 
         val inclineParts = MuscleActivationEngine.parts(
             context("barbell incline bench press"),
             inclineBenchMuscles,
-        ).associateBy { it.muscleId }
-        assertEquals(ExerciseRole.SECONDARY, inclineParts.getValue("triceps").role)
-        assertEquals(ExerciseRole.SECONDARY, inclineParts.getValue("front-deltoid").role)
-        assertTrue(inclineParts.getValue("front-deltoid").stimulus > lowerChest.stimulus * 0.25)
+        )
+        val inclineTriceps = inclineParts.filter { it.coarseMuscleId == "triceps" }
+        assertEquals(ExerciseRole.SECONDARY, inclineTriceps.first().role)
+        assertEquals(ExerciseRole.SECONDARY, inclineParts.associateBy { it.muscleId }.getValue("front-deltoid").role)
+        assertTrue(
+            inclineParts.associateBy { it.muscleId }.getValue("front-deltoid").stimulus >
+                lowerChest.stimulus * 0.25,
+        )
     }
 
     @Test
@@ -133,8 +144,8 @@ class MuscleActivationEngineTest {
 
     @Test
     fun tricepsInBenchIsLessStimulatedThanTricepsExtension() {
-        val bench = stimulus("barbell bench press", benchMuscles)
-        val pushdown = stimulus("cable pushdown", tricepsPushdownMuscles)
+        val bench = coarseStimulus("barbell bench press", benchMuscles)
+        val pushdown = coarseStimulus("cable pushdown", tricepsPushdownMuscles)
         assertTrue(bench.getValue("triceps") < pushdown.getValue("triceps"))
         assertTrue(bench.getValue("triceps") > 0.0)
         assertEquals(pushdown.getValue("triceps"), 1.0, 0.0001)
@@ -183,6 +194,13 @@ class MuscleActivationEngineTest {
         assertTrue(stimuli.containsKey("lateral-deltoid"))
         assertTrue(stimuli.containsKey("rear-deltoid"))
         assertEquals(1, stimuli.keys.count { it == "triceps" })
+        val tricepsHeadSum = listOf(
+            "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+        ).sumOf { stimuli.getValue(it) }
+        assertEquals(stimuli.getValue("triceps"), tricepsHeadSum, 0.0001)
+        assertTrue(stimuli.containsKey("triceps-long-head"))
+        assertTrue(stimuli.containsKey("triceps-lateral-head"))
+        assertTrue(stimuli.containsKey("triceps-medial-head"))
     }
 
     @Test
@@ -227,8 +245,68 @@ class MuscleActivationEngineTest {
         assertTrue(flatVolume.getValue("upper-chest") < flatVolume.getValue("lower-chest"))
         assertTrue(inclineVolume.getValue("upper-chest") > flatVolume.getValue("upper-chest"))
         assertTrue(inclineVolume.getValue("upper-chest") > inclineVolume.getValue("lower-chest"))
-        assertTrue(flatVolume.getValue("triceps") < 350.0)
+        val tricepsVolume = listOf(
+            "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+        ).sumOf { flatVolume.getValue(it) }
+        assertTrue(tricepsVolume < 350.0)
         assertTrue(flatVolume.getValue("front-deltoid") > 150.0)
         assertEquals(1000.0, flatVolume.getValue("upper-chest") + flatVolume.getValue("lower-chest"), 0.0001)
+    }
+
+    @Test
+    fun bicepsHeadsAndAnteriorCompartmentFollowExercisePattern() {
+        val curls = listOf(muscle("biceps", ExerciseRole.PRIMARY, 1.0))
+        val overhead = stimulus("barbell overhead biceps curl", curls)
+        val hammer = stimulus("dumbbell hammer curl", curls)
+        val chinUp = stimulus("chin-up", curls)
+        assertEquals(1.0, overhead.values.sum(), 0.0001)
+        assertEquals(1.0, hammer.values.sum(), 0.0001)
+        assertTrue(overhead.getValue("biceps-long-head") > overhead.getValue("biceps-short-head"))
+        assertTrue(hammer.getValue("brachialis") > overhead.getValue("brachialis"))
+        assertTrue(chinUp.getValue("coracobrachialis") > overhead.getValue("coracobrachialis"))
+    }
+
+    @Test
+    fun tricepsHeadsFollowElbowAndShoulderPattern() {
+        val triceps = listOf(muscle("triceps", ExerciseRole.PRIMARY, 1.0))
+        val overhead = stimulus("dumbbell overhead triceps extension", triceps)
+        val pushdown = stimulus("cable pushdown", triceps)
+        val dip = stimulus("triceps dip", triceps)
+        assertTrue(overhead.getValue("triceps-long-head") > overhead.getValue("triceps-lateral-head"))
+        assertTrue(pushdown.getValue("triceps-lateral-head") > pushdown.getValue("triceps-long-head"))
+        assertTrue(dip.getValue("triceps-medial-head") > dip.getValue("triceps-long-head"))
+        assertEquals(1.0, overhead.values.sum(), 0.0001)
+        assertEquals(1.0, pushdown.values.sum(), 0.0001)
+    }
+
+    @Test
+    fun forearmCompartmentsFollowWristAndGripPattern() {
+        val forearm = listOf(muscle("forearm", ExerciseRole.PRIMARY, 1.0))
+        val wristCurl = stimulus("barbell wrist curl", forearm)
+        val wristExtension = stimulus("dumbbell wrist extension", forearm)
+        val hammer = stimulus("dumbbell hammer curl", forearm)
+        assertTrue(wristCurl.getValue("forearm-anterior") > wristCurl.getValue("forearm-posterior"))
+        assertTrue(wristExtension.getValue("forearm-posterior") > wristExtension.getValue("forearm-anterior"))
+        assertTrue(hammer.getValue("forearm-lateral") > hammer.getValue("forearm-anterior"))
+        assertEquals(1.0, wristCurl.values.sum(), 0.0001)
+        assertEquals(1.0, wristExtension.values.sum(), 0.0001)
+    }
+
+    @Test
+    fun hamstringAndGlutealSubpartsFollowHingeAndAbductionPattern() {
+        val hamstring = listOf(muscle("hamstring", ExerciseRole.PRIMARY, 1.0))
+        val rdl = stimulus("barbell romanian deadlift", hamstring)
+        val legCurl = stimulus("lever seated leg curl", hamstring)
+        assertTrue(rdl.getValue("biceps-femoris-long-head") > rdl.getValue("biceps-femoris-short-head"))
+        assertTrue(legCurl.getValue("biceps-femoris-short-head") > rdl.getValue("biceps-femoris-short-head"))
+        assertEquals(1.0, rdl.values.sum(), 0.0001)
+
+        val gluteal = listOf(muscle("gluteal", ExerciseRole.PRIMARY, 1.0))
+        val hipThrust = stimulus("barbell hip thrust", gluteal)
+        val abduction = stimulus("resistance band seated hip abduction", gluteal)
+        assertTrue(hipThrust.getValue("gluteus-maximus") > hipThrust.getValue("gluteus-medius"))
+        assertTrue(abduction.getValue("gluteus-medius") > abduction.getValue("gluteus-maximus"))
+        assertTrue(abduction.getValue("gluteus-minimus") > 0.0)
+        assertEquals(1.0, hipThrust.values.sum(), 0.0001)
     }
 }

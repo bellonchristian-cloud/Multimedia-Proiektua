@@ -237,7 +237,12 @@ class RecoveryEngineTest {
         assertEquals("quadriceps", RecoveryEngine.groupIdFor("inner-quad"))
         assertEquals("quadriceps", RecoveryEngine.groupIdFor("central-quad"))
         assertEquals("deltoids", RecoveryEngine.groupIdFor("lateral-deltoid"))
-        assertEquals(null, RecoveryEngine.groupIdFor("biceps"))
+        assertEquals("biceps", RecoveryEngine.groupIdFor("biceps"))
+        assertEquals("biceps", RecoveryEngine.groupIdFor("biceps-long-head"))
+        assertEquals("triceps", RecoveryEngine.groupIdFor("triceps-medial-head"))
+        assertEquals("forearm", RecoveryEngine.groupIdFor("forearm-anterior"))
+        assertEquals("hamstring", RecoveryEngine.groupIdFor("semitendinosus"))
+        assertEquals("gluteal", RecoveryEngine.groupIdFor("gluteus-medius"))
         assertEquals(null, RecoveryEngine.groupIdFor("head"))
     }
 

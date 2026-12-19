@@ -56,10 +56,10 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
     "${asset.hashCode()}|${asset.parts.size}"
 
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
-private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "head", "hair")
+private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "gluteus-minimus", "head", "hair")
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
-private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands")
+private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet")
 
 /** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
 private val DERIVED_SUBGROUP_SLUGS = setOf(
@@ -87,7 +87,10 @@ private data class SplitRegions(
 )
 
 private fun parsePathInfo(data: String): PathInfo? = runCatching {
-    val path = PathParser().parsePathString(data).toPath()
+    pathInfoOf(PathParser().parsePathString(data).toPath())
+}.getOrNull()
+
+private fun pathInfoOf(path: Path): PathInfo? = runCatching {
     val androidPath = path.asAndroidPath()
     val bounds = RectF()
     androidPath.computeBounds(bounds, true)
@@ -214,6 +217,218 @@ private fun verticalSplit(
 private fun addPlain(paths: List<String>, slug: String, pieces: MutableList<MusclePiece>) {
     paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
         pieces.add(piece(slug = slug, parentSlug = slug, path = info.path))
+    }
+}
+
+/** Divide una pieza en tres franjas verticales (interior, central y exterior) con dos cortes. */
+private fun addThreeVerticalParts(
+    info: PathInfo,
+    centerX: Float,
+    parentSlug: String,
+    innerSlug: String,
+    middleSlug: String,
+    outerSlug: String,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val first = verticalSplit(
+        bounds = info.bounds,
+        centerX = centerX,
+        topFraction = 0.66f,
+        bottomFraction = 0.64f,
+        bowFraction = 0.02f,
+    )
+    val innerPath = intersectPath(info.androidPath, first.first)
+    val restPath = intersectPath(info.androidPath, first.second)
+    if (innerPath == null || restPath == null) {
+        pieces.add(piece(parentSlug, parentSlug, info.path))
+        return
+    }
+    pieces.add(piece(innerSlug, parentSlug, innerPath))
+    splitLines.add(SplitLine(first.cut, info.path))
+    val restInfo = pathInfoOf(restPath)
+    if (restInfo == null) {
+        pieces.add(piece(middleSlug, parentSlug, restPath))
+        return
+    }
+    val second = verticalSplit(
+        bounds = restInfo.bounds,
+        centerX = centerX,
+        topFraction = 0.5f,
+        bottomFraction = 0.5f,
+        bowFraction = 0.02f,
+    )
+    val middlePath = intersectPath(restInfo.androidPath, second.first)
+    val outerPath = intersectPath(restInfo.androidPath, second.second)
+    if (middlePath != null) pieces.add(piece(middleSlug, parentSlug, middlePath))
+    if (outerPath != null) pieces.add(piece(outerSlug, parentSlug, outerPath))
+    if (middlePath != null && outerPath != null) splitLines.add(SplitLine(second.cut, restPath))
+    if (middlePath == null && outerPath == null) pieces.add(piece(middleSlug, parentSlug, restPath))
+}
+
+/** Bíceps braquial: cabeza corta hacia dentro (medial) y larga hacia fuera (lateral). */
+private fun addBicepsSide(
+    paths: List<String>,
+    centerX: Float,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
+        val split = verticalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            topFraction = 0.50f,
+            bottomFraction = 0.50f,
+            bowFraction = 0.02f,
+        )
+        val inner = intersectPath(info.androidPath, split.first)
+        val outer = intersectPath(info.androidPath, split.second)
+        if (inner != null) pieces.add(piece("biceps-short-head", "biceps", inner))
+        if (outer != null) pieces.add(piece("biceps-long-head", "biceps", outer))
+        if (inner != null && outer != null) splitLines.add(SplitLine(split.cut, info.path))
+        if (inner == null && outer == null) pieces.add(piece("biceps", "biceps", info.path))
+    }
+}
+
+/**
+ * Tríceps: en el dorso las tres cabezas ya vienen separadas como piezas anatómicas
+ * (la mayor es la larga, la más externa la lateral y la restante la medial). En el
+ * frente, donde solo hay una silueta, se divide en tres franjas sin inventar formas.
+ */
+private fun addTricepsSide(
+    paths: List<String>,
+    centerX: Float,
+    isBack: Boolean,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (isBack && infos.size >= 3) {
+        val longHead = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
+        val remaining = infos.filter { it !== longHead }
+        val lateralHead = remaining.maxByOrNull { abs(it.bounds.centerX() - centerX) }
+        infos.forEach { info ->
+            val slug = when {
+                info === longHead -> "triceps-long-head"
+                info === lateralHead -> "triceps-lateral-head"
+                else -> "triceps-medial-head"
+            }
+            pieces.add(piece(slug, "triceps", info.path))
+        }
+        return
+    }
+    infos.forEach { info ->
+        addThreeVerticalParts(
+            info = info,
+            centerX = centerX,
+            parentSlug = "triceps",
+            innerSlug = "triceps-medial-head",
+            middleSlug = "triceps-long-head",
+            outerSlug = "triceps-lateral-head",
+            pieces = pieces,
+            splitLines = splitLines,
+        )
+    }
+}
+
+/**
+ * Antebrazo: las piezas ya dibujadas se agrupan por compartimento. La más externa
+ * corresponde al compartimento lateral (braquiorradial); las interiores al anterior
+ * en la vista frontal y al posterior en la dorsal.
+ */
+private fun addForearmSide(
+    paths: List<String>,
+    centerX: Float,
+    isBack: Boolean,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.isEmpty()) return
+    val innerSlug = if (isBack) "forearm-posterior" else "forearm-anterior"
+    if (infos.size == 1) {
+        val info = infos.first()
+        val split = verticalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            topFraction = 0.62f,
+            bottomFraction = 0.58f,
+            bowFraction = 0.02f,
+        )
+        val inner = intersectPath(info.androidPath, split.first)
+        val outer = intersectPath(info.androidPath, split.second)
+        if (inner != null) pieces.add(piece(innerSlug, "forearm", inner))
+        if (outer != null) pieces.add(piece("forearm-lateral", "forearm", outer))
+        if (inner != null && outer != null) splitLines.add(SplitLine(split.cut, info.path))
+        if (inner == null && outer == null) pieces.add(piece("forearm", "forearm", info.path))
+        return
+    }
+    val lateral = infos.maxByOrNull { abs(it.bounds.centerX() - centerX) }
+    infos.forEach { info ->
+        val slug = if (info === lateral) "forearm-lateral" else innerSlug
+        pieces.add(piece(slug, "forearm", info.path))
+    }
+}
+
+/**
+ * Isquiotibiales: las piezas interiores corresponden a semimembranoso y semitendinoso;
+ * las exteriores al bíceps femoral. Si hay dos piezas exteriores se asignan a cabeza
+ * larga (superior) y corta (inferior); si solo hay una se divide con un corte suave.
+ */
+private fun addHamstringSide(
+    paths: List<String>,
+    centerX: Float,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 3) {
+        infos.forEach { pieces.add(piece("hamstring", "hamstring", it.path)) }
+        return
+    }
+    val sorted = infos.sortedBy { abs(it.bounds.centerX() - centerX) }
+    pieces.add(piece("semimembranosus", "hamstring", sorted[0].path))
+    pieces.add(piece("semitendinosus", "hamstring", sorted[1].path))
+    val outer = sorted.drop(2)
+    if (outer.size >= 2) {
+        val byY = outer.sortedBy { it.bounds.centerY() }
+        val longCount = (byY.size + 1) / 2
+        byY.forEachIndexed { index, info ->
+            val slug = if (index < longCount) "biceps-femoris-long-head" else "biceps-femoris-short-head"
+            pieces.add(piece(slug, "hamstring", info.path))
+        }
+    } else {
+        val info = outer.first()
+        val split = horizontalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            outerFraction = 0.42f,
+            innerFraction = 0.58f,
+            bowFraction = 0.02f,
+        )
+        val upper = intersectPath(info.androidPath, split.first)
+        val lower = intersectPath(info.androidPath, split.second)
+        if (upper != null) pieces.add(piece("biceps-femoris-long-head", "hamstring", upper))
+        if (lower != null) pieces.add(piece("biceps-femoris-short-head", "hamstring", lower))
+        if (upper != null && lower != null) splitLines.add(SplitLine(split.cut, info.path))
+        if (upper == null && lower == null) pieces.add(piece("biceps-femoris-long-head", "hamstring", info.path))
+    }
+}
+
+/** Glúteo: la pieza superior/pequeña ya dibujada es el medio y la mayor el mayor; el menor es profundo y queda en la lista. */
+private fun addGlutealSide(
+    paths: List<String>,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 2) {
+        infos.forEach { pieces.add(piece("gluteal", "gluteal", it.path)) }
+        return
+    }
+    val maximus = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
+    infos.forEach { info ->
+        val slug = if (info === maximus) "gluteus-maximus" else "gluteus-medius"
+        pieces.add(piece(slug, "gluteal", info.path))
     }
 }
 
@@ -372,6 +587,31 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
                 addTrapeziusSide(part.left, centerX, isBack, pieces, splitLines)
                 addTrapeziusSide(part.right, centerX, isBack, pieces, splitLines)
             }
+            "biceps" -> {
+                addPlain(part.common, "biceps", pieces)
+                addBicepsSide(part.left, centerX, pieces, splitLines)
+                addBicepsSide(part.right, centerX, pieces, splitLines)
+            }
+            "triceps" -> {
+                addPlain(part.common, "triceps", pieces)
+                addTricepsSide(part.left, centerX, isBack, pieces, splitLines)
+                addTricepsSide(part.right, centerX, isBack, pieces, splitLines)
+            }
+            "forearm" -> {
+                addPlain(part.common, "forearm", pieces)
+                addForearmSide(part.left, centerX, isBack, pieces, splitLines)
+                addForearmSide(part.right, centerX, isBack, pieces, splitLines)
+            }
+            "hamstring" -> {
+                addPlain(part.common, "hamstring", pieces)
+                addHamstringSide(part.left, centerX, pieces, splitLines)
+                addHamstringSide(part.right, centerX, pieces, splitLines)
+            }
+            "gluteal" -> {
+                addPlain(part.common, "gluteal", pieces)
+                addGlutealSide(part.left, pieces)
+                addGlutealSide(part.right, pieces)
+            }
             else -> {
                 addPlain(part.common, part.slug, pieces)
                 addPlain(part.left, part.slug, pieces)
@@ -403,7 +643,10 @@ fun MuscleMapCanvas(
     val highlightedPieces = remember(pieces, selectedMuscleId) {
         selectedMuscleId?.let { selected ->
             val ownPieces = pieces.filter { it.slug == selected }
-            ownPieces.ifEmpty { pieces.filter { it.parentSlug == selected } }
+            ownPieces.ifEmpty {
+                val groupId = RecoveryEngine.groupIdFor(selected) ?: selected
+                pieces.filter { it.parentSlug == groupId || RecoveryEngine.groupIdFor(it.slug) == groupId }
+            }
         }.orEmpty()
     }
 

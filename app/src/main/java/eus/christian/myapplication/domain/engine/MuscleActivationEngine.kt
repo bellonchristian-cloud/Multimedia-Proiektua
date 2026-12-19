@@ -41,6 +41,16 @@ object MuscleActivationEngine {
         "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
         "deltoids" to listOf("front-deltoid", "lateral-deltoid", "rear-deltoid"),
         "trapezius" to listOf("upper-trapezius", "lower-trapezius"),
+        "biceps" to listOf(
+            "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
+        ),
+        "triceps" to listOf("triceps-long-head", "triceps-lateral-head", "triceps-medial-head"),
+        "forearm" to listOf("forearm-anterior", "forearm-posterior", "forearm-lateral"),
+        "hamstring" to listOf(
+            "semitendinosus", "semimembranosus",
+            "biceps-femoris-long-head", "biceps-femoris-short-head",
+        ),
+        "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
     )
 
     val SUBPART_PARENT: Map<String, String> = SUBPART_GROUPS.flatMap { (parent, parts) ->
@@ -121,6 +131,11 @@ object MuscleActivationEngine {
             "quadriceps" -> quadricepsDistribution(name)
             "abs" -> absDistribution(name)
             "trapezius" -> trapeziusDistribution(name)
+            "biceps" -> bicepsDistribution(name)
+            "triceps" -> tricepsDistribution(name)
+            "forearm" -> forearmDistribution(name)
+            "hamstring" -> hamstringDistribution(name)
+            "gluteal" -> glutealDistribution(name)
             else -> parts.associateWith { 1.0 / parts.size }
         }
     }
@@ -213,6 +228,147 @@ object MuscleActivationEngine {
         return mapOf(
             "upper-trapezius" to upperShare,
             "lower-trapezius" to 1.0 - upperShare,
+        )
+    }
+
+    /**
+     * Bíceps braquial (cabeza larga y corta) y vecinos del compartimento anterior:
+     * el braquial empuja en flexiones neutras/pronadas y el coracobraquial acompaña
+     * la flexión/aducción del hombro en dominadas y tracciones.
+     */
+    private fun bicepsDistribution(name: String): Map<String, Double> {
+        val coraco = when {
+            containsAny(
+                name, "overhead", "behind head", "incline", "front raise", "shoulder",
+                "press", "pull up", "pull-up", "pullup", "chin up", "chin-up", "chinup",
+                "pulldown", "lat ", "row", "front lever",
+            ) -> 0.18
+            else -> 0.07
+        }
+        val brachialis = when {
+            containsAny(name, "hammer", "neutral", "reverse", "pronat", "rope") -> 0.26
+            containsAny(name, "concentration", "preacher", "drag", "spider") -> 0.22
+            else -> 0.18
+        }
+        val longHead = when {
+            containsAny(name, "overhead", "behind head", "incline", "stretch") -> 0.42
+            containsAny(name, "concentration", "preacher", "drag", "spider") -> 0.28
+            else -> 0.35
+        }
+        val shortHead = (1.0 - coraco - brachialis - longHead).coerceAtLeast(0.15)
+        val total = coraco + brachialis + longHead + shortHead
+        return mapOf(
+            "biceps-long-head" to longHead / total,
+            "biceps-short-head" to shortHead / total,
+            "brachialis" to brachialis / total,
+            "coracobrachialis" to coraco / total,
+        )
+    }
+
+    /**
+     * Tríceps: la cabeza larga cruza el hombro y gana protagonismo por encima de la
+     * cabeza; la lateral destaca en extensiones/pushdowns y la medial sostiene casi
+     * cualquier extensión de codo, especialmente dips y presses.
+     */
+    private fun tricepsDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(name, "overhead", "behind head", "incline", "lying", "skull", "kickback") ->
+                Triple(0.50, 0.27, 0.23)
+            containsAny(name, "dip", "bench press", "chest press", "push up", "pushup", "close grip") ->
+                Triple(0.26, 0.29, 0.45)
+            containsAny(name, "pushdown", "extension", "tricep") ->
+                Triple(0.23, 0.42, 0.35)
+            else -> Triple(0.35, 0.36, 0.29)
+        }
+        return mapOf(
+            "triceps-long-head" to weights.first,
+            "triceps-lateral-head" to weights.second,
+            "triceps-medial-head" to weights.third,
+        )
+    }
+
+    /**
+     * Antebrazo por compartimentos: anterior (flexores/pronación), posterior
+     * (extensores) y lateral (braquiorradial/supinación).
+     */
+    private fun forearmDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(
+                name, "wrist curl", "palms up", "palm up", "wrist flexion", "pronation", "pronat",
+                "finger roll", "plate pinch", "gripper", "farmer", "farmers", "dead hang", "hang",
+                "carry",
+            ) -> Triple(0.55, 0.25, 0.20)
+            containsAny(
+                name, "wrist extension", "palms down", "palm down", "reverse wrist", "extensor",
+                "finger extension",
+            ) -> Triple(0.20, 0.60, 0.20)
+            containsAny(
+                name, "hammer", "neutral grip", "reverse curl", "reverse grip curl", "supination",
+                "supinat", "radial", "brachioradialis",
+            ) -> Triple(0.22, 0.20, 0.58)
+            containsAny(name, "curl", "chin", "pull", "row", "grip") -> Triple(0.40, 0.25, 0.35)
+            else -> Triple(0.42, 0.33, 0.25)
+        }
+        return mapOf(
+            "forearm-anterior" to weights.first,
+            "forearm-posterior" to weights.second,
+            "forearm-lateral" to weights.third,
+        )
+    }
+
+    /**
+     * Isquiotibiales: en bisagra/empuje de cadera dominan las cabezas biarticulares
+     * (sobre todo la larga del bíceps femoral); en flexión de rodilla aislada la
+     * corta del bíceps femoral y los mediales tienen más peso.
+     */
+    private fun hamstringDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(
+                name, "leg curl", "hamstring curl", "knee curl", "ball curl", "inverse curl",
+                "hamstring", "knee flexion", "leg flexion",
+            ) -> listOf(0.28, 0.27, 0.21, 0.24)
+            containsAny(
+                name, "deadlift", "romanian", "rdl", "stiff", "good morning", "hip hinge",
+                "hip extension",
+            ) -> listOf(0.27, 0.29, 0.36, 0.08)
+            containsAny(
+                name, "squat", "lunge", "leg press", "step up", "hip thrust", "glute bridge",
+                "bridge", "split squat", "pistol",
+            ) -> listOf(0.30, 0.30, 0.28, 0.12)
+            else -> listOf(0.28, 0.28, 0.28, 0.16)
+        }
+        return mapOf(
+            "semitendinosus" to weights[0],
+            "semimembranosus" to weights[1],
+            "biceps-femoris-long-head" to weights[2],
+            "biceps-femoris-short-head" to weights[3],
+        )
+    }
+
+    /**
+     * Glúteo: el mayor manda en extensión de cadera con carga; medio y menor
+     * estabilizan la pelvis y aportan abducción/rotación en gestos laterales y unipodales.
+     */
+    private fun glutealDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(
+                name, "hip abduction", "abduction", "clamshell", "fire hydrant", "monster walk",
+                "lateral band", "side step", "side lying hip", "lateral lunge", "side lunge",
+                "curtsy", "hip circle",
+            ) -> Triple(0.24, 0.53, 0.23)
+            containsAny(
+                name, "hip thrust", "glute bridge", "bridge", "kickback", "hip extension",
+                "pull through", "deadlift", "romanian", "rdl", "stiff leg", "good morning",
+                "squat", "lunge", "step up", "leg press",
+            ) -> Triple(0.66, 0.23, 0.11)
+            containsAny(name, "single leg", "one leg", "one-legged", "walk", "run", "sprint", "balance") ->
+                Triple(0.45, 0.37, 0.18)
+            else -> Triple(0.55, 0.30, 0.15)
+        }
+        return mapOf(
+            "gluteus-maximus" to weights.first,
+            "gluteus-medius" to weights.second,
+            "gluteus-minimus" to weights.third,
         )
     }
 

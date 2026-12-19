@@ -19,8 +19,10 @@ import shutil
 import sys
 from pathlib import Path
 
+# `feet` y `hands` se dibujan en el mapa como piezas neutras, sin seguimiento ni
+# selección, igual que `head`/`hair` se excluyen del dibujo; por eso no están en `base`.
 BASE_MUSCLES = [
-    "abs", "biceps", "calves", "chest", "deltoids", "feet", "forearm",
+    "abs", "biceps", "calves", "chest", "deltoids", "forearm",
     "gluteal", "hamstring", "knees", "lower-back",
     "obliques", "quadriceps", "tibialis", "trapezius", "triceps",
     "upper-back", "rotator-cuff", "serratus", "rhomboids",
@@ -29,6 +31,17 @@ SUB_GROUP_MUSCLES = [
     "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
     "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
     "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
+    "central-quad", "lateral-deltoid",
+    # Isquiotibiales
+    "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
+    # Bíceps braquial y compartimento anterior del brazo
+    "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
+    # Tríceps
+    "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+    # Antebrazo
+    "forearm-anterior", "forearm-posterior", "forearm-lateral",
+    # Glúteo
+    "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
 ]
 # Recorte del cuerpo sin cabeza ni pelo: el mapa escala el tronco y las piernas
 # para aprovechar el espacio que ocupaba la cabeza (origen/ventana por asset).
@@ -48,7 +61,7 @@ FILES = {
 
 MUSCLE_NAMES_ES = {
     "abs": "Abdominales", "biceps": "Bíceps", "calves": "Gemelos", "chest": "Pectorales",
-    "deltoids": "Deltoides", "feet": "Pies", "forearm": "Antebrazos", "gluteal": "Glúteos",
+    "deltoids": "Deltoides", "forearm": "Antebrazos", "gluteal": "Glúteos",
     "hamstring": "Isquiotibiales", "knees": "Rodillas",
     "lower-back": "Espalda baja", "obliques": "Oblicuos", "quadriceps": "Cuádriceps",
     "tibialis": "Tibial anterior", "trapezius": "Trapecio", "triceps": "Tríceps",
@@ -56,14 +69,31 @@ MUSCLE_NAMES_ES = {
     "rhomboids": "Romboides", "ankles": "Tobillos", "adductors": "Aductores", "neck": "Cuello",
     "hip-flexors": "Flexores de cadera", "upper-chest": "Pecho superior",
     "lower-chest": "Pecho inferior", "inner-quad": "Cuádriceps interno",
-    "outer-quad": "Cuádriceps externo", "upper-abs": "Abdominales superiores",
-    "lower-abs": "Abdominales inferiores", "front-deltoid": "Deltoides anterior",
-    "rear-deltoid": "Deltoides posterior", "upper-trapezius": "Trapecio superior",
+    "outer-quad": "Cuádriceps externo", "central-quad": "Cuádriceps central",
+    "upper-abs": "Abdominales superiores", "lower-abs": "Abdominales inferiores",
+    "front-deltoid": "Deltoides anterior", "rear-deltoid": "Deltoides posterior",
+    "lateral-deltoid": "Deltoides medio", "upper-trapezius": "Trapecio superior",
     "lower-trapezius": "Trapecio inferior",
+    "semitendinosus": "Semitendinoso", "semimembranosus": "Semimembranoso",
+    "biceps-femoris-long-head": "Bíceps femoral (cabeza larga)",
+    "biceps-femoris-short-head": "Bíceps femoral (cabeza corta)",
+    "biceps-long-head": "Bíceps braquial (cabeza larga)",
+    "biceps-short-head": "Bíceps braquial (cabeza corta)",
+    "brachialis": "Braquial anterior", "coracobrachialis": "Coracobraquial",
+    "triceps-long-head": "Tríceps (cabeza larga)",
+    "triceps-lateral-head": "Tríceps (cabeza lateral)",
+    "triceps-medial-head": "Tríceps (cabeza medial)",
+    "forearm-anterior": "Antebrazo anterior (flexores)",
+    "forearm-posterior": "Antebrazo posterior (extensores)",
+    "forearm-lateral": "Antebrazo lateral (braquiorradial)",
+    "gluteus-maximus": "Glúteo mayor", "gluteus-medius": "Glúteo medio",
+    "gluteus-minimus": "Glúteo menor",
+    # Etiqueta heredada para ejercicios del catálogo; las piezas neutras no están en la taxonomía.
+    "feet": "Pies",
 }
 MUSCLE_NAMES_EU = {
     "abs": "Sabelaldekoak", "biceps": "Bizepea", "calves": "Zangarra", "chest": "Bularra",
-    "deltoids": "Deltoidea", "feet": "Oinak", "forearm": "Aurrebesoa", "gluteal": "Gluteoak",
+    "deltoids": "Deltoidea", "forearm": "Aurrebesoa", "gluteal": "Gluteoak",
     "hamstring": "Isquiotibialak", "knees": "Belaunak",
     "lower-back": "Bizkar-behea", "obliques": "Oblikuak", "quadriceps": "Koadrizepsak",
     "tibialis": "Tibial aurrekoa", "trapezius": "Trapezioa", "triceps": "Trizepsak",
@@ -71,12 +101,56 @@ MUSCLE_NAMES_EU = {
     "rhomboids": "Erronboideak", "ankles": "Orpoak", "adductors": "Adduktoreak", "neck": "Lepoa",
     "hip-flexors": "Aldaka-flexoreak", "upper-chest": "Bular-gainekoa",
     "lower-chest": "Bular-behekoa", "inner-quad": "Barne-koadrizepsa",
-    "outer-quad": "Kanpo-koadrizepsa", "upper-abs": "Sabelaldeko goikoak",
-    "lower-abs": "Sabelaldeko behekoak", "front-deltoid": "Aurreko deltoidea",
-    "rear-deltoid": "Atzeko deltoidea", "upper-trapezius": "Goiko trapezioa",
+    "outer-quad": "Kanpo-koadrizepsa", "central-quad": "Erdiko koadrizepsa",
+    "upper-abs": "Sabelaldeko goikoak", "lower-abs": "Sabelaldeko behekoak",
+    "front-deltoid": "Aurreko deltoidea", "rear-deltoid": "Atzeko deltoidea",
+    "lateral-deltoid": "Erdiko deltoidea", "upper-trapezius": "Goiko trapezioa",
     "lower-trapezius": "Beheko trapezioa",
+    "semitendinosus": "Semitendinosoa", "semimembranosus": "Semimembranosoa",
+    "biceps-femoris-long-head": "Bizeps femorala (buru luzea)",
+    "biceps-femoris-short-head": "Bizeps femorala (buru laburra)",
+    "biceps-long-head": "Bizeps brakiala (buru luzea)",
+    "biceps-short-head": "Bizeps brakiala (buru laburra)",
+    "brachialis": "Brakial aurrekoa", "coracobrachialis": "Korakobrakiala",
+    "triceps-long-head": "Trizepsa (buru luzea)",
+    "triceps-lateral-head": "Trizepsa (buru albokoa)",
+    "triceps-medial-head": "Trizepsa (buru barnekoa)",
+    "forearm-anterior": "Aurrebeso aurrekoa (flexoreak)",
+    "forearm-posterior": "Aurrebeso atzekoa (luzitzaileak)",
+    "forearm-lateral": "Aurrebeso albokoa (brakiorradiala)",
+    "gluteus-maximus": "Gluteo nagusia", "gluteus-medius": "Gluteo ertaina",
+    "gluteus-minimus": "Gluteo txikia",
+    "feet": "Oinak",
 }
-
+MUSCLE_NAMES_EN = {
+    "abs": "Abs", "biceps": "Biceps", "calves": "Calves", "chest": "Chest",
+    "deltoids": "Deltoids", "forearm": "Forearms", "gluteal": "Glutes",
+    "hamstring": "Hamstrings", "knees": "Knees", "lower-back": "Lower back",
+    "obliques": "Obliques", "quadriceps": "Quadriceps", "tibialis": "Tibialis",
+    "trapezius": "Trapezius", "triceps": "Triceps", "upper-back": "Upper back",
+    "rotator-cuff": "Rotator cuff", "serratus": "Serratus", "rhomboids": "Rhomboids",
+    "ankles": "Ankles", "adductors": "Adductors", "neck": "Neck",
+    "hip-flexors": "Hip flexors", "upper-chest": "Upper chest", "lower-chest": "Lower chest",
+    "inner-quad": "Inner quad", "outer-quad": "Outer quad", "central-quad": "Central quad",
+    "upper-abs": "Upper abs", "lower-abs": "Lower abs", "front-deltoid": "Front deltoids",
+    "rear-deltoid": "Rear deltoids", "lateral-deltoid": "Lateral deltoids",
+    "upper-trapezius": "Upper trapezius", "lower-trapezius": "Lower trapezius",
+    "semitendinosus": "Semitendinosus", "semimembranosus": "Semimembranosus",
+    "biceps-femoris-long-head": "Biceps femoris (long head)",
+    "biceps-femoris-short-head": "Biceps femoris (short head)",
+    "biceps-long-head": "Biceps brachii (long head)",
+    "biceps-short-head": "Biceps brachii (short head)",
+    "brachialis": "Brachialis", "coracobrachialis": "Coracobrachialis",
+    "triceps-long-head": "Triceps (long head)",
+    "triceps-lateral-head": "Triceps (lateral head)",
+    "triceps-medial-head": "Triceps (medial head)",
+    "forearm-anterior": "Forearm anterior (flexors)",
+    "forearm-posterior": "Forearm posterior (extensors)",
+    "forearm-lateral": "Forearm lateral (brachioradialis)",
+    "gluteus-maximus": "Gluteus maximus", "gluteus-medius": "Gluteus medius",
+    "gluteus-minimus": "Gluteus minimus",
+    "feet": "Feet",
+}
 
 def parse_paths_ts(text: str) -> list[dict]:
     # Cada entrada tiene slug/common/left/right con arrays de strings.
@@ -137,6 +211,7 @@ def main() -> int:
         "names": {
             "es": MUSCLE_NAMES_ES,
             "eu": MUSCLE_NAMES_EU,
+            "en": MUSCLE_NAMES_EN,
         },
         "all": all_muscles,
     }

@@ -51,16 +51,21 @@ class Taxonomy @Inject constructor(
     val allMuscleIds: List<String>
         get() = muscles.all.ifEmpty {
             listOf(
-                "abs", "biceps", "calves", "chest", "deltoids", "feet", "forearm", "gluteal",
+                "abs", "biceps", "calves", "chest", "deltoids", "forearm", "gluteal",
                 "hamstring", "knees", "lower-back", "obliques", "quadriceps",
                 "tibialis", "trapezius", "triceps", "upper-back", "rotator-cuff", "serratus",
                 "rhomboids", "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
                 "lower-chest", "inner-quad", "outer-quad", "central-quad", "upper-abs", "lower-abs",
                 "front-deltoid", "rear-deltoid", "lateral-deltoid", "upper-trapezius", "lower-trapezius",
+                "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
+                "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
+                "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+                "forearm-anterior", "forearm-posterior", "forearm-lateral",
+                "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
             )
         }
 
-    fun isCosmeticMuscle(muscleId: String): Boolean = muscleId in setOf("feet", "knees")
+    fun isCosmeticMuscle(muscleId: String): Boolean = muscleId == "knees"
 
     private fun langOrEs(lang: String): String = when (lang) {
         "eu" -> "eu"
