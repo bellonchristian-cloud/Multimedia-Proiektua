@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -136,6 +137,7 @@ fun HistoryDaySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetGesturesEnabled = false,
         containerColor = colors.bgRaised,
     ) {
         Column(
@@ -218,7 +220,14 @@ fun HistoryDaySheet(
                             )
                         }
                     }
-                    session.exercises.forEach { exercise ->
+                    session.exercises.forEachIndexed { index, exercise ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                thickness = 1.dp,
+                                color = colors.border,
+                            )
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -229,10 +238,19 @@ fun HistoryDaySheet(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(8.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
-                                        .background(colors.accent),
-                                )
+                                        .background(colors.accentSoft)
+                                        .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = (index + 1).toString(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = exercise.displayName,
@@ -248,7 +266,7 @@ fun HistoryDaySheet(
                                 text = setSummary(exercise.sets, exercise.isBodyWeight, bodyWeightKg),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
-                                modifier = Modifier.padding(start = 18.dp),
+                                modifier = Modifier.padding(start = 34.dp),
                             )
                         }
                     }
@@ -445,6 +463,7 @@ private fun ExerciseHistoryEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetGesturesEnabled = false,
         containerColor = colors.bgRaised,
     ) {
         Column(
