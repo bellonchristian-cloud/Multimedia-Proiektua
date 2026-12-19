@@ -20,6 +20,7 @@ object RecoveryEngine {
     const val DEFAULT_RECOVERY_HOURS = 3.0 * 24.0
     const val MAX_FATIGUE_HOURS = 7.0 * 24.0
     const val PARTIAL_THRESHOLD = 60.0
+    const val FAILURE_SETS_WARNING_THRESHOLD = 3
     /**
      * Solo se etiqueta como "Recuperado" al estar prácticamente al 100 %
      * (el porcentaje mostrado se redondea a entero). Un 90 % sigue siendo
@@ -98,17 +99,32 @@ object RecoveryEngine {
 
     fun rirFactor(rir: Int?): Double = when {
         rir == null -> 1.0
-        rir <= 0 -> 1.35
-        rir == 1 -> 1.25
-        rir == 2 -> 1.15
-        rir == 3 -> 1.05
+        rir <= 0 -> 1.45
+        rir == 1 -> 1.30
+        rir == 2 -> 1.18
+        rir == 3 -> 1.07
         rir == 4 -> 1.0
         else -> 0.90
     }
 
     fun repFactor(reps: Int?): Double {
         if (reps == null || reps <= 0) return 1.0
-        return 1.0 + (reps - 8).coerceIn(-4, 12) * 0.015
+        return 1.0 + (reps - 8).coerceIn(-4, 16) * 0.016
+    }
+
+    /**
+     * Ajuste extra para cargas bajas con series cerca del fallo: las series largas
+     * (más repeticiones) a RIR bajo acumulan más fatiga metabólica y recuperan más lento.
+     * La carga relativa se aproxima con reps+RIR (Epley); si no hay RIR, no se aplica.
+     */
+    fun loadEffortFactor(reps: Int?, effectiveRir: Int?): Double {
+        if (reps == null || reps <= 0 || effectiveRir == null) return 1.0
+        val rir = effectiveRir.coerceIn(0, 10)
+        val repsToFailure = (reps + rir).coerceAtLeast(1)
+        val estimatedRelativeLoad = 1.0 / (1.0 + repsToFailure / 30.0)
+        val lowLoad = ((0.72 - estimatedRelativeLoad) / 0.20).coerceIn(0.0, 1.0)
+        val nearFailure = ((2.5 - rir) / 2.5).coerceIn(0.0, 1.0)
+        return 1.0 + 0.16 * lowLoad * nearFailure
     }
 
     fun contextMultiplier(context: ContextLogEntity?): Double {
@@ -208,6 +224,7 @@ object RecoveryEngine {
                     input.implication *
                     rirFactor(effectiveRir) *
                     repFactor(input.reps) *
+                    loadEffortFactor(input.reps, effectiveRir) *
                     (if (input.isWarmup) 0.2 else 1.0) *
                     (if (input.isPerSide) 2.0 else 1.0) *
                     stimulusScale

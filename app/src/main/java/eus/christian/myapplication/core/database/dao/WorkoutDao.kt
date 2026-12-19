@@ -197,6 +197,18 @@ interface WorkoutDao {
     @Query("SELECT COUNT(*) FROM cardio_logs")
     suspend fun countCardio(): Int
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+          AND l.rir = 0 AND ws.localDate BETWEEN :from AND :to
+        """,
+    )
+    suspend fun countCompletedFailureSetsBetween(from: LocalDate, to: LocalDate): Int
+
     @Query("SELECT COALESCE(SUM(COALESCE(distanceKm, 0)), 0) FROM cardio_logs")
     suspend fun sumCardioKm(): Double
 

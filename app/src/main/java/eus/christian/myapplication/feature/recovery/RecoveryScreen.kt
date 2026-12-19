@@ -161,6 +161,29 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
             }
         }
 
+        val recentFailureSets = overview?.recentFailureSets ?: 0
+        if (recentFailureSets >= RecoveryEngine.FAILURE_SETS_WARNING_THRESHOLD) {
+            Spacer(Modifier.height(14.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.recovery_failure_warning_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.warn,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.recovery_failure_warning_body,
+                            recentFailureSets,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
         if (selected != null) {
             val label = viewModel.muscleLabel(selected.muscleId, lang)

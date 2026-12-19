@@ -121,11 +121,13 @@ class RecoveryRepositoryImpl @Inject constructor(
             }
         }
         val recent = recoveryDao.getRecentCheckins(15)
+        val recentFailureSets = workoutDao.countCompletedFailureSetsBetween(today.minusDays(6), today)
         return RecoveryOverview(
             muscles = states,
             eligibleForCheckin = eligible,
             checkedToday = checked,
             recentCheckins = recent,
+            recentFailureSets = recentFailureSets,
         )
     }
 

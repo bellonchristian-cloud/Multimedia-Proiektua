@@ -108,6 +108,9 @@ estímulo_m = base * implicacion_m * rirFactor * repFactor * setFactor * sideFac
 - `stimulusScale_m` inicial = `1.0` (límites 0.6–1.5).
 
 ### 4.2 Fatiga y recuperación
+- Factores de esfuerzo de la serie: `rirFactor` (RIR 0 → 1,45; 1 → 1,30; 2 → 1,18; 3 → 1,07; 4 → 1,0; ≥5 → 0,90; ausente con objetivo → usar objetivo; ambos ausentes → 1,0), `repFactor = 1 + clamp(reps − 8, −4, 16) × 0,016` y `loadEffortFactor`: penaliza cargas bajas con series cerca del fallo estimando la carga relativa con `reps + RIR` (Epley); factor máximo +16 %, nulo con RIR ≥ 2,5 o sin RIR.
+- Si en los últimos 7 días hay **≥ 3 series de trabajo completadas con RIR 0**, Recuperación muestra un aviso de series al fallo y recomienda dejar 1–3 RIR o bajar volumen/intensidad; la fatiga de cada serie RIR 0 ya es más alta en el cálculo.
+- **RPE/discomfort opcional**: valorado como mejora futura; de momento la señal de esfuerzo se cubre con RIR por serie y el check-in contextual de recuperación (no se añade campo/migración nueva en esta iteración).
 - Fatiga acumulada con decaimiento exponencial por músculo:
 
 ```

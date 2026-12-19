@@ -85,6 +85,27 @@ class RecoveryEngineTest {
     }
 
     @Test
+    fun lowLoadNearFailureSetsCostMoreRecoveryThanHeavyLowRepSets() {
+        fun recovery(input: RecoverySetInput): Double = RecoveryEngine.computeMuscleRecovery(
+            now, listOf("chest"), listOf(input), emptyList(), emptyMap(), null,
+        ).getValue("chest").recoveryPercent
+
+        assertTrue(RecoveryEngine.rirFactor(0) > RecoveryEngine.rirFactor(1))
+        assertTrue(RecoveryEngine.rirFactor(1) > RecoveryEngine.rirFactor(2))
+        assertTrue(RecoveryEngine.repFactor(20) > RecoveryEngine.repFactor(8))
+        assertTrue(RecoveryEngine.loadEffortFactor(20, 0) > 1.0)
+        assertEquals(1.0, RecoveryEngine.loadEffortFactor(5, 0), 0.0001)
+        assertEquals(1.0, RecoveryEngine.loadEffortFactor(20, 4), 0.0001)
+
+        val lowLoadNearFailure = recovery(set(reps = 20, rir = 1))
+        val heavyLowRep = recovery(set(reps = 5, rir = 1))
+        val lowLoadFarFromFailure = recovery(set(reps = 20, rir = 4))
+        assertTrue(lowLoadNearFailure < heavyLowRep)
+        assertTrue(lowLoadNearFailure < lowLoadFarFromFailure)
+        assertTrue(recovery(set(reps = 8, rir = 0)) < recovery(set(reps = 8, rir = 2)))
+    }
+
+    @Test
     fun contextSlowsRecovery() {
         val context = ContextLogEntity(
             localDate = LocalDate.of(2026, 12, 18),

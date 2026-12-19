@@ -20,6 +20,7 @@ data class RecoveryOverview(
     val eligibleForCheckin: List<MuscleRecovery>,
     val checkedToday: Set<String>,
     val recentCheckins: List<eus.christian.myapplication.core.database.entity.DailyCheckinEntity>,
+    val recentFailureSets: Int = 0,
 )
 
 data class CheckinSubmission(

@@ -207,6 +207,10 @@ class RecoveryFlowTest {
         assertTrue(lower.recoveryPercent > chest.recoveryPercent)
         assertTrue(triceps.recoveryPercent > lower.recoveryPercent)
 
+        val recentFailureSets = database.workoutDao().countCompletedFailureSetsBetween(today.minusDays(6), today)
+        assertEquals(0, recentFailureSets)
+        assertEquals(0, overview.recentFailureSets)
+
         val volumeRows = database.workoutDao().getVolumeSetRows()
         assertEquals(1, volumeRows.size)
         assertEquals("0025", volumeRows.single().exerciseId)
