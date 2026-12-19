@@ -34,6 +34,7 @@ interface WorkoutRepository {
         now: java.time.Instant,
         notes: String? = null,
         recordPr: Boolean = true,
+        repsRight: Int? = null,
     )
     suspend fun updateSetType(setId: String, setType: SetType, restSec: Int?)
     suspend fun updateSetNotes(setId: String, notes: String?)

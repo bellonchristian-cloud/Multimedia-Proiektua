@@ -68,9 +68,10 @@ private data class HistorySetDraft(
     val rir: Int?,
     val completed: Boolean,
     val setType: SetType,
+    val repsRight: Int? = null,
 )
 
-private enum class HistoryEditField { REPS, WEIGHT, RIR }
+private enum class HistoryEditField { REPS, REPS_RIGHT, WEIGHT, RIR }
 
 private data class HistoryValueEdit(
     val setId: String,
@@ -441,35 +442,9 @@ private fun ExerciseHistoryEditSheet(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            HistoryFieldLabel(stringResource(R.string.workout_col_reps))
-                            HistoryStepStepper(
-                                value = (draft.reps ?: setData.set.repMin).toString(),
-                                onMinus = {
-                                    drafts[setData.set.id] = draft.copy(
-                                        reps = ((draft.reps ?: setData.set.repMin) - 1).coerceAtLeast(1),
-                                    )
-                                    onSetChange()
-                                },
-                                onPlus = {
-                                    drafts[setData.set.id] = draft.copy(
-                                        reps = ((draft.reps ?: setData.set.repMin) + 1).coerceAtMost(1000),
-                                    )
-                                    onSetChange()
-                                },
-                                onEdit = {
-                                    editTarget = HistoryValueEdit(
-                                        setId = setData.set.id,
-                                        field = HistoryEditField.REPS,
-                                        initial = (draft.reps ?: setData.set.repMin).toString(),
-                                    )
-                                },
-                            )
-                        }
+                    val leftReps = draft.reps ?: setData.set.repMin
+                    val rightReps = draft.repsRight ?: leftReps
+                    val weightEditor: @Composable () -> Unit = {
                         Column(modifier = Modifier.weight(1.1f)) {
                             HistoryFieldLabel(stringResource(R.string.workout_col_weight_kg))
                             HistoryStepStepper(
@@ -477,12 +452,14 @@ private fun ExerciseHistoryEditSheet(
                                 onMinus = {
                                     drafts[setData.set.id] = draft.copy(
                                         weightKg = ((draft.weightKg ?: 0.0) - 2.5).coerceAtLeast(0.0),
+                                        repsRight = if (setData.set.isPerSide) rightReps else draft.repsRight,
                                     )
                                     onSetChange()
                                 },
                                 onPlus = {
                                     drafts[setData.set.id] = draft.copy(
                                         weightKg = (draft.weightKg ?: 0.0) + 2.5,
+                                        repsRight = if (setData.set.isPerSide) rightReps else draft.repsRight,
                                     )
                                     onSetChange()
                                 },
@@ -495,6 +472,8 @@ private fun ExerciseHistoryEditSheet(
                                 },
                             )
                         }
+                    }
+                    val rirEditor: @Composable () -> Unit = {
                         Column(modifier = Modifier.weight(0.85f)) {
                             HistoryFieldLabel(stringResource(R.string.history_rir_label))
                             val rir = draft.rir ?: setData.set.targetRir ?: 2
@@ -520,6 +499,114 @@ private fun ExerciseHistoryEditSheet(
                                     )
                                 },
                             )
+                        }
+                    }
+                    val leftRepsEditor: @Composable (Modifier) -> Unit = { modifier ->
+                        Column(modifier = modifier) {
+                            HistoryFieldLabel(stringResource(R.string.workout_reps_left_short))
+                            HistoryStepStepper(
+                                value = leftReps.toString(),
+                                onMinus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = (leftReps - 1).coerceAtLeast(1),
+                                        repsRight = if (setData.set.isPerSide) rightReps else draft.repsRight,
+                                    )
+                                    onSetChange()
+                                },
+                                onPlus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = (leftReps + 1).coerceAtMost(1000),
+                                        repsRight = if (setData.set.isPerSide) rightReps else draft.repsRight,
+                                    )
+                                    onSetChange()
+                                },
+                                onEdit = {
+                                    editTarget = HistoryValueEdit(
+                                        setId = setData.set.id,
+                                        field = HistoryEditField.REPS,
+                                        initial = leftReps.toString(),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    val rightRepsEditor: @Composable (Modifier) -> Unit = { modifier ->
+                        Column(modifier = modifier) {
+                            HistoryFieldLabel(stringResource(R.string.workout_reps_right_short))
+                            HistoryStepStepper(
+                                value = rightReps.toString(),
+                                onMinus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = leftReps,
+                                        repsRight = (rightReps - 1).coerceAtLeast(1),
+                                    )
+                                    onSetChange()
+                                },
+                                onPlus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = leftReps,
+                                        repsRight = (rightReps + 1).coerceAtMost(1000),
+                                    )
+                                    onSetChange()
+                                },
+                                onEdit = {
+                                    editTarget = HistoryValueEdit(
+                                        setId = setData.set.id,
+                                        field = HistoryEditField.REPS_RIGHT,
+                                        initial = rightReps.toString(),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    if (setData.set.isPerSide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            leftRepsEditor(Modifier.weight(1f))
+                            rightRepsEditor(Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            weightEditor()
+                            rirEditor()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                HistoryFieldLabel(stringResource(R.string.workout_col_reps))
+                                HistoryStepStepper(
+                                    value = leftReps.toString(),
+                                    onMinus = {
+                                        drafts[setData.set.id] = draft.copy(
+                                            reps = (leftReps - 1).coerceAtLeast(1),
+                                        )
+                                        onSetChange()
+                                    },
+                                    onPlus = {
+                                        drafts[setData.set.id] = draft.copy(
+                                            reps = (leftReps + 1).coerceAtMost(1000),
+                                        )
+                                        onSetChange()
+                                    },
+                                    onEdit = {
+                                        editTarget = HistoryValueEdit(
+                                            setId = setData.set.id,
+                                            field = HistoryEditField.REPS,
+                                            initial = leftReps.toString(),
+                                        )
+                                    },
+                                )
+                            }
+                            weightEditor()
+                            rirEditor()
                         }
                     }
                 }
@@ -548,6 +635,7 @@ private fun ExerciseHistoryEditSheet(
                             completed = draft.completed,
                             setType = draft.setType,
                             restSec = setData.set.restSec,
+                            repsRight = draft.repsRight,
                         )
                     }
                     onSave(edits)
@@ -586,6 +674,14 @@ private fun ExerciseHistoryEditSheet(
                                 editTarget = null
                             }
                         }
+                        HistoryEditField.REPS_RIGHT -> {
+                            val parsed = raw.trim().toIntOrNull()
+                            if (parsed != null) {
+                                drafts[target.setId] = current.copy(repsRight = parsed.coerceIn(1, 1000))
+                                onSetChange()
+                                editTarget = null
+                            }
+                        }
                         HistoryEditField.WEIGHT -> {
                             val parsed = raw.trim().replace(',', '.').toDoubleOrNull()
                             if (parsed != null) {
@@ -611,13 +707,17 @@ private fun ExerciseHistoryEditSheet(
     }
 }
 
-private fun defaultHistoryDraft(setData: SessionSetData): HistorySetDraft = HistorySetDraft(
-    weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
-    reps = setData.log?.reps ?: setData.set.repMin,
-    rir = setData.log?.rir ?: setData.set.targetRir,
-    completed = setData.log?.completed == true,
-    setType = setData.set.setType,
-)
+private fun defaultHistoryDraft(setData: SessionSetData): HistorySetDraft {
+    val reps = setData.log?.reps ?: setData.set.repMin
+    return HistorySetDraft(
+        weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
+        reps = reps,
+        rir = setData.log?.rir ?: setData.set.targetRir,
+        completed = setData.log?.completed == true,
+        setType = setData.set.setType,
+        repsRight = if (setData.set.isPerSide) setData.log?.repsRight ?: reps else null,
+    )
+}
 
 @Composable
 private fun HistoryFieldLabel(label: String) {
@@ -663,6 +763,7 @@ private fun HistoryValueDialog(
     var text by remember(edit) { mutableStateOf(edit.initial) }
     val title = when (edit.field) {
         HistoryEditField.REPS -> R.string.history_edit_reps_title
+        HistoryEditField.REPS_RIGHT -> R.string.workout_reps_right_title
         HistoryEditField.WEIGHT -> R.string.history_edit_weight_title
         HistoryEditField.RIR -> R.string.history_edit_rir_title
     }
@@ -756,7 +857,13 @@ private fun setSummary(sets: List<SessionSetData>): String {
     val parts = sets.mapNotNull { setData ->
         val log = setData.log
         if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
-            "${formatWeight(log.weightKg ?: 0.0)}×${log.reps ?: 0}"
+            val left = log.reps ?: 0
+            val repsLabel = if (setData.set.isPerSide) {
+                "$left/${log.repsRight ?: left}"
+            } else {
+                left.toString()
+            }
+            "${formatWeight(log.weightKg ?: 0.0)}×$repsLabel"
         } else {
             null
         }

@@ -99,7 +99,19 @@ private data class WorkoutSetDraft(
     val reps: Int?,
     val rir: Int?,
     val notes: String? = null,
+    val repsRight: Int? = null,
 )
+
+private fun defaultWorkoutDraft(setData: SessionSetData): WorkoutSetDraft {
+    val reps = setData.log?.reps ?: setData.set.repMax
+    return WorkoutSetDraft(
+        weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
+        reps = reps,
+        rir = setData.log?.rir ?: setData.set.targetRir,
+        notes = setData.log?.notes,
+        repsRight = if (setData.set.isPerSide) setData.log?.repsRight ?: reps else null,
+    )
+}
 
 private sealed interface PickerMode {
     data object Add : PickerMode
@@ -125,6 +137,7 @@ fun WorkoutScreen(
     var showExerciseSheet by remember { mutableStateOf(false) }
     var showSetOptionsId by remember { mutableStateOf<String?>(null) }
     var showComparison by remember { mutableStateOf(false) }
+    var showRirEditId by remember { mutableStateOf<String?>(null) }
     var pickerMode by remember { mutableStateOf<PickerMode?>(null) }
     var pickerQuery by remember { mutableStateOf("") }
 
@@ -196,15 +209,27 @@ fun WorkoutScreen(
     val session = detail.session
 
     val drafts = remember(session.id) { mutableStateMapOf<String, WorkoutSetDraft>() }
+    var genericRir by remember(session.id) {
+        mutableStateOf(
+            detail.exercises.flatMap { it.sets }
+                .mapNotNull { it.log?.rir ?: it.set.targetRir }
+                .firstOrNull()
+                ?.coerceIn(0, 10) ?: 2,
+        )
+    }
+    val applyGenericRir: (Int) -> Unit = { next ->
+        val value = next.coerceIn(0, 10)
+        genericRir = value
+        detail.exercises.flatMap { it.sets }.forEach { setData ->
+            val current = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
+            drafts[setData.set.id] = current.copy(rir = value)
+        }
+        viewModel.applyRirToAllLogs(value)
+    }
     LaunchedEffect(detail) {
         detail.exercises.flatMap { it.sets }.forEach { setData ->
             if (setData.set.id !in drafts) {
-                drafts[setData.set.id] = WorkoutSetDraft(
-                    weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
-                    reps = setData.log?.reps ?: setData.set.repMax,
-                    rir = setData.log?.rir ?: setData.set.targetRir,
-                    notes = setData.log?.notes,
-                )
+                drafts[setData.set.id] = defaultWorkoutDraft(setData)
             }
         }
     }
@@ -302,7 +327,15 @@ fun WorkoutScreen(
                 )
                 Text(
                     text = formatWeight(detail.exercises.sumOf { ex ->
-                        ex.sets.sumOf { s -> if (s.log?.completed == true && s.set.setType != SetType.WARMUP) (s.log.weightKg ?: 0.0) * (s.log.reps ?: 0) * (if (s.set.isPerSide) 2 else 1) else 0.0 }
+                        ex.sets.sumOf { s ->
+                            if (s.log?.completed == true && s.set.setType != SetType.WARMUP) {
+                                val left = s.log.reps ?: 0
+                                val right = s.log.repsRight ?: left
+                                (s.log.weightKg ?: 0.0) * if (s.set.isPerSide) left + right else left
+                            } else {
+                                0.0
+                            }
+                        }
                     }) + " kg",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
@@ -438,36 +471,66 @@ fun WorkoutScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("#", modifier = Modifier.width(28.dp), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                             Text(
-                                stringResource(R.string.workout_col_reps),
+                                stringResource(R.string.workout_generic_rir),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
                                 modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                textAlign = TextAlign.Center,
                             )
+                            StepButton(text = "−", onClick = { applyGenericRir(genericRir - 1) })
                             Text(
-                                stringResource(R.string.workout_col_weight_kg),
-                                modifier = Modifier.weight(1.15f),
+                                text = genericRir.toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary,
+                                textAlign = TextAlign.Center,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.width(28.dp),
+                            )
+                            StepButton(text = "+", onClick = { applyGenericRir(genericRir + 1) })
+                        }
+                        val hasSidedSets = selected.sets.any { it.set.isPerSide }
+                        val hasNormalSets = selected.sets.any { !it.set.isPerSide }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("#", modifier = Modifier.width(24.dp), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            if (hasSidedSets && !hasNormalSets) {
+                                Spacer(Modifier.weight(1f))
+                            } else {
+                                Text(
+                                    stringResource(R.string.workout_col_reps),
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    stringResource(R.string.workout_col_weight_kg),
+                                    modifier = Modifier.weight(1.15f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.workout_col_rir),
+                                modifier = Modifier.width(42.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 textAlign = TextAlign.Center,
                             )
-                            Spacer(Modifier.width(64.dp))
+                            Spacer(Modifier.width(72.dp))
                         }
                         selected.sets.forEach { setData ->
-                            val draft = drafts[setData.set.id] ?: WorkoutSetDraft(
-                                weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
-                                reps = setData.log?.reps ?: setData.set.repMax,
-                                rir = setData.log?.rir ?: setData.set.targetRir,
-                                notes = setData.log?.notes,
-                            )
+                            val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
                             WorkoutSetRow(
                                 setData = setData,
                                 draft = draft,
                                 isActive = setData.set.id == activeSet?.set?.id,
                                 onDraftChange = { drafts[setData.set.id] = it },
                                 onOpenOptions = { showSetOptionsId = setData.set.id },
+                                onOpenRir = { showRirEditId = setData.set.id },
                                 onComplete = {
                                     if (setData.log?.completed == true) {
                                         viewModel.uncompleteSet(
@@ -476,6 +539,7 @@ fun WorkoutScreen(
                                             reps = draft.reps,
                                             rir = draft.rir,
                                             notes = draft.notes,
+                                            repsRight = draft.repsRight,
                                         )
                                     } else {
                                         viewModel.completeSet(
@@ -485,6 +549,7 @@ fun WorkoutScreen(
                                             rir = draft.rir,
                                             restSec = setData.set.restSec ?: selected.exercise.restSec,
                                             notes = draft.notes,
+                                            repsRight = draft.repsRight,
                                         )
                                     }
                                 },
@@ -542,12 +607,7 @@ fun WorkoutScreen(
                         onClick = {
                             val setToComplete = activeSet
                             if (setToComplete != null) {
-                                val draft = drafts[setToComplete.set.id] ?: WorkoutSetDraft(
-                                    weightKg = setToComplete.log?.weightKg ?: setToComplete.set.targetWeightKg,
-                                    reps = setToComplete.log?.reps ?: setToComplete.set.repMax,
-                                    rir = setToComplete.log?.rir ?: setToComplete.set.targetRir,
-                                    notes = setToComplete.log?.notes,
-                                )
+                                val draft = drafts[setToComplete.set.id] ?: defaultWorkoutDraft(setToComplete)
                                 viewModel.completeSet(
                                     setId = setToComplete.set.id,
                                     weightKg = draft.weightKg,
@@ -555,6 +615,7 @@ fun WorkoutScreen(
                                     rir = draft.rir,
                                     restSec = setToComplete.set.restSec ?: selected.exercise.restSec,
                                     notes = draft.notes,
+                                    repsRight = draft.repsRight,
                                 )
                             } else if (selectedIndex in 0 until exercises.lastIndex) {
                                 viewModel.nextExercise()
@@ -656,20 +717,17 @@ fun WorkoutScreen(
                 defaultRestSec = exerciseData.exercise.restSec,
                 draft = draft,
                 onSave = { type, rest, rir, notes, completed ->
-                    drafts[setData.set.id] = WorkoutSetDraft(
-                        weightKg = draft?.weightKg ?: setData.log?.weightKg ?: setData.set.targetWeightKg,
-                        reps = draft?.reps ?: setData.log?.reps ?: setData.set.repMax,
-                        rir = rir,
-                        notes = notes,
-                    )
+                    val baseDraft = draft ?: defaultWorkoutDraft(setData)
+                    drafts[setData.set.id] = baseDraft.copy(rir = rir, notes = notes)
                     viewModel.updateSetOptions(
                         setId = setData.set.id,
                         setType = type,
                         restSec = rest,
                         rir = rir,
                         notes = notes,
-                        weightKg = draft?.weightKg ?: setData.log?.weightKg,
-                        reps = draft?.reps ?: setData.log?.reps,
+                        weightKg = baseDraft.weightKg,
+                        reps = baseDraft.reps,
+                        repsRight = baseDraft.repsRight,
                     )
                     showSetOptionsId = null
                 },
@@ -680,6 +738,23 @@ fun WorkoutScreen(
                 onDismiss = { showSetOptionsId = null },
             )
         }
+    }
+
+    val rirSetData = showRirEditId?.let { id ->
+        detail.exercises.flatMap { it.sets }.firstOrNull { it.set.id == id }
+    }
+    if (rirSetData != null) {
+        val current = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData)
+        RirEditDialog(
+            initial = current.rir ?: rirSetData.set.targetRir ?: 2,
+            onDismiss = { showRirEditId = null },
+            onConfirm = { value ->
+                val base = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData)
+                drafts[rirSetData.set.id] = base.copy(rir = value)
+                if (rirSetData.log != null) viewModel.updateSetRir(rirSetData.set.id, value)
+                showRirEditId = null
+            },
+        )
     }
 
     pickerMode?.let { mode ->
@@ -755,6 +830,7 @@ private fun WorkoutSetRow(
     isActive: Boolean,
     onDraftChange: (WorkoutSetDraft) -> Unit,
     onOpenOptions: () -> Unit,
+    onOpenRir: () -> Unit,
     onComplete: () -> Unit,
 ) {
     val colors = LocalExtendedColors.current
@@ -766,6 +842,16 @@ private fun WorkoutSetRow(
         else -> Color.Transparent
     }
     val typeLabel = setTypeLabel(set.setType)
+    val leftReps = draft.reps ?: set.repMin
+    val rightReps = draft.repsRight ?: leftReps
+    val decrementWeight = {
+        val next = ((draft.weightKg ?: 0.0) - 2.5).coerceAtLeast(0.0)
+        onDraftChange(draft.copy(weightKg = next, repsRight = if (set.isPerSide) rightReps else draft.repsRight))
+    }
+    val incrementWeight = {
+        val next = (draft.weightKg ?: 0.0) + 2.5
+        onDraftChange(draft.copy(weightKg = next, repsRight = if (set.isPerSide) rightReps else draft.repsRight))
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -778,7 +864,7 @@ private fun WorkoutSetRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.width(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(modifier = Modifier.width(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "${set.setIndex + 1}",
                     style = MaterialTheme.typography.titleSmall,
@@ -789,24 +875,23 @@ private fun WorkoutSetRow(
                     Text("L/R", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                 }
             }
-            StepStepper(
-                value = (draft.reps ?: set.repMin).toString(),
-                onMinus = { onDraftChange(draft.copy(reps = max(1, (draft.reps ?: set.repMin) - 1))) },
-                onPlus = { onDraftChange(draft.copy(reps = (draft.reps ?: set.repMin) + 1)) },
-                modifier = Modifier.weight(1f),
-            )
-            StepStepper(
-                value = formatWeight(draft.weightKg ?: 0.0),
-                onMinus = {
-                    val next = ((draft.weightKg ?: 0.0) - 2.5).coerceAtLeast(0.0)
-                    onDraftChange(draft.copy(weightKg = next))
-                },
-                onPlus = {
-                    val next = (draft.weightKg ?: 0.0) + 2.5
-                    onDraftChange(draft.copy(weightKg = next))
-                },
-                modifier = Modifier.weight(1.15f),
-            )
+            if (set.isPerSide) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                StepStepper(
+                    value = leftReps.toString(),
+                    onMinus = { onDraftChange(draft.copy(reps = max(1, leftReps - 1))) },
+                    onPlus = { onDraftChange(draft.copy(reps = leftReps + 1)) },
+                    modifier = Modifier.weight(1f),
+                )
+                StepStepper(
+                    value = formatWeight(draft.weightKg ?: 0.0),
+                    onMinus = decrementWeight,
+                    onPlus = incrementWeight,
+                    modifier = Modifier.weight(1.15f),
+                )
+            }
+            RirCell(value = draft.rir, onClick = onOpenRir)
             IconButton(onClick = onOpenOptions, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Outlined.MoreHoriz,
@@ -822,6 +907,46 @@ private fun WorkoutSetRow(
                 filled = completed,
                 modifier = Modifier.size(40.dp),
             )
+        }
+        if (set.isPerSide) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    SetStepperLabel(stringResource(R.string.workout_reps_left_short))
+                    StepStepper(
+                        value = leftReps.toString(),
+                        onMinus = {
+                            onDraftChange(draft.copy(reps = max(1, leftReps - 1), repsRight = rightReps))
+                        },
+                        onPlus = {
+                            onDraftChange(draft.copy(reps = leftReps + 1, repsRight = rightReps))
+                        },
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    SetStepperLabel(stringResource(R.string.workout_reps_right_short))
+                    StepStepper(
+                        value = rightReps.toString(),
+                        onMinus = {
+                            onDraftChange(draft.copy(reps = leftReps, repsRight = max(1, rightReps - 1)))
+                        },
+                        onPlus = {
+                            onDraftChange(draft.copy(reps = leftReps, repsRight = rightReps + 1))
+                        },
+                    )
+                }
+                Column(modifier = Modifier.weight(1.15f)) {
+                    SetStepperLabel(stringResource(R.string.workout_col_weight))
+                    StepStepper(
+                        value = formatWeight(draft.weightKg ?: 0.0),
+                        onMinus = decrementWeight,
+                        onPlus = incrementWeight,
+                    )
+                }
+            }
         }
         if (set.setType != SetType.EFFECTIVE || !setData.log?.notes.isNullOrBlank()) {
             Row(
@@ -851,6 +976,85 @@ private fun WorkoutSetRow(
             }
         }
     }
+}
+
+@Composable
+private fun SetStepperLabel(text: String) {
+    val colors = LocalExtendedColors.current
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.textTertiary,
+        maxLines = 1,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun RirCell(
+    value: Int?,
+    onClick: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    Box(
+        modifier = Modifier
+            .width(42.dp)
+            .height(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.bgRaised2)
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+            .feedbackClick(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = value?.toString() ?: "–",
+            style = MaterialTheme.typography.titleSmall,
+            color = if (value == null) colors.textTertiary else colors.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RirEditDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    var value by remember(initial) { mutableStateOf(initial.coerceIn(0, 10)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workout_set_rir_title)) },
+        text = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StepButton(text = "−", onClick = { value = (value - 1).coerceAtLeast(0) })
+                Text(
+                    text = if (value == 0) stringResource(R.string.workout_rir_failure) else value.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                StepButton(text = "+", onClick = { value = (value + 1).coerceAtMost(10) })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(value) }) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -1541,7 +1745,12 @@ private fun formatWeight(value: Double?): String {
 
 private fun formatLastPerformance(last: List<LastPerformanceSet>): String =
     last.joinToString(" · ") { set ->
-        "${formatWeight(set.weightKg)}×${set.reps ?: 0}"
+        val reps = if (set.repsRight != null) {
+            "${set.reps ?: 0}/${set.repsRight}"
+        } else {
+            "${set.reps ?: 0}"
+        }
+        "${formatWeight(set.weightKg)}×$reps"
     }
 
 @Composable

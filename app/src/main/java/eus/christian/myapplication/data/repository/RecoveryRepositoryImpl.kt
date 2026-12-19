@@ -71,10 +71,17 @@ class RecoveryRepositoryImpl @Inject constructor(
         }
         val sets = rawRows.flatMap { row ->
             val completedAt = row.completedAt ?: return@flatMap emptyList()
+            val leftReps = row.reps
+            val rightReps = row.repsRight ?: leftReps
+            val effectiveReps = if (row.isPerSide && leftReps != null && rightReps != null) {
+                (leftReps + rightReps + 1) / 2
+            } else {
+                leftReps
+            }
             stimuliByExercise[row.exerciseId].orEmpty().map { stimulus ->
                 RecoverySetInput(
                     completedAt = completedAt,
-                    reps = row.reps,
+                    reps = effectiveReps,
                     rir = row.rir,
                     targetRir = row.targetRir,
                     isWarmup = row.isWarmup,

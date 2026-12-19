@@ -331,6 +331,7 @@ class WorkoutViewModel @Inject constructor(
         rir: Int?,
         restSec: Int,
         notes: String? = null,
+        repsRight: Int? = null,
     ) {
         viewModelScope.launch {
             val sessionId = _state.value.detail?.session?.id ?: return@launch
@@ -339,7 +340,16 @@ class WorkoutViewModel @Inject constructor(
                 ex.sets.any { it.set.id == setId }
             }
             val setData = exerciseData?.sets?.firstOrNull { it.set.id == setId }
-            workoutRepository.logSet(setId, weightKg, reps, rir, completed = true, now = clock.now(), notes = notes)
+            workoutRepository.logSet(
+                setId = setId,
+                weightKg = weightKg,
+                reps = reps,
+                rir = rir,
+                completed = true,
+                now = clock.now(),
+                notes = notes,
+                repsRight = repsRight,
+            )
             refreshDetail()
             val effectiveRest = (restSec * cycleRestMultiplier()).roundToInt()
             if (effectiveRest > 0) {
@@ -361,9 +371,19 @@ class WorkoutViewModel @Inject constructor(
         reps: Int?,
         rir: Int?,
         notes: String? = null,
+        repsRight: Int? = null,
     ) {
         viewModelScope.launch {
-            workoutRepository.logSet(setId, weightKg, reps, rir, completed = false, now = clock.now(), notes = notes)
+            workoutRepository.logSet(
+                setId = setId,
+                weightKg = weightKg,
+                reps = reps,
+                rir = rir,
+                completed = false,
+                now = clock.now(),
+                notes = notes,
+                repsRight = repsRight,
+            )
             refreshDetail()
         }
     }
@@ -376,6 +396,7 @@ class WorkoutViewModel @Inject constructor(
         notes: String?,
         weightKg: Double?,
         reps: Int?,
+        repsRight: Int? = null,
     ) {
         viewModelScope.launch {
             val existingLog = _state.value.detail?.exercises
@@ -390,6 +411,7 @@ class WorkoutViewModel @Inject constructor(
                 completed = existingLog?.completed == true,
                 now = clock.now(),
                 notes = notes,
+                repsRight = repsRight ?: existingLog?.repsRight,
             )
             refreshDetail()
         }
@@ -401,10 +423,67 @@ class WorkoutViewModel @Inject constructor(
         reps: Int?,
         rir: Int?,
         completed: Boolean,
+        repsRight: Int? = null,
     ) {
         viewModelScope.launch {
-            workoutRepository.logSet(setId, weightKg, reps, rir, completed, clock.now())
+            workoutRepository.logSet(
+                setId = setId,
+                weightKg = weightKg,
+                reps = reps,
+                rir = rir,
+                completed = completed,
+                now = clock.now(),
+                repsRight = repsRight,
+            )
             refreshDetail()
+        }
+    }
+
+    fun updateSetRir(setId: String, rir: Int) {
+        viewModelScope.launch {
+            val log = _state.value.detail?.exercises
+                ?.flatMap { it.sets }
+                ?.firstOrNull { it.set.id == setId }?.log
+                ?: return@launch
+            val value = rir.coerceIn(0, 10)
+            if (log.rir == value) return@launch
+            workoutRepository.logSet(
+                setId = setId,
+                weightKg = log.weightKg,
+                reps = log.reps,
+                rir = value,
+                completed = log.completed,
+                now = clock.now(),
+                notes = log.notes,
+                recordPr = false,
+                repsRight = log.repsRight,
+            )
+            refreshDetail()
+        }
+    }
+
+    fun applyRirToAllLogs(rir: Int) {
+        viewModelScope.launch {
+            val detail = _state.value.detail ?: return@launch
+            val value = rir.coerceIn(0, 10)
+            var changed = false
+            detail.exercises.flatMap { it.sets }.forEach { setData ->
+                val log = setData.log ?: return@forEach
+                if (log.rir == value) return@forEach
+                workoutRepository.logSet(
+                    setId = setData.set.id,
+                    weightKg = log.weightKg,
+                    reps = log.reps,
+                    rir = value,
+                    completed = log.completed,
+                    now = clock.now(),
+                    notes = log.notes,
+                    recordPr = false,
+                    repsRight = log.repsRight,
+                )
+                changed = true
+            }
+            if (changed) refreshDetail()
         }
     }
 

@@ -594,6 +594,7 @@ class GymManeImporter @Inject constructor(
         val warmup: Boolean,
         val perSide: Boolean,
         val note: String?,
+        val repsRight: Int? = null,
     )
 
     private data class ImportExercise(
@@ -637,14 +638,17 @@ class GymManeImporter @Inject constructor(
                     ?: ex.id?.let { names[it] }
                     ?: return@mapNotNull null
                 val sets = ex.s.mapNotNull { set ->
-                    val reps = set.r ?: return@mapNotNull null
-                    if (reps <= 0) return@mapNotNull null
+                    val sided = set.rl != null || set.rr != null
+                    val left = set.rl ?: set.r ?: set.rr ?: return@mapNotNull null
+                    val right = set.rr ?: set.rl ?: set.r ?: left
+                    if (left <= 0 || right <= 0) return@mapNotNull null
                     ImportSet(
-                        reps = reps,
+                        reps = left,
                         weightKg = round2((set.w ?: 0.0) * factor),
                         warmup = set.k == 1,
-                        perSide = set.rl != null || set.rr != null,
+                        perSide = sided,
                         note = set.note?.trim()?.takeIf { it.isNotEmpty() },
+                        repsRight = if (sided) right else null,
                     )
                 }
                 if (sets.isEmpty()) null else ImportExercise(ex.id, name, sets)
@@ -908,6 +912,7 @@ class GymManeImporter @Inject constructor(
                                 sessionSetId = sessionSetId,
                                 weightKg = set.weightKg,
                                 reps = set.reps,
+                                repsRight = set.repsRight,
                                 rir = null,
                                 completed = true,
                                 completedAt = finishedAt,
@@ -917,10 +922,15 @@ class GymManeImporter @Inject constructor(
                     )
                     setCount++
                     if (!set.warmup) {
+                        val effectiveReps = if (set.perSide) {
+                            minOf(set.reps, set.repsRight ?: set.reps)
+                        } else {
+                            set.reps
+                        }
                         recordImportedPr(
                             exerciseId = exercise.exerciseId,
                             weightKg = set.weightKg,
-                            reps = set.reps,
+                            reps = effectiveReps,
                             achievedAt = finishedAt,
                             localDate = session.localDate,
                             sessionId = sessionId,

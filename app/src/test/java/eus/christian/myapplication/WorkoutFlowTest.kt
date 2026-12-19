@@ -368,6 +368,40 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun perSideRepsPersistLeftAndRightSeparatelyAndSumVolume() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "ex1")
+        plans.updateSet(plans.getPlanSets(planExerciseId).first().copy(isPerSide = true))
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val setId = workouts.getSessionDetail(runId)!!.exercises.single().sets.first().set.id
+
+        workouts.logSet(
+            setId = setId,
+            weightKg = 60.0,
+            reps = 8,
+            rir = 2,
+            completed = true,
+            now = clock.now(),
+            repsRight = 10,
+        )
+
+        val log = database.workoutDao().getSetLog(setId)
+        assertEquals(8, log?.reps)
+        assertEquals(10, log?.repsRight)
+        assertEquals(60.0 * 18.0, workouts.getSessionVolumeComparison(runId).currentKg, 0.001)
+        workouts.finishSession(runId, today, clock.now())
+        val last = workouts.getLastExercisePerformance("ex1").single()
+        assertEquals(8, last.reps)
+        assertEquals(10, last.repsRight)
+    }
+
+    @Test
     fun rescheduleFixedPlanCreatesNewOccurrenceAndMarksOriginal() = runBlocking {
         seedExercise()
         val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)

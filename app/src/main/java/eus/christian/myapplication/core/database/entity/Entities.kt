@@ -437,6 +437,7 @@ data class SetLogEntity(
     val completed: Boolean = false,
     val completedAt: Instant? = null,
     val notes: String? = null,
+    val repsRight: Int? = null,
 )
 
 @Entity(

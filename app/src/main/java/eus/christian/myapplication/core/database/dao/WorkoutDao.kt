@@ -21,6 +21,7 @@ data class LastExerciseSetRow(
     val sessionId: String,
     val weightKg: Double?,
     val reps: Int?,
+    val repsRight: Int?,
     val rir: Int?,
     val targetRir: Int?,
     val isWarmup: Boolean,
@@ -32,6 +33,7 @@ data class VolumeSetRow(
     val exerciseId: String,
     val weightKg: Double?,
     val reps: Int?,
+    val repsRight: Int?,
     val isPerSide: Boolean,
 )
 
@@ -131,7 +133,7 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT ws.id AS sessionId, l.weightKg AS weightKg, l.reps AS reps, l.rir AS rir,
+        SELECT ws.id AS sessionId, l.weightKg AS weightKg, l.reps AS reps, l.repsRight AS repsRight, l.rir AS rir,
                s.targetRir AS targetRir, s.isWarmup AS isWarmup, s.isPerSide AS isPerSide,
                l.completedAt AS completedAt
         FROM set_logs l
@@ -147,7 +149,10 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
+            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+            ELSE COALESCE(l.reps, 0)
+        END), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         WHERE l.completed = 1 AND s.isWarmup = 0
@@ -160,6 +165,7 @@ interface WorkoutDao {
         SELECT se.exerciseId AS exerciseId,
                l.weightKg AS weightKg,
                l.reps AS reps,
+               l.repsRight AS repsRight,
                s.isPerSide AS isPerSide
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
@@ -186,7 +192,10 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
+            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+            ELSE COALESCE(l.reps, 0)
+        END), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
@@ -268,7 +277,10 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * CASE
+            WHEN s.isPerSide THEN COALESCE(l.reps, 0) + COALESCE(l.repsRight, l.reps, 0)
+            ELSE COALESCE(l.reps, 0)
+        END), 0)
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId

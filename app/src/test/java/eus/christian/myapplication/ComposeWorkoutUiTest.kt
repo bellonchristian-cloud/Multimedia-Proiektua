@@ -133,6 +133,7 @@ class ComposeWorkoutUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("barbell bench press").assertExists()
         composeRule.onNodeWithText("EN CURSO").assertExists()
+        composeRule.onNodeWithText("RIR general").assertExists()
 
         val session = viewModel.state.value.detail!!.session
         assertEquals(eus.christian.myapplication.domain.model.SessionStatus.IN_PROGRESS, session.status)
@@ -159,6 +160,13 @@ class ComposeWorkoutUiTest {
         assertEquals(8, log?.reps)
         assertEquals(2, log?.rir)
         assertTrue(viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true)
+
+        // El RIR general se aplica a las series ya registradas.
+        viewModel.applyRirToAllLogs(4)
+        composeRule.waitUntilIdle {
+            viewModel.state.value.detail!!.exercises.single().sets.first().log?.rir == 4
+        }
+        assertEquals(4, database.workoutDao().getSetLog(setId)?.rir)
 
         // Pulsar de nuevo el tick desmarca la serie como hecha.
         composeRule.onAllNodesWithContentDescription("Completar serie")[0].performScrollTo().performClick()

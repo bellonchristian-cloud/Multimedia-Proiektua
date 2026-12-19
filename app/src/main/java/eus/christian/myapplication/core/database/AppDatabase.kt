@@ -66,7 +66,7 @@ import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
         StepDayEntity::class,
         AchievementStateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

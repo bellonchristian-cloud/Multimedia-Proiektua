@@ -43,6 +43,7 @@ data class LastPerformanceSet(
     val weightKg: Double?,
     val reps: Int?,
     val rir: Int?,
+    val repsRight: Int? = null,
 )
 
 data class SessionVolumeComparison(

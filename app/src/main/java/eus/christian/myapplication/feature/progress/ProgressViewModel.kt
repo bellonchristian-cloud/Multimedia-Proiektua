@@ -361,11 +361,14 @@ class ProgressViewModel @Inject constructor(
             }
             val muscleVolumes = MuscleVolumeEngine.aggregate(
                 sets = volumeRows.map {
+                    val left = it.reps ?: 0
+                    val right = it.repsRight ?: left
+                    val totalReps = if (it.isPerSide) left + right else left
                     MuscleVolumeEngine.VolumeSet(
                         exerciseId = it.exerciseId,
                         weightKg = it.weightKg,
-                        reps = it.reps,
-                        isPerSide = it.isPerSide,
+                        reps = totalReps,
+                        isPerSide = false,
                     )
                 },
                 sharesByExercise = sharesByExercise,
@@ -580,7 +583,10 @@ class ProgressViewModel @Inject constructor(
                 item.sets.sumOf { setData ->
                     val log = setData.log
                     if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
-                        (log.weightKg ?: 0.0) * (log.reps ?: 0) * (if (setData.set.isPerSide) 2 else 1)
+                        val left = log.reps ?: 0
+                        val right = log.repsRight ?: left
+                        val totalReps = if (setData.set.isPerSide) left + right else left
+                        (log.weightKg ?: 0.0) * totalReps
                     } else {
                         0.0
                     }
@@ -633,6 +639,7 @@ class ProgressViewModel @Inject constructor(
                     completed = edit.completed,
                     now = clock.now(),
                     recordPr = false,
+                    repsRight = edit.repsRight,
                 )
             }
             reloadHistoryDay()

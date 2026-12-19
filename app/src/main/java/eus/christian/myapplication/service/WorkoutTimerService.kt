@@ -159,6 +159,11 @@ class WorkoutTimerService : Service() {
         preferences.clearActiveRest()
         val weight = snapshot.weightKg ?: setData.log?.weightKg ?: setData.set.targetWeightKg
         val reps = snapshot.reps ?: setData.log?.reps ?: setData.set.repMax
+        val repsRight = if (setData.set.isPerSide) {
+            setData.log?.repsRight ?: reps
+        } else {
+            null
+        }
         val rir = setData.log?.rir ?: setData.set.targetRir
         workoutRepository.logSet(
             setId = setId,
@@ -168,6 +173,7 @@ class WorkoutTimerService : Service() {
             completed = true,
             now = Instant.now(),
             notes = setData.log?.notes,
+            repsRight = repsRight,
         )
         val updated = workoutRepository.getSessionDetail(sessionId) ?: detail
         val currentIndex = updated.exercises.indexOfFirst { it.exercise.id == exerciseData.exercise.id }

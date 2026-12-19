@@ -13,6 +13,7 @@ data class HistorySetEdit(
     val completed: Boolean,
     val setType: SetType = SetType.EFFECTIVE,
     val restSec: Int? = null,
+    val repsRight: Int? = null,
 )
 
 data class DayHistoryExercise(

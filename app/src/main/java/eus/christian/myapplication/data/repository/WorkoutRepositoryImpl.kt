@@ -398,6 +398,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         now: Instant,
         notes: String?,
         recordPr: Boolean,
+        repsRight: Int?,
     ) {
         val existing = workoutDao.getSetLog(setId)
         val updated = (existing ?: SetLogEntity(id = UUID.randomUUID().toString(), sessionSetId = setId)).copy(
@@ -407,6 +408,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             completed = completed,
             completedAt = if (completed) (existing?.completedAt ?: now) else null,
             notes = if (notes != null) notes.trim().takeIf { it.isNotEmpty() } else existing?.notes,
+            repsRight = repsRight,
         )
         workoutDao.upsertSetLogs(listOf(updated))
         if (completed && recordPr) {
@@ -545,7 +547,14 @@ class WorkoutRepositoryImpl @Inject constructor(
         return rows.filter { it.sessionId == lastSessionId }
             .filter { !it.isWarmup }
             .asReversed()
-            .map { LastPerformanceSet(weightKg = it.weightKg, reps = it.reps, rir = it.rir) }
+            .map {
+                LastPerformanceSet(
+                    weightKg = it.weightKg,
+                    reps = it.reps,
+                    rir = it.rir,
+                    repsRight = it.repsRight,
+                )
+            }
     }
 
     override suspend fun getSessionVolumeComparison(sessionId: String): SessionVolumeComparison {
@@ -570,7 +579,8 @@ class WorkoutRepositoryImpl @Inject constructor(
         val sessionExercise = workoutDao.getSessionExercise(set.sessionExerciseId) ?: return
         val exerciseId = sessionExercise.exerciseId
         val weight = log.weightKg ?: return
-        val reps = log.reps ?: return
+        val rawReps = log.reps ?: return
+        val reps = if (set.isPerSide) minOf(rawReps, log.repsRight ?: rawReps) else rawReps
         if (weight <= 0.0 || reps <= 0) return
         val progressDao = database.progressDao()
         val existingPrs = progressDao.getPrsForExercise(exerciseId)

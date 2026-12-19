@@ -321,6 +321,12 @@
     <string name="workout_col_weight">Pisua</string>
     <string name="workout_col_reps">Errep.</string>
     <string name="workout_col_rir">RIR</string>
+    <string name="workout_generic_rir">RIR orokorra</string>
+    <string name="workout_set_rir_title">Seriearen RIR-a</string>
+    <string name="workout_reps_left_short">Errep. E</string>
+    <string name="workout_reps_right_short">Errep. S</string>
+    <string name="workout_reps_left_title">Ezkerreko errepikapenak</string>
+    <string name="workout_reps_right_title">Eskuineko errepikapenak</string>
     <string name="workout_complete_set">Seriea osatu</string>
     <string name="workout_rest_title">Atsedena</string>
     <string name="workout_rest_skip">Utzi</string>
