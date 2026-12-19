@@ -60,13 +60,15 @@ object RecoveryEngine {
         "adductors" to "hamstring",
     )
 
+    private val MUSCLE_TO_GROUP: Map<String, String> = buildMap {
+        GROUP_MEMBERS.forEach { (group, members) ->
+            members.forEach { member -> put(member, group) }
+        }
+    }
+
     /** Devuelve el grupo al que pertenece un músculo o subparte, si existe. */
     fun groupIdFor(muscleId: String): String? =
-        if (GROUP_MEMBERS.containsKey(muscleId)) {
-            muscleId
-        } else {
-            GROUP_MEMBERS.entries.firstOrNull { muscleId in it.value }?.key
-        }
+        if (GROUP_MEMBERS.containsKey(muscleId)) muscleId else MUSCLE_TO_GROUP[muscleId]
 
     /** Estado cualitativo derivado del porcentaje; no se marca recuperado en 90 %. */
     fun recoveryStatus(recoveryPercent: Double): RecoveryStatus = when {
@@ -187,6 +189,13 @@ object RecoveryEngine {
         val contextMultiplier = contextMultiplier(context)
         val cycleFactor = cycleFatigueMultiplier.coerceIn(0.75, 1.35)
         val setsByMuscle = sets.groupBy { it.muscleId }
+        val preparedCardio = cardio.map { entry ->
+            Triple(
+                entry,
+                cardioDistribution(entry.type),
+                Duration.between(entry.performedAt, now).toMillis() / 3_600_000.0,
+            )
+        }
 
         return muscleIds.associateWith { muscleId ->
             val parentId = SUBGROUP_PARENT[muscleId]
@@ -235,8 +244,7 @@ object RecoveryEngine {
                 }
             }
 
-            cardio.forEach { entry ->
-                val distribution = cardioDistribution(entry.type)
+            preparedCardio.forEach { (entry, distribution, hours) ->
                 val ownShare = distribution[muscleId] ?: 0.0
                 val share = if (ownShare > 0.0) {
                     ownShare
@@ -251,7 +259,6 @@ object RecoveryEngine {
                     0.0
                 }
                 if (share > 0.0) {
-                    val hours = Duration.between(entry.performedAt, now).toMillis() / 3_600_000.0
                     if (hours >= 0 && hours < horizonHours) {
                         val stimulus = 2.0 * cardioIntensityFactor(entry.intensity) * share * stimulusScale
                         val fadeOut = ((horizonHours - hours) / 24.0).coerceIn(0.0, 1.0)

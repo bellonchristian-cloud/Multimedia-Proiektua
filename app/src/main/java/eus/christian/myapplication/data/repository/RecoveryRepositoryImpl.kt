@@ -16,6 +16,7 @@ import eus.christian.myapplication.domain.engine.CheckinEngine
 import eus.christian.myapplication.domain.engine.CycleEngine
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.engine.MuscleStimulus
 import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.domain.model.CalibrationEventType
 import eus.christian.myapplication.domain.model.CardioRecoveryInput
@@ -29,6 +30,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +47,24 @@ class RecoveryRepositoryImpl @Inject constructor(
     private val profileDao: ProfileDao,
     private val preferences: AppPreferences,
 ) : RecoveryRepository {
+    private val stimuliCache = ConcurrentHashMap<String, List<MuscleStimulus>>()
+
+    private suspend fun stimuliFor(exerciseId: String): List<MuscleStimulus> {
+        stimuliCache[exerciseId]?.let { return it }
+        val exercise = exerciseDao.getById(exerciseId) ?: return emptyList()
+        val computed = MuscleActivationEngine.recoveryStimuli(
+            ExerciseActivationContext(
+                nameOriginal = exercise.nameOriginal,
+                target = exercise.target,
+                muscleGroup = exercise.muscleGroup,
+                equipment = exercise.equipment,
+                category = exercise.category,
+                bodyPart = exercise.bodyPart,
+            ),
+            exerciseDao.getMuscles(exerciseId),
+        )
+        return stimuliCache.putIfAbsent(exerciseId, computed) ?: computed
+    }
 
     override suspend fun getOverview(now: Instant, today: LocalDate): RecoveryOverview {
         // La fatiga tiene un máximo fisiológico de 7 días; no hace falta cargar histórico anterior.
@@ -52,22 +72,7 @@ class RecoveryRepositoryImpl @Inject constructor(
         val calibrations = recoveryDao.getAllCalibrations().associateBy { it.muscleId }
         val rawRows = recoveryDao.getRecoverySetRows(sinceMillis).filter { it.completedAt != null }
         val stimuliByExercise = rawRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-            val exercise = exerciseDao.getById(exerciseId)
-            if (exercise == null) {
-                emptyList()
-            } else {
-                MuscleActivationEngine.recoveryStimuli(
-                    ExerciseActivationContext(
-                        nameOriginal = exercise.nameOriginal,
-                        target = exercise.target,
-                        muscleGroup = exercise.muscleGroup,
-                        equipment = exercise.equipment,
-                        category = exercise.category,
-                        bodyPart = exercise.bodyPart,
-                    ),
-                    exerciseDao.getMuscles(exerciseId),
-                )
-            }
+            stimuliFor(exerciseId)
         }
         val sets = rawRows.flatMap { row ->
             val completedAt = row.completedAt ?: return@flatMap emptyList()

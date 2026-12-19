@@ -249,9 +249,23 @@ class SocialViewModel @Inject constructor(
         }
     }
 
-    private suspend fun compressAvatar(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+    private fun decodeSampledBitmap(uri: Uri, targetWidth: Int, targetHeight: Int): Bitmap? {
         val resolver = context.contentResolver
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@withContext null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (bounds.outWidth / (sampleSize * 2) >= targetWidth &&
+            bounds.outHeight / (sampleSize * 2) >= targetHeight
+        ) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+    private suspend fun compressAvatar(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+        val bitmap = decodeSampledBitmap(uri, 256, 256) ?: return@withContext null
         val maxDim = 256
         val scale = minOf(1f, maxDim.toFloat() / maxOf(bitmap.width, bitmap.height))
         val scaled = if (scale < 1f) {
@@ -259,15 +273,17 @@ class SocialViewModel @Inject constructor(
         } else {
             bitmap
         }
-        ByteArrayOutputStream().use { out ->
+        val bytes = ByteArrayOutputStream().use { out ->
             scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, out)
             out.toByteArray()
         }
+        if (scaled !== bitmap) scaled.recycle()
+        bitmap.recycle()
+        bytes
     }
 
     private suspend fun compressPostImage(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return@withContext null
+        val bitmap = decodeSampledBitmap(uri, 1280, 720) ?: return@withContext null
         val width = bitmap.width
         val height = bitmap.height
         if (width <= 0 || height <= 0) return@withContext null
@@ -279,11 +295,14 @@ class SocialViewModel @Inject constructor(
         } else {
             bitmap
         }
-        ByteArrayOutputStream().use { out ->
+        val bytes = ByteArrayOutputStream().use { out ->
             // Máximo 720p (1280×720 / 720×1280) en WebP calidad 75.
             scaled.compress(Bitmap.CompressFormat.WEBP_LOSSY, 75, out)
             out.toByteArray()
         }
+        if (scaled !== bitmap) scaled.recycle()
+        bitmap.recycle()
+        bytes
     }
 
     fun loadFeed() {
@@ -304,9 +323,10 @@ class SocialViewModel @Inject constructor(
                 val nameCache = mutableMapOf<String, String>()
                 progressDao.getAllPrs().take(30).map { pr ->
                     val name = nameCache.getOrPut(pr.exerciseId) {
+                        val translations = exerciseDao.getTranslations(pr.exerciseId)
                         ExerciseNameFormatter.withoutVariant(
-                            exerciseDao.getTranslations(pr.exerciseId).firstOrNull { it.lang == contentLang }?.name
-                                ?: exerciseDao.getTranslations(pr.exerciseId).firstOrNull { it.lang == "es" }?.name
+                            translations.firstOrNull { it.lang == contentLang }?.name
+                                ?: translations.firstOrNull { it.lang == "es" }?.name
                                 ?: exerciseDao.getById(pr.exerciseId)?.nameOriginal
                                 ?: pr.exerciseId,
                         )

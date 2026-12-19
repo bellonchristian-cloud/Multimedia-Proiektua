@@ -12,6 +12,7 @@ import eus.christian.myapplication.core.database.entity.SessionSetEntity
 import eus.christian.myapplication.core.database.entity.SetLogEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.domain.model.OccurrenceStatus
+import eus.christian.myapplication.domain.model.SetType
 import eus.christian.myapplication.domain.model.SessionStatus
 import java.time.Instant
 import java.time.LocalDate
@@ -42,6 +43,29 @@ data class CompletedWorkingSetRow(
     val isPerSide: Boolean,
 )
 
+data class SessionSetLogRow(
+    val setId: String,
+    val sessionExerciseId: String,
+    val setIndex: Int,
+    val repMin: Int,
+    val repMax: Int,
+    val targetWeightKg: Double?,
+    val targetRir: Int?,
+    val isWarmup: Boolean,
+    val isExtraAdded: Boolean,
+    val isPerSide: Boolean,
+    val setType: SetType,
+    val restSec: Int?,
+    val logId: String?,
+    val logWeightKg: Double?,
+    val logReps: Int?,
+    val logRepsRight: Int?,
+    val logRir: Int?,
+    val logCompleted: Boolean?,
+    val logCompletedAt: Instant?,
+    val logNotes: String?,
+)
+
 @Dao
 interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -62,6 +86,13 @@ interface WorkoutDao {
     @Query("SELECT * FROM scheduled_occurrences WHERE planId = :planId AND plannedDate = :date ORDER BY createdAt")
     suspend fun getOccurrencesForPlanDate(planId: String, date: LocalDate): List<ScheduledOccurrenceEntity>
 
+    @Query("SELECT * FROM scheduled_occurrences WHERE planId = :planId AND plannedDate BETWEEN :from AND :to ORDER BY plannedDate, createdAt")
+    suspend fun getOccurrencesForPlanBetween(
+        planId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<ScheduledOccurrenceEntity>
+
     @Query("SELECT * FROM scheduled_occurrences WHERE planId = :planId ORDER BY plannedDate DESC LIMIT :limit")
     suspend fun getOccurrencesForPlan(planId: String, limit: Int = 100): List<ScheduledOccurrenceEntity>
 
@@ -73,6 +104,9 @@ interface WorkoutDao {
 
     @Update
     suspend fun updateOccurrence(occurrence: ScheduledOccurrenceEntity)
+
+    @Update
+    suspend fun updateOccurrences(occurrences: List<ScheduledOccurrenceEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSession(session: WorkoutSessionEntity)
@@ -116,11 +150,32 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSetLogs(logs: List<SetLogEntity>)
 
+    @Update
+    suspend fun updateSetLog(log: SetLogEntity)
+
     @Query("SELECT * FROM session_exercises WHERE workoutSessionId = :sessionId ORDER BY orderIndex")
     suspend fun getSessionExercises(sessionId: String): List<SessionExerciseEntity>
 
     @Query("SELECT * FROM session_sets WHERE sessionExerciseId = :sessionExerciseId ORDER BY setIndex")
     suspend fun getSessionSets(sessionExerciseId: String): List<SessionSetEntity>
+
+    @Query(
+        """
+        SELECT s.id AS setId, s.sessionExerciseId AS sessionExerciseId, s.setIndex AS setIndex,
+               s.repMin AS repMin, s.repMax AS repMax, s.targetWeightKg AS targetWeightKg,
+               s.targetRir AS targetRir, s.isWarmup AS isWarmup, s.isExtraAdded AS isExtraAdded,
+               s.isPerSide AS isPerSide, s.setType AS setType, s.restSec AS restSec,
+               l.id AS logId, l.weightKg AS logWeightKg, l.reps AS logReps, l.repsRight AS logRepsRight,
+               l.rir AS logRir, l.completed AS logCompleted, l.completedAt AS logCompletedAt,
+               l.notes AS logNotes
+        FROM session_sets s
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        LEFT JOIN set_logs l ON l.sessionSetId = s.id
+        WHERE se.workoutSessionId = :sessionId
+        ORDER BY se.orderIndex, s.setIndex
+        """,
+    )
+    suspend fun getSessionSetLogs(sessionId: String): List<SessionSetLogRow>
 
     @Query("SELECT * FROM set_logs WHERE sessionSetId = :sessionSetId")
     suspend fun getSetLog(sessionSetId: String): SetLogEntity?

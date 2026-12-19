@@ -2,6 +2,7 @@ package eus.christian.myapplication.core.media
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.Serializable
@@ -36,7 +37,7 @@ class MuscleMapAssets @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = mutableMapOf<String, MuscleBodyAsset>()
+    private val cache = ConcurrentHashMap<String, MuscleBodyAsset>()
 
     suspend fun load(gender: String, side: String): MuscleBodyAsset = withContext(Dispatchers.IO) {
         val key = "${if (gender == "female") "female" else "male"}_${if (side == "back") "back" else "front"}"

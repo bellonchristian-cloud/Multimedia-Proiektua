@@ -23,3 +23,11 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("ALTER TABLE set_logs ADD COLUMN repsRight INTEGER")
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_set_logs_completedAt ON set_logs (completedAt)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_workout_sessions_status_localDate ON workout_sessions (status, localDate)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_cardio_logs_performedAt ON cardio_logs (performedAt)")
+    }
+}

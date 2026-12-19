@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +91,7 @@ import eus.christian.myapplication.feature.exercises.ExerciseThumbnail
 import eus.christian.myapplication.feature.plans.cardioTypeLabel
 import eus.christian.myapplication.feature.plans.intensityLabel
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -239,6 +242,7 @@ fun WorkoutScreen(
     }
     LaunchedEffect(pickerMode, pickerQuery, lang) {
         if (pickerMode != null) {
+            delay(250)
             viewModel.searchExercises(pickerQuery, lang)
         }
     }
@@ -523,15 +527,15 @@ fun WorkoutScreen(
                             Spacer(Modifier.width(72.dp))
                         }
                         selected.sets.forEach { setData ->
-                            val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
                             WorkoutSetRow(
                                 setData = setData,
-                                draft = draft,
+                                drafts = drafts,
                                 isActive = setData.set.id == activeSet?.set?.id,
                                 onDraftChange = { drafts[setData.set.id] = it },
                                 onOpenOptions = { showSetOptionsId = setData.set.id },
                                 onOpenRir = { showRirEditId = setData.set.id },
                                 onComplete = {
+                                    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
                                     if (setData.log?.completed == true) {
                                         viewModel.uncompleteSet(
                                             setId = setData.set.id,
@@ -826,7 +830,7 @@ fun WorkoutScreen(
 @Composable
 private fun WorkoutSetRow(
     setData: SessionSetData,
-    draft: WorkoutSetDraft,
+    drafts: Map<String, WorkoutSetDraft>,
     isActive: Boolean,
     onDraftChange: (WorkoutSetDraft) -> Unit,
     onOpenOptions: () -> Unit,
@@ -834,6 +838,7 @@ private fun WorkoutSetRow(
     onComplete: () -> Unit,
 ) {
     val colors = LocalExtendedColors.current
+    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
     val set = setData.set
     val completed = setData.log?.completed == true
     val rowBg = when {
@@ -1587,13 +1592,12 @@ private fun ExercisePickerDialog(
                         modifier = Modifier.padding(vertical = 12.dp),
                     )
                 } else {
-                    Column(
+                    LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 340.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .heightIn(max = 340.dp),
                     ) {
-                        choices.forEach { choice ->
+                        items(choices, key = { it.id }) { choice ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

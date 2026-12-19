@@ -32,6 +32,15 @@ interface ProgressDao {
     @Query("DELETE FROM pr_records WHERE workoutSessionId = :sessionId")
     suspend fun deletePrRecordsForSession(sessionId: String)
 
+    @Query("DELETE FROM pr_records WHERE setLogId = :setLogId")
+    suspend fun deletePrRecordsForSetLog(setLogId: String)
+
+    @Query("DELETE FROM pr_records WHERE setLogId IN (SELECT id FROM set_logs WHERE sessionSetId = :sessionSetId)")
+    suspend fun deletePrRecordsForSessionSet(sessionSetId: String)
+
+    @Query("DELETE FROM pr_records WHERE setLogId IN (SELECT l.id FROM set_logs l INNER JOIN session_sets s ON s.id = l.sessionSetId WHERE s.sessionExerciseId = :sessionExerciseId)")
+    suspend fun deletePrRecordsForSessionExercise(sessionExerciseId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAchievement(state: AchievementStateEntity)
 

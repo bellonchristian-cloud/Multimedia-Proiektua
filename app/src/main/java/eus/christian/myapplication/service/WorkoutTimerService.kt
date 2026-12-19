@@ -42,10 +42,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * Servicio en primer plano que mantiene viva la sesión activa aunque la app quede en segundo plano
@@ -93,23 +91,12 @@ class WorkoutTimerService : Service() {
 
     private fun startForegroundIfNeeded() {
         if (!foregroundStarted) {
-            val snapshot = runBlocking {
-                runCatching { preferences.readWorkoutTimer() }.getOrNull()
-            }
-            val themeMode = runBlocking {
-                runCatching { preferences.themeMode.first() }.getOrDefault(ThemeMode.SYSTEM)
-            }
-            val notification = if (snapshot?.sessionId != null) {
-                buildNotification(snapshot, System.currentTimeMillis(), themeMode)
-            } else {
-                buildWaitingNotification()
-            }
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
                 0
             }
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildWaitingNotification(), type)
             foregroundStarted = true
         }
         if (observeJob?.isActive != true) {

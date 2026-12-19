@@ -83,7 +83,9 @@ fun HomeScreen(
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         todayViewModel.refresh()
-        progressViewModel.refresh()
+        if (!progressViewModel.state.value.loading) {
+            progressViewModel.refresh()
+        }
     }
 
     val date = todayState.today.takeIf { !it.isEqual(LocalDate.MIN) } ?: LocalDate.now()

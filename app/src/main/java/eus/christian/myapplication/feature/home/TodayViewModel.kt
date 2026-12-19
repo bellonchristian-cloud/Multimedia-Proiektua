@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -63,10 +62,9 @@ class TodayViewModel @Inject constructor(
         refresh,
         workoutRepository.observeSessions(),
         planRepository.observeActivePlan(),
-    ) { _, _, _ -> Unit }.mapLatest {
+    ) { _, _, activePlan -> activePlan }.mapLatest { activePlan ->
         val today = clock.today()
         workoutRepository.ensureSchedule(today)
-        val activePlan = planRepository.observeActivePlan().first()
         val planSessions = activePlan?.let { planRepository.getSessions(it.id) }.orEmpty()
         val exerciseCounts = mutableMapOf<String, Int>()
         val setCounts = mutableMapOf<String, Int>()

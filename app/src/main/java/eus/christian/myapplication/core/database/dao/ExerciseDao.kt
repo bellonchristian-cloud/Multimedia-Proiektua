@@ -71,6 +71,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise_translations WHERE exerciseId = :exerciseId")
     suspend fun getTranslations(exerciseId: String): List<ExerciseTranslationEntity>
 
+    @Query("SELECT * FROM exercise_translations WHERE exerciseId IN (:exerciseIds)")
+    suspend fun getTranslationsFor(exerciseIds: List<String>): List<ExerciseTranslationEntity>
+
     @Query("SELECT * FROM exercise_muscles WHERE exerciseId = :exerciseId")
     suspend fun getMuscles(exerciseId: String): List<ExerciseMuscleEntity>
 

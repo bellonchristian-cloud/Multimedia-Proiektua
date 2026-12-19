@@ -343,7 +343,7 @@ data class ScheduledOccurrenceEntity(
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index(value = ["occurrenceId"], unique = true), Index("localDate"), Index("planId"), Index("planSessionId")],
+    indices = [Index(value = ["occurrenceId"], unique = true), Index("localDate"), Index("planId"), Index("planSessionId"), Index(value = ["status", "localDate"])],
 )
 data class WorkoutSessionEntity(
     @PrimaryKey val id: String,
@@ -426,7 +426,7 @@ data class SessionSetEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["sessionSetId"], unique = true)],
+    indices = [Index(value = ["sessionSetId"], unique = true), Index("completedAt")],
 )
 data class SetLogEntity(
     @PrimaryKey val id: String,
@@ -450,7 +450,7 @@ data class SetLogEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("workoutSessionId"), Index("localDate")],
+    indices = [Index("workoutSessionId"), Index("localDate"), Index("performedAt")],
 )
 data class CardioLogEntity(
     @PrimaryKey val id: String,

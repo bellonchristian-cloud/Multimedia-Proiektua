@@ -58,15 +58,6 @@ fun AppNavHost(
     onOpenWorkoutHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
-    val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
-    val language by mainViewModel.language.collectAsStateWithLifecycle()
-    val soundEnabled by mainViewModel.soundEnabled.collectAsStateWithLifecycle()
-    val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
-    val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
-    val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
-    val sessionReminderEnabled by mainViewModel.sessionReminderEnabled.collectAsStateWithLifecycle()
-    val sessionReminderHour by mainViewModel.sessionReminderHour.collectAsStateWithLifecycle()
-    val catalogState by mainViewModel.catalogState.collectAsStateWithLifecycle()
     val onboardingDone by mainViewModel.onboardingDone.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
@@ -198,6 +189,15 @@ fun AppNavHost(
                 ExerciseDetailScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS) {
+                val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
+                val language by mainViewModel.language.collectAsStateWithLifecycle()
+                val soundEnabled by mainViewModel.soundEnabled.collectAsStateWithLifecycle()
+                val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
+                val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
+                val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
+                val sessionReminderEnabled by mainViewModel.sessionReminderEnabled.collectAsStateWithLifecycle()
+                val sessionReminderHour by mainViewModel.sessionReminderHour.collectAsStateWithLifecycle()
+                val catalogState by mainViewModel.catalogState.collectAsStateWithLifecycle()
                 SettingsScreen(
                     themeMode = themeMode,
                     language = language,

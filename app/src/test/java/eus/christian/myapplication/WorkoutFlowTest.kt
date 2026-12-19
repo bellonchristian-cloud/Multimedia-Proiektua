@@ -232,6 +232,7 @@ class WorkoutFlowTest {
         val swapped = workouts.getSessionDetail(sessionRunId)!!.exercises.first { it.exercise.id == addedSessionExercise.exercise.id }
         assertEquals("ex1", swapped.exercise.exerciseId)
         assertTrue(swapped.sets.all { it.log == null })
+        assertTrue(database.progressDao().getPrsForExercise("ex2").isEmpty())
 
         workouts.setSessionLight(sessionRunId, true, clock.now())
         assertTrue(workouts.getSessionDetail(sessionRunId)!!.session.isLight)
@@ -293,6 +294,10 @@ class WorkoutFlowTest {
         val firstSetId = firstDetail.exercises.single().sets.first().set.id
         workouts.logSet(firstSetId, 60.0, 8, 2, completed = true, now = clock.now())
         workouts.finishSession(firstRun, today, clock.now())
+        val firstLogId = database.workoutDao().getSetLog(firstSetId)?.id
+        val prBeforeEdit = database.progressDao().getPrsForExercise("ex1")
+            .single { it.type == PrType.MAX_WEIGHT }
+        assertEquals(firstLogId, prBeforeEdit.setLogId)
 
         val completed = workouts.getCompletedSessionsForDate(today)
         assertEquals(1, completed.size)
@@ -311,10 +316,14 @@ class WorkoutFlowTest {
         val editedLog = database.workoutDao().getSetLog(firstSetId)
         assertEquals(65.0, editedLog?.weightKg)
         assertEquals(10, editedLog?.reps)
-        val maxWeightPr = database.progressDao().getPrsForExercise("ex1")
+        val prsAfterEdit = database.progressDao().getPrsForExercise("ex1")
+        val maxWeightPr = prsAfterEdit
             .filter { it.type == PrType.MAX_WEIGHT }
             .maxOfOrNull { it.value }
         assertEquals(60.0, maxWeightPr)
+        val prAfterEdit = prsAfterEdit.single { it.type == PrType.MAX_WEIGHT }
+        assertEquals(prBeforeEdit.id, prAfterEdit.id)
+        assertEquals(firstLogId, prAfterEdit.setLogId)
 
         // La sesión repetida se puede completar como una segunda sesión del mismo día.
         val repeatedSet = repeated.exercises.single().sets.first().set

@@ -60,6 +60,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -174,6 +177,7 @@ class ProgressViewModel @Inject constructor(
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
     private var occurrenceInputs: List<OccurrenceInput> = emptyList()
     private var selectedCalendarMonth: YearMonth? = null
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -220,7 +224,9 @@ class ProgressViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            withContext(Dispatchers.Default) {
             val today = clock.today()
             val now = clock.now()
             runCatching { workoutRepository.ensureSchedule(today) }
@@ -455,6 +461,7 @@ class ProgressViewModel @Inject constructor(
                     effectiveSets = effectiveSets,
                 )
             }
+            }
         }
     }
 
@@ -564,20 +571,22 @@ class ProgressViewModel @Inject constructor(
         val from = today.minusDays(29)
         val counts = healthConnectManager.readDailySteps(from, today) ?: return
         val now = clock.now()
-        counts.forEach { (date, steps) ->
-            if (steps <= 0 || date.isBefore(from) || date.isAfter(today)) return@forEach
-            val existing = stepsDao.getDay(date)
-            if (existing == null || existing.source != StepSource.HEALTH_CONNECT || existing.steps != steps) {
-                stepsDao.upsertDay(
-                    StepDayEntity(
-                        localDate = date,
-                        steps = steps,
-                        source = StepSource.HEALTH_CONNECT,
-                        updatedAt = now,
-                    ),
+        val existingByDate = stepsDao.getDaysBetween(from, today).associateBy { it.localDate }
+        val updates = counts.mapNotNull { (date, steps) ->
+            if (steps <= 0 || date.isBefore(from) || date.isAfter(today)) return@mapNotNull null
+            val existing = existingByDate[date]
+            if (existing != null && existing.source == StepSource.HEALTH_CONNECT && existing.steps == steps) {
+                null
+            } else {
+                StepDayEntity(
+                    localDate = date,
+                    steps = steps,
+                    source = StepSource.HEALTH_CONNECT,
+                    updatedAt = now,
                 )
             }
         }
+        if (updates.isNotEmpty()) stepsDao.upsertDays(updates)
     }
 
     fun startHealthConnectTracking() {

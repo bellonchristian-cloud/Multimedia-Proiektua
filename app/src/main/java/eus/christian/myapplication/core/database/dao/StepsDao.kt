@@ -13,6 +13,9 @@ interface StepsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDay(day: StepDayEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDays(days: List<StepDayEntity>)
+
     @Query("SELECT * FROM step_days WHERE localDate = :date")
     suspend fun getDay(date: LocalDate): StepDayEntity?
 

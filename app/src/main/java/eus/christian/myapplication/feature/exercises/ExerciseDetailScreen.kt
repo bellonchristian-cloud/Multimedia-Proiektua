@@ -111,7 +111,7 @@ fun ExerciseDetailScreen(
                     model = "file:///android_asset/$mediaPath",
                     contentDescription = displayName,
                     contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.High,
+                    filterQuality = FilterQuality.Medium,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(8.dp),

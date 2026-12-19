@@ -73,6 +73,8 @@ class WorkoutViewModel @Inject constructor(
     private val _state = MutableStateFlow(WorkoutUiState())
     val state: StateFlow<WorkoutUiState> = _state.asStateFlow()
     private var lastFeedbackRestEndMs: Long? = null
+    private var lastClearedRestEndMs: Long? = null
+    private var timerRefreshJob: Job? = null
 
     init {
         loadOrStart()
@@ -82,7 +84,7 @@ class WorkoutViewModel @Inject constructor(
     private fun tickerFlow() = flow {
         while (true) {
             emit(System.currentTimeMillis())
-            delay(250)
+            delay(1_000)
         }
     }
 
@@ -107,9 +109,10 @@ class WorkoutViewModel @Inject constructor(
                             .firstOrNull { it.exercise.id == snapshot.sessionExerciseId }
                             ?.sets?.firstOrNull { it.log?.completed != true }?.set?.id
                         if (snapshot.activeSetId != null && currentActiveSetId != null &&
-                            snapshot.activeSetId != currentActiveSetId
+                            snapshot.activeSetId != currentActiveSetId &&
+                            timerRefreshJob?.isActive != true
                         ) {
-                            viewModelScope.launch {
+                            timerRefreshJob = viewModelScope.launch {
                                 refreshDetail(selectExerciseId = snapshot.sessionExerciseId)
                             }
                         }
@@ -119,7 +122,10 @@ class WorkoutViewModel @Inject constructor(
                             lastFeedbackRestEndMs = snapshot.restEndMs
                             viewModelScope.launch { playRestFinishedFeedback() }
                         }
-                        preferences.clearActiveRest()
+                        if (lastClearedRestEndMs != snapshot.restEndMs) {
+                            lastClearedRestEndMs = snapshot.restEndMs
+                            preferences.clearActiveRest()
+                        }
                     }
                 }
         }

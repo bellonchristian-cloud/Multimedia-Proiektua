@@ -6,6 +6,7 @@ import android.net.Network
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +23,7 @@ import eus.christian.myapplication.app.navigation.AppNavHost
 import eus.christian.myapplication.core.designsystem.feedback.LocalHapticFeedbackEnabled
 import eus.christian.myapplication.core.designsystem.feedback.LocalSoundFeedbackEnabled
 import eus.christian.myapplication.core.designsystem.theme.AppTheme
-import eus.christian.myapplication.core.util.applyAppLanguage
+import eus.christian.myapplication.core.util.appLocaleList
 import eus.christian.myapplication.data.PublicStatsSyncManager
 import eus.christian.myapplication.domain.repository.SocialRepository
 import javax.inject.Inject
@@ -53,8 +54,9 @@ class MainActivity : AppCompatActivity() {
             val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
 
             LaunchedEffect(language) {
-                if (language.tag != null) {
-                    applyAppLanguage(language)
+                val target = appLocaleList(language)
+                if (AppCompatDelegate.getApplicationLocales() != target) {
+                    AppCompatDelegate.setApplicationLocales(target)
                 }
             }
 

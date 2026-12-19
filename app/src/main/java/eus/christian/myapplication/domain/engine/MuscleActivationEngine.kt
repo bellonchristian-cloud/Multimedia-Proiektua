@@ -79,11 +79,10 @@ object MuscleActivationEngine {
         isDeadliftPattern(name) || containsAny(name, "hip thrust", "glute bridge", "good morning")
 
     private fun patternMultiplier(
-        context: ExerciseActivationContext,
+        name: String,
         coarseMuscleId: String,
         role: ExerciseRole,
     ): Double {
-        val name = normalize(context.nameOriginal)
         return when (coarseMuscleId) {
             "deltoids" -> when {
                 containsAny(name, "incline", "inclined", "inclinad") -> 1.2
@@ -114,9 +113,8 @@ object MuscleActivationEngine {
         }
     }
 
-    private fun distribution(context: ExerciseActivationContext, coarseMuscleId: String): Map<String, Double> {
+    private fun distribution(name: String, coarseMuscleId: String): Map<String, Double> {
         val parts = SUBPART_GROUPS[coarseMuscleId] ?: return mapOf(coarseMuscleId to 1.0)
-        val name = normalize(context.nameOriginal)
         return when (coarseMuscleId) {
             "chest" -> chestDistribution(name)
             "deltoids" -> deltoidDistribution(name)
@@ -224,6 +222,7 @@ object MuscleActivationEngine {
         muscles: List<ExerciseMuscleEntity>,
     ): List<MusclePartActivation> {
         val byId = muscles.associateBy { it.muscleId }
+        val normalizedName = normalize(context.nameOriginal)
         val presentGroups = byId.keys.filter { it in SUBPART_GROUPS }.toSet()
         val result = mutableListOf<MusclePartActivation>()
         byId.values.forEach { muscle ->
@@ -231,9 +230,9 @@ object MuscleActivationEngine {
             when {
                 id in SUBPART_GROUPS -> {
                     val base = baseStimulus(muscle.role, muscle.coefficient) *
-                        patternMultiplier(context, id, muscle.role)
+                        patternMultiplier(normalizedName, id, muscle.role)
                     if (base <= 0.0) return@forEach
-                    distribution(context, id).forEach { (partId, share) ->
+                    distribution(normalizedName, id).forEach { (partId, share) ->
                         result.add(
                             MusclePartActivation(
                                 muscleId = partId,
@@ -248,7 +247,7 @@ object MuscleActivationEngine {
                     val parent = SUBPART_PARENT.getValue(id)
                     if (parent in presentGroups) return@forEach
                     val base = baseStimulus(muscle.role, muscle.coefficient) *
-                        patternMultiplier(context, parent, muscle.role)
+                        patternMultiplier(normalizedName, parent, muscle.role)
                     if (base > 0.0) {
                         result.add(
                             MusclePartActivation(
@@ -262,7 +261,7 @@ object MuscleActivationEngine {
                 }
                 else -> {
                     val base = baseStimulus(muscle.role, muscle.coefficient) *
-                        patternMultiplier(context, id, muscle.role)
+                        patternMultiplier(normalizedName, id, muscle.role)
                     if (base > 0.0) {
                         result.add(
                             MusclePartActivation(

@@ -4,14 +4,15 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import eus.christian.myapplication.domain.model.AppLanguage
 
+fun appLocaleList(language: AppLanguage): LocaleListCompat = when (language) {
+    AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
+    AppLanguage.SPANISH -> LocaleListCompat.forLanguageTags("es")
+    AppLanguage.BASQUE -> LocaleListCompat.forLanguageTags("eu")
+    AppLanguage.ENGLISH -> LocaleListCompat.forLanguageTags("en")
+}
+
 fun applyAppLanguage(language: AppLanguage) {
-    val locales = when (language) {
-        AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
-        AppLanguage.SPANISH -> LocaleListCompat.forLanguageTags("es")
-        AppLanguage.BASQUE -> LocaleListCompat.forLanguageTags("eu")
-        AppLanguage.ENGLISH -> LocaleListCompat.forLanguageTags("en")
-    }
-    AppCompatDelegate.setApplicationLocales(locales)
+    AppCompatDelegate.setApplicationLocales(appLocaleList(language))
 }
 
 fun contentLanguage(localeLanguageTag: String): String = when {

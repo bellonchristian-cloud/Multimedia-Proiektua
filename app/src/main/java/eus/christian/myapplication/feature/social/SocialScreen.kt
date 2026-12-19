@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
@@ -583,6 +584,7 @@ private fun AdaptivePhoto(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LocalExtendedColors.current
+    val placeholder = remember(colors) { ColorPainter(colors.bgRaised) }
     var aspect by remember(model) { mutableStateOf<Float?>(null) }
     val containerModifier = if (aspect != null) {
         Modifier.aspectRatio(aspect!!.coerceIn(0.72f, 1.95f))
@@ -607,6 +609,8 @@ private fun AdaptivePhoto(
             model = model,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
+            placeholder = placeholder,
+            error = placeholder,
             onSuccess = { state ->
                 val intrinsic = state.painter.intrinsicSize
                 if (intrinsic.width > 0f && intrinsic.height > 0f) {

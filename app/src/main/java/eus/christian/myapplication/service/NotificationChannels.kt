@@ -8,6 +8,9 @@ import android.os.Build
 import eus.christian.myapplication.R
 
 object NotificationChannels {
+    @Volatile
+    private var created = false
+
     const val STEPS = "steps_service"
     const val WORKOUT_TIMER = "workout_timer"
     const val CHECKIN_REMINDER = "checkin_reminder"
@@ -15,7 +18,7 @@ object NotificationChannels {
     const val GENERAL = "general"
 
     fun create(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (created || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val low = NotificationManager.IMPORTANCE_LOW
         val default = NotificationManager.IMPORTANCE_DEFAULT
@@ -48,5 +51,6 @@ object NotificationChannels {
         manager.createNotificationChannel(
             NotificationChannel(GENERAL, context.getString(R.string.channel_general_name), default),
         )
+        created = true
     }
 }

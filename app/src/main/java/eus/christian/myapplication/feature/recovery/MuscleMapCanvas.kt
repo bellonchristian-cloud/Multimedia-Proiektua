@@ -52,10 +52,8 @@ private data class BuiltMuscleMap(
 
 private val builtMapCache = ConcurrentHashMap<String, BuiltMuscleMap>()
 
-private fun assetCacheKey(asset: MuscleBodyAsset): String {
-    val vb = asset.viewBox
-    return "${vb.originX}|${vb.originY}|${vb.width}|${vb.height}|${asset.parts.size}"
-}
+private fun assetCacheKey(asset: MuscleBodyAsset): String =
+    "${asset.hashCode()}|${asset.parts.size}"
 
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
 private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "head", "hair")
@@ -401,6 +399,7 @@ fun MuscleMapCanvas(
     val pieces = builtMap.pieces
     val splitLines = builtMap.splitLines
     val currentSelectedId by rememberUpdatedState(selectedMuscleId)
+    val currentOnMuscleClick by rememberUpdatedState(onMuscleClick)
     val highlightedPieces = remember(pieces, selectedMuscleId) {
         selectedMuscleId?.let { selected ->
             val ownPieces = pieces.filter { it.slug == selected }
@@ -465,12 +464,12 @@ fun MuscleMapCanvas(
                         lastTapPreSelected = null
                         val groupId = RecoveryEngine.groupIdFor(hit.slug)
                         val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
-                        onMuscleClick(target)
+                        currentOnMuscleClick(target)
                     } else {
                         lastTapSlug = hit.slug
                         lastTapDownTime = down.uptimeMillis
                         lastTapPreSelected = currentSelectedId
-                        onMuscleClick(hit.slug)
+                        currentOnMuscleClick(hit.slug)
                     }
                 }
             },

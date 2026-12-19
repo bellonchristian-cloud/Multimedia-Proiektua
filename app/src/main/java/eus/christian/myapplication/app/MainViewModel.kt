@@ -94,8 +94,8 @@ class MainViewModel @Inject constructor(
 
     fun refreshCatalog() {
         viewModelScope.launch {
-            _catalogState.value = null
-            _catalogState.value = catalogSeeder.ensureSeeded()
+            val seeded = catalogSeeder.ensureSeeded()
+            _catalogState.value = seeded
         }
     }
 
