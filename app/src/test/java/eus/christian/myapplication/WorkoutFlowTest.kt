@@ -175,6 +175,134 @@ class WorkoutFlowTest {
 
 
     @Test
+    fun skipSessionInCyclicRotationMovesToNextSessionSameDay() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)
+        val session1 = plans.addSession(planId, "Sesión 1", SessionType.STRENGTH)
+        val session2 = plans.addSession(planId, "Sesión 2", SessionType.STRENGTH)
+        val session3 = plans.addSession(planId, "Sesión 3", SessionType.STRENGTH)
+        plans.addCycleStep(planId, StepType.WORKOUT, session1, null)
+        plans.addCycleStep(planId, StepType.WORKOUT, session2, null)
+        plans.addCycleStep(planId, StepType.WORKOUT, session3, null)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val first = workouts.ensureSchedule(today).single()
+
+        workouts.skipToNextSession(first.id, today, clock.now())
+
+        val nextPlanned = workouts.getTodayOccurrences(today)
+            .single { it.status == OccurrenceStatus.PLANNED }
+        assertEquals(session2, nextPlanned.planSessionId)
+        assertEquals(today, nextPlanned.plannedDate)
+        assertEquals(OccurrenceStatus.RESCHEDULED, database.workoutDao().getOccurrence(first.id)?.status)
+        val stateAfterFirstSkip = plans.getCycleState(planId)
+        assertEquals(1, stateAfterFirstSkip?.nextStepIndex)
+        assertEquals(today, stateAfterFirstSkip?.nextDate)
+
+        workouts.skipToNextSession(nextPlanned.id, today, clock.now())
+
+        val thirdPlanned = workouts.getTodayOccurrences(today)
+            .single { it.status == OccurrenceStatus.PLANNED }
+        assertEquals(session3, thirdPlanned.planSessionId)
+        assertEquals(OccurrenceStatus.RESCHEDULED, database.workoutDao().getOccurrence(nextPlanned.id)?.status)
+        val stateAfterSecondSkip = plans.getCycleState(planId)
+        assertEquals(2, stateAfterSecondSkip?.nextStepIndex)
+        assertEquals(today, stateAfterSecondSkip?.nextDate)
+    }
+
+    @Test
+    fun skipSessionInCyclicRotationLandsOnRestAndCanSkipRest() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)
+        val session1 = plans.addSession(planId, "Sesión 1", SessionType.STRENGTH)
+        val session2 = plans.addSession(planId, "Sesión 2", SessionType.STRENGTH)
+        plans.addCycleStep(planId, StepType.WORKOUT, session1, null)
+        plans.addCycleStep(planId, StepType.REST, null, "Descanso")
+        plans.addCycleStep(planId, StepType.WORKOUT, session2, null)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val first = workouts.ensureSchedule(today).single()
+
+        workouts.skipToNextSession(first.id, today, clock.now())
+
+        val rest = workouts.getTodayOccurrences(today).single { it.status == OccurrenceStatus.REST }
+        assertEquals(StepType.REST, rest.stepType)
+        assertEquals(OccurrenceStatus.RESCHEDULED, database.workoutDao().getOccurrence(first.id)?.status)
+        assertEquals(1, plans.getCycleState(planId)?.nextStepIndex)
+
+        workouts.skipToNextSession(rest.id, today, clock.now())
+
+        val nextPlanned = workouts.getTodayOccurrences(today)
+            .single { it.status == OccurrenceStatus.PLANNED }
+        assertEquals(session2, nextPlanned.planSessionId)
+        assertEquals(OccurrenceStatus.RESCHEDULED, database.workoutDao().getOccurrence(rest.id)?.status)
+        assertEquals(2, plans.getCycleState(planId)?.nextStepIndex)
+    }
+
+    @Test
+    fun cyclicRotationKeepsPendingSessionAcrossDaysWithoutSkippingIt() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)
+        val session1 = plans.addSession(planId, "Sesión 1", SessionType.STRENGTH)
+        val session2 = plans.addSession(planId, "Sesión 2", SessionType.STRENGTH)
+        plans.addCycleStep(planId, StepType.WORKOUT, session1, null)
+        plans.addCycleStep(planId, StepType.WORKOUT, session2, null)
+        plans.setActivePlan(planId)
+        val day0 = clock.today()
+        val first = workouts.ensureSchedule(day0).single()
+        assertEquals(session1, first.planSessionId)
+        assertEquals(OccurrenceStatus.PLANNED, first.status)
+
+        clock.instant = Instant.parse("2026-12-19T10:00:00Z")
+        val day1 = clock.today()
+
+        val carried = workouts.ensureSchedule(day1).single()
+
+        assertEquals(session1, carried.planSessionId)
+        assertEquals(OccurrenceStatus.PLANNED, carried.status)
+        assertEquals(day1, carried.plannedDate)
+        assertEquals(0, plans.getCycleState(planId)?.nextStepIndex)
+        assertEquals(day1, plans.getCycleState(planId)?.nextDate)
+        assertTrue(database.workoutDao().getOccurrencesForPlanDate(planId, day0).isEmpty())
+    }
+
+    @Test
+    fun unjustifySkippedCyclicOccurrenceRestoresPlannedAndCycleState() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)
+        val session1 = plans.addSession(planId, "Sesión 1", SessionType.STRENGTH)
+        val session2 = plans.addSession(planId, "Sesión 2", SessionType.STRENGTH)
+        plans.addCycleStep(planId, StepType.WORKOUT, session1, null)
+        plans.addCycleStep(planId, StepType.WORKOUT, session2, null)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+
+        workouts.skipOccurrence(
+            occurrenceId = occurrence.id,
+            justified = true,
+            reason = SkipReason.LACK_OF_TIME,
+            note = "Trabajo",
+            today = today,
+            now = clock.now(),
+        )
+        assertEquals(OccurrenceStatus.SKIPPED_JUSTIFIED, database.workoutDao().getOccurrence(occurrence.id)?.status)
+        assertEquals(1, plans.getCycleState(planId)?.nextStepIndex)
+        assertEquals(today.plusDays(1), plans.getCycleState(planId)?.nextDate)
+
+        workouts.unjustifyOccurrence(occurrence.id, today, clock.now())
+
+        val restored = database.workoutDao().getOccurrence(occurrence.id)
+        assertEquals(OccurrenceStatus.PLANNED, restored?.status)
+        assertEquals(null, restored?.skipReason)
+        assertEquals(null, restored?.skipNote)
+        val state = plans.getCycleState(planId)
+        assertEquals(0, state?.nextStepIndex)
+        assertEquals(today, state?.nextDate)
+        assertNotNull(workouts.startOrResumeSession(occurrence.id, today))
+    }
+
+    @Test
     fun sessionOverhaulRenamesReorderSwapAndLightSession() = runBlocking {
         seedExercise()
         database.exerciseDao().upsertAll(

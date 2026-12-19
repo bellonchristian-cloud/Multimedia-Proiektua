@@ -143,6 +143,29 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    fun skipToNextSession(occurrenceId: String) {
+        viewModelScope.launch {
+            workoutRepository.skipToNextSession(
+                occurrenceId = occurrenceId,
+                today = clock.today(),
+                now = clock.now(),
+            )
+            SessionReminderWorker.cancelNotification(context)
+            refresh()
+        }
+    }
+
+    fun unjustifyOccurrence(occurrenceId: String) {
+        viewModelScope.launch {
+            workoutRepository.unjustifyOccurrence(
+                occurrenceId = occurrenceId,
+                today = clock.today(),
+                now = clock.now(),
+            )
+            refresh()
+        }
+    }
+
     fun rescheduleOccurrence(occurrenceId: String, targetDate: LocalDate) {
         viewModelScope.launch {
             workoutRepository.rescheduleOccurrence(occurrenceId, targetDate, clock.now())

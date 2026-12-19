@@ -226,13 +226,20 @@
     <string name="home_today_session">Today\'s session</string>
     <string name="home_start_workout">Start session</string>
     <string name="home_skip">Skip</string>
+    <string name="home_skip_rest_day">Skip rest day</string>
     <string name="home_reschedule">Reschedule</string>
+    <string name="home_unjustify">Remove justification</string>
     <string name="home_cardio_log">Log cardio</string>
     <string name="home_week_title">This week</string>
     <string name="home_session_summary">%1$d exercises · %2$d sets</string>
     <string name="home_view_day">View day</string>
 
     <string name="skip_dialog_title">Skip day</string>
+    <string name="skip_session_dialog_title">Skip session</string>
+    <string name="skip_to_next_session">Skip to next</string>
+    <string name="skip_whole_day">Skip the whole day</string>
+    <string name="skip_to_next_session_hint">This session is skipped and you move to the next step in the cycle without closing the day.</string>
+    <string name="skip_next_session_action">Skip to next</string>
     <string name="skip_justified">With justification</string>
     <string name="skip_unjustified">Without justification</string>
     <string name="skip_reason_label">Reason</string>

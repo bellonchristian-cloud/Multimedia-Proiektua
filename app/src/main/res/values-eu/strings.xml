@@ -226,13 +226,20 @@
     <string name="home_today_session">Gaurko saioa</string>
     <string name="home_start_workout">Saioa hasi</string>
     <string name="home_skip">Saltatu</string>
+    <string name="home_skip_rest_day">Atsedena saltatu</string>
     <string name="home_reschedule">Birprogramatu</string>
+    <string name="home_unjustify">Justifikazioa kendu</string>
     <string name="home_cardio_log">Kardioa erregistratu</string>
     <string name="home_week_title">Aste hau</string>
     <string name="home_session_summary">%1$d ariketa · %2$d serie</string>
     <string name="home_view_day">Ikusi eguna</string>
 
     <string name="skip_dialog_title">Eguna saltatu</string>
+    <string name="skip_session_dialog_title">Saioa saltatu</string>
+    <string name="skip_to_next_session">Hurrengora saltatu</string>
+    <string name="skip_whole_day">Eguna guztiz saltatu</string>
+    <string name="skip_to_next_session_hint">Saio hau saltatzen da eta zikloko hurrengo urratsera pasatzen da eguna itxi gabe.</string>
+    <string name="skip_next_session_action">Hurrengora saltatu</string>
     <string name="skip_justified">Justifikazioarekin</string>
     <string name="skip_unjustified">Justifikaziorik gabe</string>
     <string name="skip_reason_label">Arrazoia</string>

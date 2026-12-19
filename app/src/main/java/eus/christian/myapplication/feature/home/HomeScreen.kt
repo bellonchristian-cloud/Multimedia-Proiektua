@@ -54,6 +54,7 @@ import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.model.OccurrenceStatus
+import eus.christian.myapplication.domain.model.ScheduleType
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.feature.progress.ConsistencyCard
@@ -133,6 +134,8 @@ fun HomeScreen(
                 todayViewModel.startSession(occurrenceId) { onOpenWorkout() }
             },
             onSkip = { showSkipDialog = it },
+            onSkipRest = { todayViewModel.skipToNextSession(it.id) },
+            onUnjustify = { todayViewModel.unjustifyOccurrence(it.id) },
             onRepeatSession = { sessionId -> todayViewModel.repeatSession(sessionId) { onOpenWorkout() } },
             onReschedule = { occurrence ->
                 val calendar = Calendar.getInstance()
@@ -186,6 +189,11 @@ fun HomeScreen(
 
     showSkipDialog?.let { occurrence ->
         SkipDialog(
+            isCyclicPlan = todayState.activePlan?.scheduleType == ScheduleType.CYCLIC_ROTATION,
+            onSkipToNextSession = {
+                todayViewModel.skipToNextSession(occurrence.id)
+                showSkipDialog = null
+            },
             onDismiss = { showSkipDialog = null },
             onConfirm = { justified, reason, note ->
                 todayViewModel.skipOccurrence(occurrence.id, justified, reason, note)
@@ -218,6 +226,8 @@ private fun TodayCard(
     onOpenDay: () -> Unit,
     onStart: (String) -> Unit,
     onSkip: (ScheduledOccurrenceEntity) -> Unit,
+    onSkipRest: (ScheduledOccurrenceEntity) -> Unit,
+    onUnjustify: (ScheduledOccurrenceEntity) -> Unit,
     onRepeatSession: (String) -> Unit,
     onReschedule: (ScheduledOccurrenceEntity) -> Unit,
 ) {
@@ -264,8 +274,13 @@ private fun TodayCard(
                 )
                 return@Column
             }
-            val occurrence = state.occurrences.firstOrNull { it.stepType != StepType.REST }
-                ?: state.occurrences.firstOrNull()
+            val occurrence = state.occurrences.firstOrNull {
+                it.status == OccurrenceStatus.IN_PROGRESS || it.status == OccurrenceStatus.PLANNED
+            } ?: state.occurrences.firstOrNull {
+                it.stepType == StepType.REST && it.status == OccurrenceStatus.REST
+            } ?: state.occurrences.firstOrNull {
+                it.status != OccurrenceStatus.RESCHEDULED
+            } ?: state.occurrences.firstOrNull()
             if (occurrence == null) {
                 Text(
                     text = stringResource(R.string.home_no_occurrence),
@@ -282,6 +297,15 @@ private fun TodayCard(
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.textPrimary,
                     )
+                    if (plan.scheduleType == ScheduleType.CYCLIC_ROTATION) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = { onSkipRest(occurrence) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.home_skip_rest_day))
+                        }
+                    }
                 }
                 OccurrenceStatus.COMPLETED -> {
                     val latestSession = state.completedSessions.lastOrNull()
@@ -317,6 +341,15 @@ private fun TodayCard(
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.textSecondary,
                     )
+                    if (occurrence.status == OccurrenceStatus.SKIPPED_JUSTIFIED) {
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = { onUnjustify(occurrence) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.home_unjustify))
+                        }
+                    }
                 }
                 else -> {
                     Text(
@@ -478,54 +511,95 @@ private fun HomeWeekStrip(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SkipDialog(
+    isCyclicPlan: Boolean,
+    onSkipToNextSession: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (justified: Boolean, reason: SkipReason?, note: String?) -> Unit,
 ) {
+    var skipWholeDay by remember { mutableStateOf(!isCyclicPlan) }
     var justified by remember { mutableStateOf(true) }
     var reason by remember { mutableStateOf(SkipReason.LACK_OF_TIME) }
     var note by remember { mutableStateOf("") }
+    val skipNextSession = isCyclicPlan && !skipWholeDay
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.skip_dialog_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (isCyclicPlan) R.string.skip_session_dialog_title else R.string.skip_dialog_title,
+                ),
+            )
+        },
         text = {
             Column {
-                FilterChip(
-                    selected = justified,
-                    onClick = { justified = true },
-                    label = { Text(stringResource(R.string.skip_justified)) },
-                )
-                FilterChip(
-                    selected = !justified,
-                    onClick = { justified = false },
-                    label = { Text(stringResource(R.string.skip_unjustified)) },
-                )
-                if (justified) {
+                if (isCyclicPlan) {
+                    FilterChip(
+                        selected = !skipWholeDay,
+                        onClick = { skipWholeDay = false },
+                        label = { Text(stringResource(R.string.skip_to_next_session)) },
+                    )
+                    FilterChip(
+                        selected = skipWholeDay,
+                        onClick = { skipWholeDay = true },
+                        label = { Text(stringResource(R.string.skip_whole_day)) },
+                    )
+                }
+                if (skipNextSession) {
                     Spacer(Modifier.height(8.dp))
-                    SectionLabel(stringResource(R.string.skip_reason_label))
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SkipReason.entries.forEach { item ->
-                            FilterChip(
-                                selected = reason == item,
-                                onClick = { reason = item },
-                                label = { Text(stringResource(skipReasonLabel(item))) },
-                            )
+                    Text(
+                        text = stringResource(R.string.skip_to_next_session_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalExtendedColors.current.textSecondary,
+                    )
+                } else {
+                    FilterChip(
+                        selected = justified,
+                        onClick = { justified = true },
+                        label = { Text(stringResource(R.string.skip_justified)) },
+                    )
+                    FilterChip(
+                        selected = !justified,
+                        onClick = { justified = false },
+                        label = { Text(stringResource(R.string.skip_unjustified)) },
+                    )
+                    if (justified) {
+                        Spacer(Modifier.height(8.dp))
+                        SectionLabel(stringResource(R.string.skip_reason_label))
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SkipReason.entries.forEach { item ->
+                                FilterChip(
+                                    selected = reason == item,
+                                    onClick = { reason = item },
+                                    label = { Text(stringResource(skipReasonLabel(item))) },
+                                )
+                            }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        label = { Text(stringResource(R.string.skip_note_label)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.skip_note_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onConfirm(justified, if (justified) reason else null, note)
-            }) { Text(stringResource(R.string.common_confirm)) }
+                if (skipNextSession) {
+                    onSkipToNextSession()
+                } else {
+                    onConfirm(justified, if (justified) reason else null, note)
+                }
+            }) {
+                Text(
+                    stringResource(
+                        if (skipNextSession) R.string.skip_next_session_action else R.string.common_confirm,
+                    ),
+                )
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }

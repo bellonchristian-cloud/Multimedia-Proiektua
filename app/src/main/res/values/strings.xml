@@ -226,13 +226,20 @@
     <string name="home_today_session">Sesión de hoy</string>
     <string name="home_start_workout">Empezar sesión</string>
     <string name="home_skip">Saltar</string>
+    <string name="home_skip_rest_day">Saltar descanso</string>
     <string name="home_reschedule">Reprogramar</string>
+    <string name="home_unjustify">Desjustificar</string>
     <string name="home_cardio_log">Registrar cardio</string>
     <string name="home_week_title">Esta semana</string>
     <string name="home_session_summary">%1$d ejercicios · %2$d series</string>
     <string name="home_view_day">Ver el día</string>
 
     <string name="skip_dialog_title">Saltar día</string>
+    <string name="skip_session_dialog_title">Saltar sesión</string>
+    <string name="skip_to_next_session">Saltar a la siguiente</string>
+    <string name="skip_whole_day">Saltar todo el día</string>
+    <string name="skip_to_next_session_hint">Se salta esta sesión y se pasa al siguiente paso del ciclo sin cerrar el día.</string>
+    <string name="skip_next_session_action">Saltar a la siguiente</string>
     <string name="skip_justified">Con justificación</string>
     <string name="skip_unjustified">Sin justificación</string>
     <string name="skip_reason_label">Motivo</string>

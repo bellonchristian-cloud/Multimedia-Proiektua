@@ -197,6 +197,16 @@ class ComposePlanUiTest {
         assertEquals(OccurrenceStatus.SKIPPED_JUSTIFIED, occurrence.status)
         assertEquals(SkipReason.LACK_OF_TIME.name, database.workoutDao().getOccurrence(occurrence.id)?.skipReason?.name)
         composeRule.onNodeWithText("Sesión saltada").assertExists()
+
+        composeRule.onNodeWithText("Desjustificar").performClick()
+        composeRule.waitUntilIdle {
+            todayViewModel.state.value.occurrences.any { it.status == OccurrenceStatus.PLANNED }
+        }
+        composeRule.waitForIdle()
+        val restored = database.workoutDao().getOccurrence(occurrence.id)
+        assertEquals(OccurrenceStatus.PLANNED, restored?.status)
+        assertEquals(null, restored?.skipReason)
+        assertEquals(null, restored?.skipNote)
     }
 
     @Test

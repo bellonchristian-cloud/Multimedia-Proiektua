@@ -159,6 +159,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         val existingFrom = if (state.nextDate.isBefore(today)) state.nextDate else today
         val existingByDate = workoutDao.getOccurrencesForPlanBetween(plan.id, existingFrom, today)
             .groupBy { it.plannedDate }
+            .toMutableMap()
         val pendingInserts = mutableListOf<ScheduledOccurrenceEntity>()
         val pendingUpdates = mutableListOf<ScheduledOccurrenceEntity>()
 
@@ -173,16 +174,36 @@ class WorkoutRepositoryImpl @Inject constructor(
                 planDao.upsertCycleState(state)
                 return
             }
+            if (step.stepType != StepType.REST) {
+                // En rotación la sesión pendiente espera hasta completarse o saltarse;
+                // no se marca injustificada al pasar el día.
+                val todayExisting = existingByDate[today].orEmpty().toMutableList()
+                val oldPlanned = existing.filter { it.status == OccurrenceStatus.PLANNED }
+                if (todayExisting.isEmpty() && oldPlanned.isNotEmpty()) {
+                    val moved = oldPlanned.last().copy(plannedDate = today, updatedAt = now)
+                    pendingUpdates.add(moved)
+                    todayExisting.add(moved)
+                    existingByDate[today] = todayExisting
+                    oldPlanned.dropLast(1).forEach {
+                        pendingUpdates.add(it.copy(status = OccurrenceStatus.RESCHEDULED, updatedAt = now))
+                    }
+                } else {
+                    oldPlanned.forEach {
+                        pendingUpdates.add(it.copy(status = OccurrenceStatus.RESCHEDULED, updatedAt = now))
+                    }
+                }
+                state = state.copy(nextDate = today, updatedAt = now)
+                break
+            }
             if (existing.isEmpty()) {
-                val status = if (step.stepType == StepType.REST) OccurrenceStatus.REST else OccurrenceStatus.SKIPPED_UNJUSTIFIED
                 pendingInserts.add(
                     ScheduledOccurrenceEntity(
                         id = UUID.randomUUID().toString(),
                         planId = plan.id,
-                        planSessionId = if (step.stepType == StepType.REST) null else step.planSessionId,
-                        stepType = step.stepType,
+                        planSessionId = null,
+                        stepType = StepType.REST,
                         plannedDate = date,
-                        status = status,
+                        status = OccurrenceStatus.REST,
                         createdAt = now,
                         updatedAt = now,
                     ),
@@ -190,8 +211,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             } else {
                 existing.forEach { occurrence ->
                     if (occurrence.status == OccurrenceStatus.PLANNED) {
-                        val status = if (step.stepType == StepType.REST) OccurrenceStatus.REST else OccurrenceStatus.SKIPPED_UNJUSTIFIED
-                        pendingUpdates.add(occurrence.copy(status = status, updatedAt = now))
+                        pendingUpdates.add(occurrence.copy(status = OccurrenceStatus.REST, updatedAt = now))
                     }
                 }
             }
@@ -967,6 +987,99 @@ class WorkoutRepositoryImpl @Inject constructor(
             )
             workoutDao.updateOccurrence(updated)
             advanceCyclicAfter(updated, today, now)
+        }
+    }
+
+    override suspend fun skipToNextSession(
+        occurrenceId: String,
+        today: LocalDate,
+        now: Instant,
+    ) {
+        database.withTransaction {
+            val occurrence = workoutDao.getOccurrence(occurrenceId) ?: return@withTransaction
+            val plan = planDao.getPlan(occurrence.planId) ?: return@withTransaction
+            if (plan.scheduleType != ScheduleType.CYCLIC_ROTATION) return@withTransaction
+            val steps = planDao.getCycleSteps(occurrence.planId)
+            if (steps.isEmpty()) return@withTransaction
+            val state = planDao.getCycleState(occurrence.planId) ?: return@withTransaction
+            val currentIndex = state.nextStepIndex.coerceIn(0, steps.lastIndex)
+            val nextIndex = (currentIndex + 1) % steps.size
+            val nextStep = steps[nextIndex]
+            val nextIsRest = nextStep.stepType == StepType.REST
+            val newOccurrenceId = UUID.randomUUID().toString()
+            val relocated = occurrence.copy(
+                status = OccurrenceStatus.RESCHEDULED,
+                skipReason = null,
+                skipNote = null,
+                rescheduledToId = newOccurrenceId,
+                rescheduledToDate = today,
+                updatedAt = now,
+            )
+            workoutDao.updateOccurrence(relocated)
+            workoutDao.upsertOccurrence(
+                ScheduledOccurrenceEntity(
+                    id = newOccurrenceId,
+                    planId = occurrence.planId,
+                    planSessionId = if (nextIsRest) null else nextStep.planSessionId,
+                    stepType = nextStep.stepType,
+                    plannedDate = today,
+                    status = if (nextIsRest) OccurrenceStatus.REST else OccurrenceStatus.PLANNED,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
+            planDao.upsertCycleState(
+                state.copy(
+                    nextStepIndex = nextIndex,
+                    nextDate = today,
+                    updatedAt = now,
+                ),
+            )
+        }
+    }
+
+    override suspend fun unjustifyOccurrence(
+        occurrenceId: String,
+        today: LocalDate,
+        now: Instant,
+    ) {
+        database.withTransaction {
+            val occurrence = workoutDao.getOccurrence(occurrenceId) ?: return@withTransaction
+            if (occurrence.status != OccurrenceStatus.SKIPPED_JUSTIFIED) return@withTransaction
+            val restored = occurrence.copy(
+                status = OccurrenceStatus.PLANNED,
+                skipReason = null,
+                skipNote = null,
+                updatedAt = now,
+            )
+            workoutDao.updateOccurrence(restored)
+            val plan = planDao.getPlan(occurrence.planId) ?: return@withTransaction
+            if (plan.scheduleType != ScheduleType.CYCLIC_ROTATION) return@withTransaction
+            if (occurrence.plannedDate != today) return@withTransaction
+            val steps = planDao.getCycleSteps(occurrence.planId)
+            if (steps.isEmpty()) return@withTransaction
+            val state = planDao.getCycleState(occurrence.planId) ?: return@withTransaction
+            val previousIndex = (state.nextStepIndex - 1 + steps.size) % steps.size
+            val previousStep = steps[previousIndex]
+            val targetIndex = if (
+                previousStep.stepType == occurrence.stepType &&
+                previousStep.planSessionId == occurrence.planSessionId
+            ) {
+                previousIndex
+            } else {
+                steps.indexOfFirst {
+                    it.stepType == occurrence.stepType && it.planSessionId == occurrence.planSessionId
+                }
+            }
+            if (targetIndex >= 0) {
+                planDao.upsertCycleState(
+                    state.copy(
+                        nextStepIndex = targetIndex,
+                        nextDate = today,
+                        updatedAt = now,
+                    ),
+                )
+            }
         }
     }
 
