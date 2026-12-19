@@ -143,6 +143,26 @@ class Phase3EnginesTest {
     }
 
     @Test
+    fun consistencyCanTargetAnotherMonthAndExposeSingleDayMarks() {
+        val today = LocalDate.of(2026, 12, 18)
+        val occurrences = listOf(
+            OccurrenceInput(LocalDate.of(2026, 11, 10), OccurrenceStatus.COMPLETED, StepType.WORKOUT),
+            OccurrenceInput(LocalDate.of(2026, 11, 12), OccurrenceStatus.SKIPPED_JUSTIFIED, StepType.WORKOUT),
+            OccurrenceInput(LocalDate.of(2026, 11, 15), OccurrenceStatus.REST, StepType.REST),
+            OccurrenceInput(LocalDate.of(2026, 12, 14), OccurrenceStatus.COMPLETED, StepType.WORKOUT),
+        )
+        val november = ConsistencyEngine.monthly(occurrences, today, YearMonth.of(2026, 11))
+        assertEquals(2, november.plannedElapsed)
+        assertEquals(1, november.completed)
+        assertEquals(1, november.justified)
+        assertEquals(100.0, november.adherencePercent!!, 0.01)
+        assertEquals(CalendarDayMark.COMPLETED, ConsistencyEngine.dayMark(occurrences, LocalDate.of(2026, 11, 10)))
+        assertEquals(CalendarDayMark.JUSTIFIED, ConsistencyEngine.dayMark(occurrences, LocalDate.of(2026, 11, 12)))
+        assertEquals(CalendarDayMark.REST, ConsistencyEngine.dayMark(occurrences, LocalDate.of(2026, 11, 15)))
+        assertEquals(CalendarDayMark.NONE, ConsistencyEngine.dayMark(occurrences, LocalDate.of(2026, 11, 11)))
+    }
+
+    @Test
     fun achievementEngineUnlocksByMetrics() {
         val initial = AchievementEngine.evaluate(AchievementMetrics())
         assertTrue(initial.isEmpty())

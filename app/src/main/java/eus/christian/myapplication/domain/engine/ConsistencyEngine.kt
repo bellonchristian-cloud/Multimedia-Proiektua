@@ -46,8 +46,11 @@ object ConsistencyEngine {
         return PeriodConsistency(null, 0, 0, 0, 0).compute(occurrences, monday, sunday, today)
     }
 
-    fun monthly(occurrences: List<OccurrenceInput>, today: LocalDate): PeriodConsistency {
-        val month = YearMonth.from(today)
+    fun monthly(
+        occurrences: List<OccurrenceInput>,
+        today: LocalDate,
+        month: YearMonth = YearMonth.from(today),
+    ): PeriodConsistency {
         return PeriodConsistency(null, 0, 0, 0, 0).compute(
             occurrences,
             month.atDay(1),
@@ -75,6 +78,19 @@ object ConsistencyEngine {
         return streak
     }
 
+    fun dayMark(occurrences: List<OccurrenceInput>, date: LocalDate): CalendarDayMark {
+        val items = occurrences.filter { it.date == date }
+        return when {
+            items.isEmpty() -> CalendarDayMark.NONE
+            items.any { it.status == OccurrenceStatus.COMPLETED } -> CalendarDayMark.COMPLETED
+            items.any { it.status == OccurrenceStatus.SKIPPED_JUSTIFIED } -> CalendarDayMark.JUSTIFIED
+            items.any { it.status == OccurrenceStatus.SKIPPED_UNJUSTIFIED } -> CalendarDayMark.UNJUSTIFIED
+            items.any { it.stepType == StepType.REST || it.status == OccurrenceStatus.REST } -> CalendarDayMark.REST
+            items.any { it.status == OccurrenceStatus.PLANNED || it.status == OccurrenceStatus.IN_PROGRESS } -> CalendarDayMark.PLANNED
+            else -> CalendarDayMark.NONE
+        }
+    }
+
     fun calendarMarks(
         occurrences: List<OccurrenceInput>,
         yearMonth: YearMonth,
@@ -85,17 +101,7 @@ object ConsistencyEngine {
             .groupBy { it.date }
         return (1..yearMonth.lengthOfMonth()).associate { day ->
             val date = yearMonth.atDay(day)
-            val items = byDate[date].orEmpty()
-            val mark = when {
-                items.isEmpty() -> CalendarDayMark.NONE
-                items.any { it.status == OccurrenceStatus.COMPLETED } -> CalendarDayMark.COMPLETED
-                items.any { it.status == OccurrenceStatus.SKIPPED_JUSTIFIED } -> CalendarDayMark.JUSTIFIED
-                items.any { it.status == OccurrenceStatus.SKIPPED_UNJUSTIFIED } -> CalendarDayMark.UNJUSTIFIED
-                items.any { it.stepType == StepType.REST || it.status == OccurrenceStatus.REST } -> CalendarDayMark.REST
-                items.any { it.status == OccurrenceStatus.PLANNED || it.status == OccurrenceStatus.IN_PROGRESS } -> CalendarDayMark.PLANNED
-                else -> CalendarDayMark.NONE
-            }
-            date to mark
+            date to dayMark(byDate[date].orEmpty(), date)
         }
     }
 }

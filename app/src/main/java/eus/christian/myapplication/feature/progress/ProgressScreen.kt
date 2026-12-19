@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +25,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
 import eus.christian.myapplication.core.designsystem.components.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,11 +42,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -71,8 +78,10 @@ import eus.christian.myapplication.domain.model.PrType
 import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.feature.plans.cardioTypeLabel
 import eus.christian.myapplication.feature.plans.intensityLabel
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -144,7 +153,12 @@ fun ProgressDashboard(
         )
 
         Spacer(Modifier.height(16.dp))
-        ConsistencyCard(state, onDayClick = viewModel::openHistoryDay)
+        ConsistencyCard(
+            state = state,
+            locale = locale,
+            onDayClick = viewModel::openHistoryDay,
+            onShiftMonth = viewModel::shiftCalendarMonth,
+        )
         Spacer(Modifier.height(16.dp))
 
         if (state.muscleVolumes.isNotEmpty()) {
@@ -560,9 +574,20 @@ private fun cyclePhaseLabel(phase: CyclePhase?): Int = when (phase) {
 @Composable
 private fun ConsistencyCard(
     state: ProgressUiState,
+    locale: Locale,
     onDayClick: (LocalDate) -> Unit,
+    onShiftMonth: (Long) -> Unit,
 ) {
     val colors = LocalExtendedColors.current
+    val selectedMonth = state.currentMonth
+    val monthConsistency = state.calendarMonthConsistency ?: state.monthly
+    val monthLabel = selectedMonth
+        .format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    val weekdays = remember(locale) {
+        (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale).uppercase(locale) }
+    }
+
     EmberCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             SectionLabel(stringResource(R.string.consistency_title))
@@ -574,7 +599,7 @@ private fun ConsistencyCard(
                     color = colors.textPrimary,
                 )
                 Text(
-                    text = stringResource(R.string.consistency_month, adherenceText(state.monthly)),
+                    text = stringResource(R.string.consistency_month, adherenceText(monthConsistency)),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                 )
@@ -590,51 +615,117 @@ private fun ConsistencyCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
             )
-            Spacer(Modifier.height(8.dp))
-            val month = state.currentMonth
-            val firstWeekdayOffset = month.atDay(1).dayOfWeek.value - 1
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { onShiftMonth(-1) },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronLeft,
+                        contentDescription = stringResource(R.string.calendar_previous_month),
+                        tint = colors.textSecondary,
+                    )
+                }
+                Text(
+                    text = monthLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { onShiftMonth(1) },
+                    enabled = state.calendarCanGoNext,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = stringResource(R.string.calendar_next_month),
+                        tint = if (state.calendarCanGoNext) colors.textSecondary else colors.textTertiary.copy(alpha = 0.4f),
+                    )
+                }
+            }
+            val stats = state.calendarMonthStats
+            if (stats != null) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MonthStat(
+                        label = stringResource(R.string.progress_sessions),
+                        value = stats.workouts.toString(),
+                        delta = stats.workoutsDelta,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MonthStat(
+                        label = stringResource(R.string.history_day_time),
+                        value = formatMonthDuration(stats.durationMinutes),
+                        modifier = Modifier.weight(1f),
+                    )
+                    MonthStat(
+                        label = stringResource(R.string.history_day_sets),
+                        value = stats.sets.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    MonthStat(
+                        label = stringResource(R.string.history_day_volume),
+                        value = formatMonthVolume(stats.volumeKg),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                weekdays.forEach { weekday ->
+                    Text(
+                        text = weekday,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            val firstWeekdayOffset = selectedMonth.atDay(1).dayOfWeek.value - 1
             val cells: List<LocalDate?> = List(firstWeekdayOffset) { null } +
-                (1..month.lengthOfMonth()).map { month.atDay(it) }
+                (1..selectedMonth.lengthOfMonth()).map { selectedMonth.atDay(it) }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 cells.chunked(7).forEach { week ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
                         week.forEach { date ->
                             if (date == null) {
-                                Spacer(Modifier.size(34.dp))
+                                Spacer(Modifier.weight(1f).height(40.dp))
                             } else {
-                                val mark = state.calendarMarks[date]
-                                val color = when (mark) {
-                                    CalendarDayMark.COMPLETED -> colors.sage
-                                    CalendarDayMark.JUSTIFIED -> colors.info
-                                    CalendarDayMark.UNJUSTIFIED -> colors.danger
-                                    CalendarDayMark.REST -> colors.mutedFill
-                                    CalendarDayMark.PLANNED -> colors.warn
-                                    else -> colors.heatEmpty
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(MaterialTheme.shapes.small)
-                                        .background(color)
-                                        .feedbackClick { onDayClick(date) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = date.dayOfMonth.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (mark == CalendarDayMark.COMPLETED) colors.onEmber else colors.textSecondary,
-                                    )
-                                }
+                                CalendarDayCell(
+                                    date = date,
+                                    mark = state.calendarMarks[date],
+                                    isToday = date == state.today,
+                                    isFuture = date.isAfter(state.today),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = onDayClick,
+                                )
                             }
                         }
-                        repeat(7 - week.size) { Spacer(Modifier.size(34.dp)) }
+                        repeat(7 - week.size) {
+                            Spacer(Modifier.weight(1f).height(40.dp))
+                        }
                     }
                 }
             }
-            if (state.monthly != null) {
-                Spacer(Modifier.height(4.dp))
+            if (monthConsistency != null) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.consistency_month_summary, state.monthly.completed, state.monthly.plannedElapsed),
+                    text = stringResource(
+                        R.string.consistency_month_summary,
+                        monthConsistency.completed,
+                        monthConsistency.plannedElapsed,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -642,6 +733,108 @@ private fun ConsistencyCard(
         }
     }
 }
+
+@Composable
+private fun MonthStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    delta: Int? = null,
+) {
+    val colors = LocalExtendedColors.current
+    Column(modifier = modifier) {
+        SectionLabel(text = label, color = colors.textTertiary)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+        )
+        if (delta != null && delta != 0) {
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = if (delta > 0) "+$delta" else "$delta",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (delta > 0) colors.sage else colors.textTertiary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CalendarDayCell(
+    date: LocalDate,
+    mark: CalendarDayMark?,
+    isToday: Boolean,
+    isFuture: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: (LocalDate) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val bg = when (mark) {
+        CalendarDayMark.COMPLETED -> colors.sage
+        CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.18f)
+        CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.18f)
+        CalendarDayMark.REST -> colors.mutedFill
+        CalendarDayMark.PLANNED -> colors.warn.copy(alpha = 0.16f)
+        else -> Color.Transparent
+    }
+    val fg = when {
+        mark == CalendarDayMark.COMPLETED -> colors.onEmber
+        mark == CalendarDayMark.JUSTIFIED -> colors.info
+        mark == CalendarDayMark.UNJUSTIFIED -> colors.danger
+        mark == CalendarDayMark.REST -> colors.textTertiary
+        mark == CalendarDayMark.PLANNED -> colors.warn
+        isToday -> colors.textPrimary
+        else -> colors.textSecondary
+    }
+    val borderColor = when {
+        mark == CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.5f)
+        mark == CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.5f)
+        isToday && mark != CalendarDayMark.COMPLETED -> colors.accent
+        else -> null
+    }
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .alpha(if (isFuture) 0.45f else 1f)
+            .feedbackClick(enabled = !isFuture) { onClick(date) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(bg)
+                .then(
+                    if (borderColor != null) {
+                        Modifier.border(1.5.dp, borderColor, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = fg,
+            )
+        }
+    }
+}
+
+private fun formatMonthDuration(minutes: Int): String =
+    if (minutes >= 60) "${minutes / 60}h ${(minutes % 60).toString().padStart(2, '0')}m" else "${minutes}m"
+
+private fun formatMonthVolume(kg: Double): String =
+    if (kg >= 1000.0) {
+        String.format(Locale.ROOT, "%.1f t", kg / 1000.0).replace('.', ',')
+    } else {
+        "${kg.roundToInt()} kg"
+    }
 
 private fun adherenceText(period: PeriodConsistency?): String {
     val pct = period?.adherencePercent ?: return "—"

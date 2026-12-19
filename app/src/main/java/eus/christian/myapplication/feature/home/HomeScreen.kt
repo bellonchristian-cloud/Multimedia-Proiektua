@@ -1,7 +1,10 @@
 package eus.christian.myapplication.feature.home
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,7 +49,9 @@ import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.MetricCard
 import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.SkipReason
@@ -51,6 +61,7 @@ import eus.christian.myapplication.feature.progress.ProgressViewModel
 import eus.christian.myapplication.feature.workout.CardioLogDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Locale
 
@@ -64,6 +75,7 @@ fun HomeScreen(
 ) {
     val colors = LocalExtendedColors.current
     val todayState by todayViewModel.state.collectAsStateWithLifecycle()
+    val progressState by progressViewModel.state.collectAsStateWithLifecycle()
     var showSkipDialog by remember { mutableStateOf<ScheduledOccurrenceEntity?>(null) }
     var showCardioDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -82,21 +94,31 @@ fun HomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        SectionLabel(stringResource(R.string.home_today))
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = dateLabel,
-            style = MaterialTheme.typography.headlineLarge,
-            color = colors.textPrimary,
-            maxLines = 2,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                SectionLabel(stringResource(R.string.home_today))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.size(12.dp))
+            StreakPill(streak = progressState.streak)
+        }
 
         Spacer(Modifier.height(18.dp))
         TodayCard(
             state = todayState,
             onOpenPlans = onOpenPlans,
             onOpenWorkout = onOpenWorkout,
+            onOpenDay = { progressViewModel.openHistoryDay(date) },
             onStart = { occurrenceId ->
                 todayViewModel.startSession(occurrenceId) { onOpenWorkout() }
             },
@@ -117,6 +139,13 @@ fun HomeScreen(
                     datePicker.minDate = calendar.timeInMillis - 1000L
                 }.show()
             },
+        )
+
+        Spacer(Modifier.height(14.dp))
+        HomeWeekStrip(
+            state = todayState,
+            locale = locale,
+            onDayClick = { day -> progressViewModel.openHistoryDay(day) },
         )
 
         Spacer(Modifier.height(14.dp))
@@ -161,6 +190,7 @@ private fun TodayCard(
     state: TodayUiState,
     onOpenPlans: () -> Unit,
     onOpenWorkout: () -> Unit,
+    onOpenDay: () -> Unit,
     onStart: (String) -> Unit,
     onSkip: (ScheduledOccurrenceEntity) -> Unit,
     onRepeatSession: (String) -> Unit,
@@ -200,6 +230,7 @@ private fun TodayCard(
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                 )
+                SessionMeta(state, state.activeSession.planSessionId)
                 Spacer(Modifier.height(12.dp))
                 PillButton(
                     text = stringResource(R.string.home_continue_workout),
@@ -241,6 +272,7 @@ private fun TodayCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.sage,
                     )
+                    SessionMeta(state, occurrence.planSessionId)
                     if (latestSession != null) {
                         Spacer(Modifier.height(12.dp))
                         PillButton(
@@ -248,6 +280,10 @@ private fun TodayCard(
                             onClick = { onRepeatSession(latestSession.id) },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onOpenDay, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.home_view_day))
                     }
                 }
                 OccurrenceStatus.SKIPPED_JUSTIFIED, OccurrenceStatus.SKIPPED_UNJUSTIFIED -> {
@@ -263,6 +299,7 @@ private fun TodayCard(
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.textPrimary,
                     )
+                    SessionMeta(state, occurrence.planSessionId)
                     Spacer(Modifier.height(12.dp))
                     if (occurrence.status == OccurrenceStatus.PLANNED) {
                         PillButton(
@@ -285,6 +322,128 @@ private fun TodayCard(
                             onClick = onOpenWorkout,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakPill(streak: Int) {
+    val colors = LocalExtendedColors.current
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.bgRaised)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = streak.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.accent,
+        )
+        Text(
+            text = stringResource(R.string.progress_streak).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textTertiary,
+        )
+    }
+}
+
+@Composable
+private fun SessionMeta(state: TodayUiState, planSessionId: String?) {
+    val exercises = planSessionId?.let { state.sessionExerciseCounts[it] } ?: 0
+    val sets = planSessionId?.let { state.sessionSetCounts[it] } ?: 0
+    if (exercises <= 0) return
+    val colors = LocalExtendedColors.current
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = stringResource(R.string.home_session_summary, exercises, sets),
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.textSecondary,
+    )
+}
+
+@Composable
+private fun HomeWeekStrip(
+    state: TodayUiState,
+    locale: Locale,
+    onDayClick: (LocalDate) -> Unit,
+) {
+    if (state.weekDays.isEmpty()) return
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+        Column {
+            SectionLabel(stringResource(R.string.home_week_title))
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                state.weekDays.forEach { day ->
+                    val label = day.date.dayOfWeek
+                        .getDisplayName(TextStyle.NARROW, locale)
+                        .uppercase(locale)
+                    val bg = when (day.mark) {
+                        CalendarDayMark.COMPLETED -> colors.sage
+                        CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.18f)
+                        CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.18f)
+                        CalendarDayMark.REST -> colors.mutedFill
+                        CalendarDayMark.PLANNED -> colors.bgRaised2
+                        CalendarDayMark.NONE -> Color.Transparent
+                    }
+                    val fg = when {
+                        day.isFuture && day.mark == CalendarDayMark.NONE -> colors.textTertiary.copy(alpha = 0.5f)
+                        day.mark == CalendarDayMark.COMPLETED -> colors.onEmber
+                        day.mark == CalendarDayMark.JUSTIFIED -> colors.info
+                        day.mark == CalendarDayMark.UNJUSTIFIED -> colors.danger
+                        day.mark == CalendarDayMark.REST -> colors.textTertiary
+                        day.isToday -> colors.textPrimary
+                        else -> colors.textSecondary
+                    }
+                    val borderColor = when {
+                        day.mark == CalendarDayMark.JUSTIFIED -> colors.info.copy(alpha = 0.5f)
+                        day.mark == CalendarDayMark.UNJUSTIFIED -> colors.danger.copy(alpha = 0.5f)
+                        day.isToday && day.mark != CalendarDayMark.COMPLETED -> colors.accent
+                        else -> null
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .feedbackClick(enabled = !day.isFuture) { onDayClick(day.date) }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (day.isToday) colors.textPrimary else colors.textTertiary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(bg)
+                                .then(
+                                    if (borderColor != null) {
+                                        Modifier.border(1.5.dp, borderColor, CircleShape)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = day.date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = fg,
+                            )
+                        }
                     }
                 }
             }

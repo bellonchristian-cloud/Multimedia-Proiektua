@@ -19,6 +19,7 @@ interface WorkoutRepository {
     suspend fun ensureSchedule(today: LocalDate): List<ScheduledOccurrenceEntity>
     suspend fun getTodayOccurrences(today: LocalDate): List<ScheduledOccurrenceEntity>
     suspend fun getOccurrencesForPlan(planId: String): List<ScheduledOccurrenceEntity>
+    suspend fun getOccurrencesForPlanBetween(planId: String, from: LocalDate, to: LocalDate): List<ScheduledOccurrenceEntity>
     suspend fun startOrResumeSession(occurrenceId: String, today: LocalDate): String?
     suspend fun getActiveSession(): WorkoutSessionEntity?
     suspend fun getSessionDetail(sessionId: String): SessionDetail?

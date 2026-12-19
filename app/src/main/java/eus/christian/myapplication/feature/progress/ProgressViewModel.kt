@@ -102,15 +102,28 @@ data class EffectiveSetUi(
     val indirectSets: Double,
 )
 
+data class CalendarMonthStats(
+    val month: YearMonth,
+    val workouts: Int,
+    val sets: Int,
+    val volumeKg: Double,
+    val durationMinutes: Int,
+    val workoutsDelta: Int,
+)
+
 data class ProgressUiState(
     val loading: Boolean = true,
     val sessions: List<WorkoutSessionEntity> = emptyList(),
     val cardioLogs: List<CardioLogEntity> = emptyList(),
+    val today: LocalDate = LocalDate.now(),
     val weekly: PeriodConsistency? = null,
     val monthly: PeriodConsistency? = null,
     val streak: Int = 0,
     val calendarMarks: Map<LocalDate, CalendarDayMark> = emptyMap(),
     val currentMonth: YearMonth = YearMonth.now(),
+    val calendarMonthStats: CalendarMonthStats? = null,
+    val calendarMonthConsistency: PeriodConsistency? = null,
+    val calendarCanGoNext: Boolean = false,
     val suggestions: List<ProgressionSuggestionUi> = emptyList(),
     val prs: List<PrUi> = emptyList(),
     val strengthLevels: List<StrengthLevelUi> = emptyList(),
@@ -150,6 +163,8 @@ class ProgressViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProgressUiState())
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
+    private var occurrenceInputs: List<OccurrenceInput> = emptyList()
+    private var selectedCalendarMonth: YearMonth? = null
 
     init {
         viewModelScope.launch {
@@ -202,11 +217,18 @@ class ProgressViewModel @Inject constructor(
             runCatching { workoutRepository.ensureSchedule(today) }
             val occurrences = workoutDao.getOccurrencesBetween(LocalDate.of(2000, 1, 1), today)
             val inputs = occurrences.map { OccurrenceInput(it.plannedDate, it.status, it.stepType) }
+            occurrenceInputs = inputs
             val weekly = ConsistencyEngine.weekly(inputs, today)
             val monthly = ConsistencyEngine.monthly(inputs, today)
             val streak = ConsistencyEngine.streak(inputs, today)
-            val currentMonth = YearMonth.from(today)
+            val latestMonth = YearMonth.from(today)
+            val currentMonth = selectedCalendarMonth
+                ?.takeIf { !it.isAfter(latestMonth) }
+                ?: latestMonth
+            selectedCalendarMonth = currentMonth
             val marks = ConsistencyEngine.calendarMarks(inputs, currentMonth, today)
+            val calendarConsistency = ConsistencyEngine.monthly(inputs, today, currentMonth)
+            val calendarStats = computeCalendarMonthStats(currentMonth)
 
             val profile = profileDao.getProfile()
             val latestWeight = profileDao.observeLatestWeight().first()
@@ -396,11 +418,15 @@ class ProgressViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     loading = false,
+                    today = today,
                     weekly = weekly,
                     monthly = monthly,
                     streak = streak,
                     calendarMarks = marks,
                     currentMonth = currentMonth,
+                    calendarMonthStats = calendarStats,
+                    calendarMonthConsistency = calendarConsistency,
+                    calendarCanGoNext = currentMonth < latestMonth,
                     suggestions = suggestions,
                     prs = prUis,
                     strengthLevels = strengthLevels,
@@ -415,6 +441,54 @@ class ProgressViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun shiftCalendarMonth(delta: Long) {
+        viewModelScope.launch {
+            val today = clock.today()
+            val latest = YearMonth.from(today)
+            val base = _state.value.currentMonth.takeIf { !it.isAfter(latest) } ?: latest
+            val target = base.plusMonths(delta)
+            if (target.isAfter(latest)) return@launch
+            selectedCalendarMonth = target
+            val marks = ConsistencyEngine.calendarMarks(occurrenceInputs, target, today)
+            val consistency = ConsistencyEngine.monthly(occurrenceInputs, today, target)
+            val stats = computeCalendarMonthStats(target)
+            _state.update {
+                it.copy(
+                    currentMonth = target,
+                    calendarMarks = marks,
+                    calendarMonthConsistency = consistency,
+                    calendarMonthStats = stats,
+                    calendarCanGoNext = target < latest,
+                )
+            }
+        }
+    }
+
+    private suspend fun computeCalendarMonthStats(month: YearMonth): CalendarMonthStats {
+        val from = month.atDay(1)
+        val to = month.atEndOfMonth()
+        val sessions = workoutDao.getCompletedSessionsBetween(from, to)
+        val previous = month.minusMonths(1)
+        val previousCount = workoutDao.countCompletedSessionsBetween(previous.atDay(1), previous.atEndOfMonth())
+        val durationMinutes = sessions.sumOf { session ->
+            val startedAt = session.startedAt
+            val finishedAt = session.finishedAt
+            if (startedAt != null && finishedAt != null) {
+                Duration.between(startedAt, finishedAt).toMinutes().coerceAtLeast(0).toInt()
+            } else {
+                0
+            }
+        }
+        return CalendarMonthStats(
+            month = month,
+            workouts = sessions.size,
+            sets = workoutDao.countCompletedWorkingSetsBetween(from, to),
+            volumeKg = workoutDao.volumeKgBetween(from, to),
+            durationMinutes = durationMinutes,
+            workoutsDelta = sessions.size - previousCount,
+        )
     }
 
     fun muscleLabel(muscleId: String, lang: String): String = taxonomy.muscleLabel(muscleId, lang)
@@ -550,6 +624,7 @@ class ProgressViewModel @Inject constructor(
     fun saveHistoryExercise(sessionExerciseId: String, edits: List<HistorySetEdit>, onDone: () -> Unit) {
         viewModelScope.launch {
             edits.forEach { edit ->
+                workoutRepository.updateSetType(edit.setId, edit.setType, edit.restSec)
                 workoutRepository.logSet(
                     setId = edit.setId,
                     weightKg = edit.weightKg,

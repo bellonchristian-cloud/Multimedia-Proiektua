@@ -222,6 +222,9 @@
     <string name="home_skip">Saltatu</string>
     <string name="home_reschedule">Birprogramatu</string>
     <string name="home_cardio_log">Kardioa erregistratu</string>
+    <string name="home_week_title">Aste hau</string>
+    <string name="home_session_summary">%1$d ariketa · %2$d serie</string>
+    <string name="home_view_day">Ikusi eguna</string>
 
     <string name="skip_dialog_title">Eguna saltatu</string>
     <string name="skip_justified">Justifikazioarekin</string>
@@ -412,7 +415,15 @@
     <string name="history_day_time">DENBORA</string>
     <string name="history_day_hint">Ukitu ariketa bat zuzentzeko.</string>
     <string name="history_day_empty">Ez dago saio osaturik egun honetan.</string>
-    <string name="history_day_edit_hint">Zuzendu edozein serietako errepikapenak edo pisua.</string>
+    <string name="history_day_edit_hint">Zuzendu edozein serietako errepikapenak, pisua, RIR-a edo mota.</string>
+    <string name="history_set_completed">Eginda</string>
+    <string name="history_set_not_completed">Egin gabe</string>
+    <string name="history_rir_label">RIR</string>
+    <string name="history_edit_reps_title">Errepikapenak</string>
+    <string name="history_edit_weight_title">Pisua (kg)</string>
+    <string name="history_edit_rir_title">RIR</string>
+    <string name="calendar_previous_month">Aurreko hilabetea</string>
+    <string name="calendar_next_month">Hurrengo hilabetea</string>
     <string name="history_repeat_session">Berriro entrenatu</string>
     <string name="home_today_done_subtitle">Gaur eginda · lan ona</string>
     <string name="history_cardio_section">Erregistratutako kardioa</string>

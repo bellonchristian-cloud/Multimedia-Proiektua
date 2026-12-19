@@ -87,6 +87,9 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE localDate = :date AND status = 'COMPLETED' ORDER BY startedAt")
     suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity>
 
+    @Query("SELECT * FROM workout_sessions WHERE status = 'COMPLETED' AND localDate BETWEEN :from AND :to ORDER BY localDate, startedAt")
+    suspend fun getCompletedSessionsBetween(from: LocalDate, to: LocalDate): List<WorkoutSessionEntity>
+
     @Query("SELECT * FROM workout_sessions WHERE status = :status ORDER BY startedAt DESC LIMIT 1")
     suspend fun getLatestSessionWithStatus(status: SessionStatus = SessionStatus.IN_PROGRESS): WorkoutSessionEntity?
 
@@ -196,6 +199,18 @@ interface WorkoutDao {
 
     @Query("SELECT COUNT(*) FROM workout_sessions WHERE status = 'COMPLETED' AND localDate BETWEEN :from AND :to")
     suspend fun countCompletedSessionsBetween(from: LocalDate, to: LocalDate): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+          AND ws.localDate BETWEEN :from AND :to
+        """,
+    )
+    suspend fun countCompletedWorkingSetsBetween(from: LocalDate, to: LocalDate): Int
 
     @Query("SELECT COUNT(*) FROM cardio_logs")
     suspend fun countCardio(): Int

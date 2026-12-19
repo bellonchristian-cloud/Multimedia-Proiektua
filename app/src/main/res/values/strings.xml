@@ -222,6 +222,9 @@
     <string name="home_skip">Saltar</string>
     <string name="home_reschedule">Reprogramar</string>
     <string name="home_cardio_log">Registrar cardio</string>
+    <string name="home_week_title">Esta semana</string>
+    <string name="home_session_summary">%1$d ejercicios · %2$d series</string>
+    <string name="home_view_day">Ver el día</string>
 
     <string name="skip_dialog_title">Saltar día</string>
     <string name="skip_justified">Con justificación</string>
@@ -412,7 +415,15 @@
     <string name="history_day_time">TIEMPO</string>
     <string name="history_day_hint">Toca un ejercicio para corregirlo.</string>
     <string name="history_day_empty">No hay sesiones completadas este día.</string>
-    <string name="history_day_edit_hint">Corrige las repeticiones o el peso de cualquier serie.</string>
+    <string name="history_day_edit_hint">Corrige repeticiones, peso, RIR o tipo de cualquier serie.</string>
+    <string name="history_set_completed">Hecha</string>
+    <string name="history_set_not_completed">Sin hacer</string>
+    <string name="history_rir_label">RIR</string>
+    <string name="history_edit_reps_title">Repeticiones</string>
+    <string name="history_edit_weight_title">Peso (kg)</string>
+    <string name="history_edit_rir_title">RIR</string>
+    <string name="calendar_previous_month">Mes anterior</string>
+    <string name="calendar_next_month">Mes siguiente</string>
     <string name="history_repeat_session">Entrenar otra vez</string>
     <string name="home_today_done_subtitle">Hecha hoy · buen trabajo</string>
     <string name="history_cardio_section">Cardio registrado</string>

@@ -15,15 +15,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,8 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +66,15 @@ private data class HistorySetDraft(
     val reps: Int?,
     val rir: Int?,
     val completed: Boolean,
+    val setType: SetType,
+)
+
+private enum class HistoryEditField { REPS, WEIGHT, RIR }
+
+private data class HistoryValueEdit(
+    val setId: String,
+    val field: HistoryEditField,
+    val initial: String,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -261,15 +277,12 @@ private fun ExerciseHistoryEditSheet(
 ) {
     val colors = LocalExtendedColors.current
     val drafts = remember(exercise.sessionExerciseId) { mutableStateMapOf<String, HistorySetDraft>() }
+    var typeMenuSetId by remember(exercise.sessionExerciseId) { mutableStateOf<String?>(null) }
+    var editTarget by remember(exercise.sessionExerciseId) { mutableStateOf<HistoryValueEdit?>(null) }
     LaunchedEffect(exercise.sets) {
         exercise.sets.forEach { setData ->
             if (setData.set.id !in drafts) {
-                drafts[setData.set.id] = HistorySetDraft(
-                    weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
-                    reps = setData.log?.reps ?: setData.set.repMin,
-                    rir = setData.log?.rir ?: setData.set.targetRir,
-                    completed = setData.log?.completed == true,
-                )
+                drafts[setData.set.id] = defaultHistoryDraft(setData)
             }
         }
     }
@@ -299,85 +312,182 @@ private fun ExerciseHistoryEditSheet(
             )
             Spacer(Modifier.height(12.dp))
             exercise.sets.forEach { setData ->
-                val draft = drafts[setData.set.id] ?: HistorySetDraft(
-                    weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
-                    reps = setData.log?.reps ?: setData.set.repMin,
-                    rir = setData.log?.rir ?: setData.set.targetRir,
-                    completed = setData.log?.completed == true,
-                )
-                Row(
+                val draft = drafts[setData.set.id] ?: defaultHistoryDraft(setData)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.bgRaised2)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "${setData.set.setIndex + 1}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.textPrimary,
-                        modifier = Modifier.width(24.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.workout_col_reps),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textTertiary,
-                        )
-                        HistoryStepStepper(
-                            value = (draft.reps ?: setData.set.repMin).toString(),
-                            onMinus = {
-                                drafts[setData.set.id] = draft.copy(
-                                    reps = ((draft.reps ?: setData.set.repMin) - 1).coerceAtLeast(1),
-                                )
-                                onSetChange()
-                            },
-                            onPlus = {
-                                drafts[setData.set.id] = draft.copy(
-                                    reps = ((draft.reps ?: setData.set.repMin) + 1).coerceAtMost(1000),
-                                )
-                                onSetChange()
-                            },
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1.1f)) {
-                        Text(
-                            stringResource(R.string.workout_col_weight_kg),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textTertiary,
-                        )
-                        HistoryStepStepper(
-                            value = formatWeight(draft.weightKg ?: 0.0),
-                            onMinus = {
-                                drafts[setData.set.id] = draft.copy(
-                                    weightKg = ((draft.weightKg ?: 0.0) - 2.5).coerceAtLeast(0.0),
-                                )
-                                onSetChange()
-                            },
-                            onPlus = {
-                                drafts[setData.set.id] = draft.copy(
-                                    weightKg = (draft.weightKg ?: 0.0) + 2.5,
-                                )
-                                onSetChange()
-                            },
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            drafts.remove(setData.set.id)
-                            onDeleteSet(setData.set.id)
-                        },
-                        modifier = Modifier.size(36.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.common_delete),
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.bgRaised)
+                                    .feedbackClick { typeMenuSetId = setData.set.id }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = (setData.set.setIndex + 1).toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = historySetTypeColor(draft.setType),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(historySetTypeLabel(draft.setType)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = historySetTypeColor(draft.setType),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = typeMenuSetId == setData.set.id,
+                                onDismissRequest = { typeMenuSetId = null },
+                            ) {
+                                SetType.entries.forEach { type ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(historySetTypeLabel(type)),
+                                                color = historySetTypeColor(type),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        },
+                                        onClick = {
+                                            drafts[setData.set.id] = draft.copy(setType = type)
+                                            typeMenuSetId = null
+                                            onSetChange()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(if (draft.completed) colors.sageSoft else colors.mutedFill)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (draft.completed) colors.sage else colors.border,
+                                    shape = RoundedCornerShape(100.dp),
+                                )
+                                .feedbackClick {
+                                    drafts[setData.set.id] = draft.copy(completed = !draft.completed)
+                                    onSetChange()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (draft.completed) R.string.history_set_completed else R.string.history_set_not_completed,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (draft.completed) colors.sage else colors.textTertiary,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                drafts.remove(setData.set.id)
+                                onDeleteSet(setData.set.id)
+                            },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.common_delete),
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            HistoryFieldLabel(stringResource(R.string.workout_col_reps))
+                            HistoryStepStepper(
+                                value = (draft.reps ?: setData.set.repMin).toString(),
+                                onMinus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = ((draft.reps ?: setData.set.repMin) - 1).coerceAtLeast(1),
+                                    )
+                                    onSetChange()
+                                },
+                                onPlus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        reps = ((draft.reps ?: setData.set.repMin) + 1).coerceAtMost(1000),
+                                    )
+                                    onSetChange()
+                                },
+                                onEdit = {
+                                    editTarget = HistoryValueEdit(
+                                        setId = setData.set.id,
+                                        field = HistoryEditField.REPS,
+                                        initial = (draft.reps ?: setData.set.repMin).toString(),
+                                    )
+                                },
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1.1f)) {
+                            HistoryFieldLabel(stringResource(R.string.workout_col_weight_kg))
+                            HistoryStepStepper(
+                                value = formatWeight(draft.weightKg ?: 0.0),
+                                onMinus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        weightKg = ((draft.weightKg ?: 0.0) - 2.5).coerceAtLeast(0.0),
+                                    )
+                                    onSetChange()
+                                },
+                                onPlus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        weightKg = (draft.weightKg ?: 0.0) + 2.5,
+                                    )
+                                    onSetChange()
+                                },
+                                onEdit = {
+                                    editTarget = HistoryValueEdit(
+                                        setId = setData.set.id,
+                                        field = HistoryEditField.WEIGHT,
+                                        initial = formatWeight(draft.weightKg ?: 0.0),
+                                    )
+                                },
+                            )
+                        }
+                        Column(modifier = Modifier.weight(0.85f)) {
+                            HistoryFieldLabel(stringResource(R.string.history_rir_label))
+                            val rir = draft.rir ?: setData.set.targetRir ?: 2
+                            HistoryStepStepper(
+                                value = rir.toString(),
+                                onMinus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        rir = ((draft.rir ?: setData.set.targetRir ?: 2) - 1).coerceAtLeast(0),
+                                    )
+                                    onSetChange()
+                                },
+                                onPlus = {
+                                    drafts[setData.set.id] = draft.copy(
+                                        rir = ((draft.rir ?: setData.set.targetRir ?: 2) + 1).coerceAtMost(10),
+                                    )
+                                    onSetChange()
+                                },
+                                onEdit = {
+                                    editTarget = HistoryValueEdit(
+                                        setId = setData.set.id,
+                                        field = HistoryEditField.RIR,
+                                        initial = rir.toString(),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -403,6 +513,8 @@ private fun ExerciseHistoryEditSheet(
                             reps = draft.reps,
                             rir = draft.rir,
                             completed = draft.completed,
+                            setType = draft.setType,
+                            restSec = setData.set.restSec,
                         )
                     }
                     onSave(edits)
@@ -425,6 +537,133 @@ private fun ExerciseHistoryEditSheet(
             }
         }
     }
+    editTarget?.let { target ->
+        HistoryValueDialog(
+            edit = target,
+            onDismiss = { editTarget = null },
+            onConfirm = { raw ->
+                val current = drafts[target.setId]
+                if (current != null) {
+                    when (target.field) {
+                        HistoryEditField.REPS -> {
+                            val parsed = raw.trim().toIntOrNull()
+                            if (parsed != null) {
+                                drafts[target.setId] = current.copy(reps = parsed.coerceIn(1, 1000))
+                                onSetChange()
+                                editTarget = null
+                            }
+                        }
+                        HistoryEditField.WEIGHT -> {
+                            val parsed = raw.trim().replace(',', '.').toDoubleOrNull()
+                            if (parsed != null) {
+                                drafts[target.setId] = current.copy(weightKg = parsed.coerceAtLeast(0.0))
+                                onSetChange()
+                                editTarget = null
+                            }
+                        }
+                        HistoryEditField.RIR -> {
+                            val parsed = raw.trim().toIntOrNull()
+                            if (parsed != null) {
+                                drafts[target.setId] = current.copy(rir = parsed.coerceIn(0, 10))
+                                onSetChange()
+                                editTarget = null
+                            }
+                        }
+                    }
+                } else {
+                    editTarget = null
+                }
+            },
+        )
+    }
+}
+
+private fun defaultHistoryDraft(setData: SessionSetData): HistorySetDraft = HistorySetDraft(
+    weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
+    reps = setData.log?.reps ?: setData.set.repMin,
+    rir = setData.log?.rir ?: setData.set.targetRir,
+    completed = setData.log?.completed == true,
+    setType = setData.set.setType,
+)
+
+@Composable
+private fun HistoryFieldLabel(label: String) {
+    val colors = LocalExtendedColors.current
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.textTertiary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Spacer(Modifier.height(4.dp))
+}
+
+private fun historySetTypeLabel(type: SetType): Int = when (type) {
+    SetType.EFFECTIVE -> R.string.workout_set_type_effective
+    SetType.WARMUP -> R.string.workout_set_type_warmup
+    SetType.DROP -> R.string.workout_set_type_drop
+    SetType.FAILURE -> R.string.workout_set_type_failure
+    SetType.REST_PAUSE -> R.string.workout_set_type_rest_pause
+    SetType.CLUSTER -> R.string.workout_set_type_cluster
+}
+
+@Composable
+private fun historySetTypeColor(type: SetType): Color {
+    val colors = LocalExtendedColors.current
+    return when (type) {
+        SetType.EFFECTIVE -> colors.textPrimary
+        SetType.WARMUP -> colors.warn
+        SetType.DROP -> colors.info
+        SetType.FAILURE -> colors.danger
+        SetType.REST_PAUSE -> colors.brass
+        SetType.CLUSTER -> colors.sage
+    }
+}
+
+@Composable
+private fun HistoryValueDialog(
+    edit: HistoryValueEdit,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember(edit) { mutableStateOf(edit.initial) }
+    val title = when (edit.field) {
+        HistoryEditField.REPS -> R.string.history_edit_reps_title
+        HistoryEditField.WEIGHT -> R.string.history_edit_weight_title
+        HistoryEditField.RIR -> R.string.history_edit_rir_title
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { input ->
+                    text = if (edit.field == HistoryEditField.WEIGHT) {
+                        input.filter { it.isDigit() || it == '.' || it == ',' }
+                    } else {
+                        input.filter(Char::isDigit)
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (edit.field == HistoryEditField.WEIGHT) KeyboardType.Decimal else KeyboardType.Number,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text) }) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -432,6 +671,7 @@ private fun HistoryStepStepper(
     value: String,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
+    onEdit: (() -> Unit)? = null,
 ) {
     val colors = LocalExtendedColors.current
     Row(
@@ -441,7 +681,7 @@ private fun HistoryStepStepper(
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(28.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(colors.bgRaised)
                 .feedbackClick(onClick = onMinus),
@@ -449,18 +689,26 @@ private fun HistoryStepStepper(
         ) {
             Text("−", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
         }
+        val valueModifier = if (onEdit != null) {
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .feedbackClick(onClick = onEdit)
+        } else {
+            Modifier.weight(1f)
+        }
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            modifier = valueModifier,
             maxLines = 1,
         )
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(28.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(colors.bgRaised)
                 .feedbackClick(onClick = onPlus),

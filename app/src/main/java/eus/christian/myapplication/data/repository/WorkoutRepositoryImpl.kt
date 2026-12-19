@@ -207,6 +207,13 @@ class WorkoutRepositoryImpl @Inject constructor(
     override suspend fun getOccurrencesForPlan(planId: String): List<ScheduledOccurrenceEntity> =
         workoutDao.getOccurrencesForPlan(planId)
 
+    override suspend fun getOccurrencesForPlanBetween(
+        planId: String,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<ScheduledOccurrenceEntity> =
+        workoutDao.getOccurrencesBetween(from, to).filter { it.planId == planId }
+
     override suspend fun startOrResumeSession(occurrenceId: String, today: LocalDate): String? =
         database.withTransaction {
             val occurrence = workoutDao.getOccurrence(occurrenceId) ?: return@withTransaction null

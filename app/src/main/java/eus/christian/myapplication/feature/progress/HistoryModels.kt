@@ -2,6 +2,7 @@ package eus.christian.myapplication.feature.progress
 
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.domain.model.SessionSetData
+import eus.christian.myapplication.domain.model.SetType
 import java.time.LocalDate
 
 data class HistorySetEdit(
@@ -10,6 +11,8 @@ data class HistorySetEdit(
     val reps: Int?,
     val rir: Int?,
     val completed: Boolean,
+    val setType: SetType = SetType.EFFECTIVE,
+    val restSec: Int? = null,
 )
 
 data class DayHistoryExercise(
