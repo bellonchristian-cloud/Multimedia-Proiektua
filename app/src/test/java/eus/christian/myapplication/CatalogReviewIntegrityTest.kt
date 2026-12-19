@@ -43,7 +43,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 14)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 16)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -54,7 +54,7 @@ class CatalogReviewIntegrityTest {
             }
             val muscles = exercise.muscles
             assertTrue("${exercise.id}: sin músculos", muscles.isNotEmpty())
-            assertTrue("${exercise.id}: demasiados músculos (${muscles.size})", muscles.size <= 7)
+            assertTrue("${exercise.id}: demasiados músculos (${muscles.size})", muscles.size <= 8)
             assertEquals(
                 "${exercise.id}: muscleId duplicado",
                 muscles.size,
@@ -87,6 +87,11 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("chest").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps").role)
         assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("rotator-cuff").role)
+        // Ejercicio combinado: elevación frontal + pullover deben incluir ambos motores.
+        val frontRaisePullover = byId.getValue("0040").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("front-deltoid").role)
+        assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("upper-back").role)
+        assertEquals(ExerciseRole.SECONDARY.name, frontRaisePullover.getValue("chest").role)
         val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
         val sideBend = byId.getValue("0407").muscles.associateBy { it.muscleId }

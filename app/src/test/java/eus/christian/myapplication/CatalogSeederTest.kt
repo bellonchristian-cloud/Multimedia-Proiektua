@@ -70,15 +70,16 @@ class CatalogSeederTest {
         val bench = database.exerciseDao().getMuscles("0025").associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY, bench.getValue("chest").role)
         assertEquals(ExerciseRole.SECONDARY, bench.getValue("triceps").role)
-        assertEquals(ExerciseRole.SECONDARY, bench.getValue("deltoids").role)
+        assertEquals(ExerciseRole.SECONDARY, bench.getValue("front-deltoid").role)
 
         val incline = database.exerciseDao().getMuscles("0047").associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY, incline.getValue("upper-chest").role)
         assertEquals(ExerciseRole.SECONDARY, incline.getValue("triceps").role)
-        assertEquals(ExerciseRole.SECONDARY, incline.getValue("deltoids").role)
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("front-deltoid").role)
 
         val closeGrip = database.exerciseDao().getMuscles("0030").associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY, closeGrip.getValue("triceps").role)
-        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("deltoids").role)
+        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("front-deltoid").role)
 
         // Peso muerto: incluye cuádriceps como sinergista y core/antebrazo como estabilizadores.
         val deadlift = database.exerciseDao().getMuscles("0032").associateBy { it.muscleId }
