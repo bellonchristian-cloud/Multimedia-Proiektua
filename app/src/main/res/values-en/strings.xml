@@ -475,6 +475,8 @@
     <string name="recovery_group_neck">Neck</string>
     <string name="recovery_group_expand">Expand group</string>
     <string name="recovery_group_collapse">Collapse group</string>
+    <string name="section_expand">Expand section</string>
+    <string name="section_collapse">Collapse section</string>
     <string name="recovery_all_muscles">All muscles</string>
     <string name="recovery_history_title">Check-in history</string>
     <string name="recovery_history_empty">No check-ins recorded yet.</string>

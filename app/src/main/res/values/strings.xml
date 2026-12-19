@@ -475,6 +475,8 @@
     <string name="recovery_group_neck">Cuello</string>
     <string name="recovery_group_expand">Desplegar grupo</string>
     <string name="recovery_group_collapse">Plegar grupo</string>
+    <string name="section_expand">Desplegar sección</string>
+    <string name="section_collapse">Plegar sección</string>
     <string name="recovery_all_muscles">Todos los músculos</string>
     <string name="recovery_history_title">Historial de check-ins</string>
     <string name="recovery_history_empty">Aún no hay check-ins registrados.</string>

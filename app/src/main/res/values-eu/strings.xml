@@ -475,6 +475,8 @@
     <string name="recovery_group_neck">Lepoa</string>
     <string name="recovery_group_expand">Taldea zabaldu</string>
     <string name="recovery_group_collapse">Taldea tolestu</string>
+    <string name="section_expand">Atala zabaldu</string>
+    <string name="section_collapse">Atala tolestu</string>
     <string name="recovery_all_muscles">Muskulu guztiak</string>
     <string name="recovery_history_title">Check-in-en historia</string>
     <string name="recovery_history_empty">Oraindik ez dago check-in erregistrorik.</string>

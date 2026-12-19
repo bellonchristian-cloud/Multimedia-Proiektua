@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import eus.christian.myapplication.core.designsystem.components.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -264,6 +266,10 @@ fun ProgressDashboard(
     var showTools by remember { mutableStateOf(false) }
     var showSessionsList by remember { mutableStateOf(false) }
     var showPrsList by remember { mutableStateOf(false) }
+    var expandedSections by remember { mutableStateOf(setOf<String>()) }
+    fun toggleSection(id: String) {
+        expandedSections = if (id in expandedSections) expandedSections - id else expandedSections + id
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
@@ -317,11 +323,16 @@ fun ProgressDashboard(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         if (state.muscleVolumes.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.progress_muscle_volume_title))
-            Spacer(Modifier.height(8.dp))
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
+            ProgressSectionHeader(
+                title = stringResource(R.string.progress_muscle_volume_title),
+                expanded = "muscle_volume" in expandedSections,
+                onToggle = { toggleSection("muscle_volume") },
+            )
+            if ("muscle_volume" in expandedSections) {
+                Spacer(Modifier.height(6.dp))
+                EmberCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Text(
                         text = stringResource(R.string.progress_muscle_volume_hint),
@@ -352,13 +363,19 @@ fun ProgressDashboard(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(10.dp))
         }
 
         if (state.effectiveSets.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.progress_effective_sets_title))
-            Spacer(Modifier.height(8.dp))
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
+            ProgressSectionHeader(
+                title = stringResource(R.string.progress_effective_sets_title),
+                expanded = "effective_sets" in expandedSections,
+                onToggle = { toggleSection("effective_sets") },
+            )
+            if ("effective_sets" in expandedSections) {
+                Spacer(Modifier.height(6.dp))
+                EmberCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     Text(
                         text = stringResource(R.string.progress_effective_sets_hint),
@@ -402,12 +419,18 @@ fun ProgressDashboard(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(10.dp))
         }
 
-        SectionLabel(stringResource(R.string.prs_title))
-        Spacer(Modifier.height(8.dp))
-        EmberCard(modifier = Modifier.fillMaxWidth()) {
+        ProgressSectionHeader(
+            title = stringResource(R.string.prs_title),
+            expanded = "prs" in expandedSections,
+            onToggle = { toggleSection("prs") },
+        )
+        if ("prs" in expandedSections) {
+            Spacer(Modifier.height(6.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 if (state.prs.isEmpty()) {
                     Text(
@@ -440,12 +463,18 @@ fun ProgressDashboard(
                     }
                 }
             }
+            }
         }
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(16.dp))
-        SectionLabel(stringResource(R.string.strength_title))
-        Spacer(Modifier.height(8.dp))
-        EmberCard(modifier = Modifier.fillMaxWidth()) {
+        ProgressSectionHeader(
+            title = stringResource(R.string.strength_title),
+            expanded = "strength" in expandedSections,
+            onToggle = { toggleSection("strength") },
+        )
+        if ("strength" in expandedSections) {
+            Spacer(Modifier.height(6.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 if (!state.hasProfile) {
                     Text(
@@ -476,12 +505,18 @@ fun ProgressDashboard(
                     }
                 }
             }
+            }
         }
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(16.dp))
-        SectionLabel(stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}")
-        Spacer(Modifier.height(8.dp))
-        EmberCard(modifier = Modifier.fillMaxWidth()) {
+        ProgressSectionHeader(
+            title = stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}",
+            expanded = "achievements" in expandedSections,
+            onToggle = { toggleSection("achievements") },
+        )
+        if ("achievements" in expandedSections) {
+            Spacer(Modifier.height(6.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AchievementEngine.allIds.forEach { id ->
                     val unlocked = id in state.unlockedAchievements
@@ -496,11 +531,17 @@ fun ProgressDashboard(
                     )
                 }
             }
+            }
         }
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(18.dp))
-        SectionLabel(stringResource(R.string.history_cardio_section))
-        Spacer(Modifier.height(8.dp))
+        ProgressSectionHeader(
+            title = stringResource(R.string.history_cardio_section),
+            expanded = "cardio" in expandedSections,
+            onToggle = { toggleSection("cardio") },
+        )
+        if ("cardio" in expandedSections) {
+        Spacer(Modifier.height(6.dp))
         if (state.cardioLogs.isEmpty()) {
             EmberCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -531,6 +572,7 @@ fun ProgressDashboard(
                     }
                 }
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -587,6 +629,40 @@ fun ProgressDashboard(
         viewModel = viewModel,
         onOpenWorkout = onOpenWorkout,
     )
+}
+
+@Composable
+private fun ProgressSectionHeader(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    EmberCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onToggle,
+        padding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = stringResource(
+                    if (expanded) R.string.section_collapse else R.string.section_expand,
+                ),
+                tint = colors.textSecondary,
+            )
+        }
+    }
 }
 
 @Composable
