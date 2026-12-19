@@ -64,6 +64,9 @@ class AppPreferences @Inject constructor(
         val WORKOUT_SET_REPS = intPreferencesKey("workout_set_reps")
         val WORKOUT_SESSION_EXERCISE_ID = stringPreferencesKey("workout_session_exercise_id")
         val WORKOUT_ACTIVE_SET_ID = stringPreferencesKey("workout_active_set_id")
+        val WORKOUT_EXERCISE_SEGMENTS = stringPreferencesKey("workout_exercise_segments")
+        val WORKOUT_EXERCISE_DONE = stringPreferencesKey("workout_exercise_done")
+        val WORKOUT_PROGRESS_SETS = intPreferencesKey("workout_progress_sets")
         val ACTIVE_REST_TOTAL_SEC = intPreferencesKey("active_rest_total_sec")
         val ACTIVE_REST_PAUSED = booleanPreferencesKey("active_rest_paused")
         val ACTIVE_REST_REMAINING_MS = longPreferencesKey("active_rest_remaining_ms")
@@ -261,6 +264,9 @@ class AppPreferences @Inject constructor(
         reps: Int?,
         sessionExerciseId: String? = null,
         activeSetId: String? = null,
+        exerciseSegments: List<Int>? = null,
+        exerciseDone: List<Boolean>? = null,
+        progressSets: Int = 0,
     ) {
         context.dataStore.edit { prefs ->
             val previousSession = prefs[Keys.WORKOUT_SESSION_ID]
@@ -281,6 +287,9 @@ class AppPreferences @Inject constructor(
             if (reps != null) prefs[Keys.WORKOUT_SET_REPS] = reps else prefs.remove(Keys.WORKOUT_SET_REPS)
             if (sessionExerciseId != null) prefs[Keys.WORKOUT_SESSION_EXERCISE_ID] = sessionExerciseId else prefs.remove(Keys.WORKOUT_SESSION_EXERCISE_ID)
             if (activeSetId != null) prefs[Keys.WORKOUT_ACTIVE_SET_ID] = activeSetId else prefs.remove(Keys.WORKOUT_ACTIVE_SET_ID)
+            if (exerciseSegments != null) prefs[Keys.WORKOUT_EXERCISE_SEGMENTS] = exerciseSegments.joinToString(",") else prefs.remove(Keys.WORKOUT_EXERCISE_SEGMENTS)
+            if (exerciseDone != null) prefs[Keys.WORKOUT_EXERCISE_DONE] = exerciseDone.joinToString(",") { if (it) "1" else "0" } else prefs.remove(Keys.WORKOUT_EXERCISE_DONE)
+            prefs[Keys.WORKOUT_PROGRESS_SETS] = progressSets
         }
     }
 
@@ -299,6 +308,9 @@ class AppPreferences @Inject constructor(
             prefs.remove(Keys.WORKOUT_SET_REPS)
             prefs.remove(Keys.WORKOUT_SESSION_EXERCISE_ID)
             prefs.remove(Keys.WORKOUT_ACTIVE_SET_ID)
+            prefs.remove(Keys.WORKOUT_EXERCISE_SEGMENTS)
+            prefs.remove(Keys.WORKOUT_EXERCISE_DONE)
+            prefs.remove(Keys.WORKOUT_PROGRESS_SETS)
             clearRestKeys(prefs)
             clearPauseKeys(prefs)
         }
@@ -319,6 +331,9 @@ class AppPreferences @Inject constructor(
             reps = prefs[Keys.WORKOUT_SET_REPS],
             sessionExerciseId = prefs[Keys.WORKOUT_SESSION_EXERCISE_ID],
             activeSetId = prefs[Keys.WORKOUT_ACTIVE_SET_ID],
+            exerciseSegmentsCsv = prefs[Keys.WORKOUT_EXERCISE_SEGMENTS] ?: "",
+            exerciseDoneCsv = prefs[Keys.WORKOUT_EXERCISE_DONE] ?: "",
+            progressSets = prefs[Keys.WORKOUT_PROGRESS_SETS] ?: 0,
             restSessionId = prefs[Keys.ACTIVE_REST_SESSION],
             restEndMs = prefs[Keys.ACTIVE_REST_END],
             restPaused = prefs[Keys.ACTIVE_REST_PAUSED] ?: false,
@@ -458,6 +473,9 @@ data class WorkoutTimerSnapshot(
     val reps: Int? = null,
     val sessionExerciseId: String? = null,
     val activeSetId: String? = null,
+    val exerciseSegmentsCsv: String = "",
+    val exerciseDoneCsv: String = "",
+    val progressSets: Int = 0,
     val restSessionId: String? = null,
     val restEndMs: Long? = null,
     val restPaused: Boolean = false,

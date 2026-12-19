@@ -1,17 +1,25 @@
 package eus.christian.myapplication.service
 
 import android.Manifest
+import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -53,6 +61,7 @@ class WorkoutTimerService : Service() {
     private var observeJob: Job? = null
     private var foregroundStarted = false
     private var expiredRestSinceMs: Long? = null
+    private var badgeTypeface: Typeface? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -186,6 +195,14 @@ class WorkoutTimerService : Service() {
                 reps = activeSet?.let { it.log?.reps ?: it.set.repMax },
                 sessionExerciseId = chosen.exercise.id,
                 activeSetId = activeSet?.set?.id,
+                exerciseSegments = updated.exercises.map { it.sets.size },
+                exerciseDone = updated.exercises.map { ex -> ex.sets.isNotEmpty() && ex.sets.all { it.log?.completed == true } },
+                progressSets = run {
+                    val previous = updated.exercises.take(chosenIndex.coerceAtLeast(0)).sumOf { it.sets.size }
+                    val sets = chosen.sets
+                    val pendingIndex = sets.indexOfFirst { it.log?.completed != true }
+                    previous + if (pendingIndex >= 0) pendingIndex else sets.size
+                },
             )
         }
         val restSec = setData.set.restSec ?: exerciseData.exercise.restSec
@@ -255,6 +272,9 @@ class WorkoutTimerService : Service() {
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        if (Build.VERSION.SDK_INT >= 36) {
+            return buildProgressNotification(snapshot, nowMs, themeMode, openApp)
+        }
         val resting = snapshot.isResting
         val remainingMs = snapshot.restRemainingMsAt(nowMs)
         val setNumber = (if (resting) snapshot.restSetNumber else snapshot.setNumber).coerceAtLeast(1)
@@ -379,6 +399,158 @@ class WorkoutTimerService : Service() {
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+
+    private fun parseSegments(snapshot: WorkoutTimerSnapshot): List<Int> {
+        val parsed = snapshot.exerciseSegmentsCsv.split(',')
+            .mapNotNull { it.trim().toIntOrNull() }
+            .filter { it > 0 }
+        return parsed.ifEmpty {
+            val total = snapshot.exerciseTotal.coerceAtLeast(1)
+            List(total) { 1 }
+        }
+    }
+
+    private fun parseDone(csv: String): List<Boolean> =
+        csv.split(',').map { it.trim() == "1" }
+
+    @RequiresApi(36)
+    private fun buildProgressNotification(
+        snapshot: WorkoutTimerSnapshot,
+        nowMs: Long,
+        themeMode: ThemeMode,
+        openApp: PendingIntent,
+    ): Notification {
+        val palette = notificationStyle(themeMode)
+        val resting = snapshot.isResting
+        val paused = snapshot.sessionPaused
+        val remainingMs = snapshot.restRemainingMsAt(nowMs)
+        val setNumber = (if (resting) snapshot.restSetNumber else snapshot.setNumber).coerceAtLeast(1)
+        val setTotal = if (resting) snapshot.restSetTotal else snapshot.setTotal
+        val setReps = if (resting) snapshot.restReps else snapshot.reps
+        val setWeight = if (resting) snapshot.restWeightKg else snapshot.weightKg
+        val accent = if (paused) palette.pausedColor else palette.activeColor
+        val detail = if (paused) {
+            getString(R.string.workout_notification_paused)
+        } else {
+            buildList {
+                if (setTotal > 0) add(getString(R.string.workout_notification_set_progress, setNumber, setTotal))
+                if (setReps != null) {
+                    val weightText = setWeight?.let { " × ${formatWeight(it)} kg" } ?: ""
+                    add("$setReps$weightText")
+                }
+            }.joinToString(" · ")
+        }
+        val contentText = if (resting && !paused) {
+            getString(R.string.workout_notification_resting) + (if (detail.isBlank()) "" else " · $detail")
+        } else {
+            detail
+        }
+        val timerText = if (resting) formatDuration(remainingMs) else formatElapsed(snapshot.elapsedMsAt(nowMs))
+        val builder = Notification.Builder(this, NotificationChannels.WORKOUT_TIMER)
+            .setSmallIcon(R.drawable.ic_stat_workout_runner)
+            .setSubText(if (snapshot.exerciseTotal > 0) "${snapshot.exerciseIndex}/${snapshot.exerciseTotal}" else null)
+            .setColor(accent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_WORKOUT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(openApp)
+        val exerciseName = snapshot.exerciseName.ifBlank { snapshot.sessionName }
+        builder.setContentTitle(exerciseName)
+        builder.setContentText(contentText)
+        builder.setShowWhen(false)
+        val badgeFill = if (paused) palette.pausedColor else palette.activeColor
+        builder.setLargeIcon(timerBadgeIcon(timerText, badgeFill, palette.timerTextColor))
+        val actions = buildList {
+            if (paused) {
+                add("▶  " + getString(R.string.workout_notification_resume) to ACTION_TOGGLE_PAUSE)
+            } else {
+                if (resting) {
+                    add("+15 s" to ACTION_ADJUST_REST)
+                    add(getString(R.string.workout_notification_skip_rest) + "  ›" to ACTION_SKIP_REST)
+                } else if (setTotal > 0 && snapshot.setsCompleted < setTotal) {
+                    add(getString(R.string.workout_notification_complete_set) to ACTION_COMPLETE_SET)
+                }
+                add("❚❚  " + getString(R.string.workout_notification_pause) to ACTION_TOGGLE_PAUSE)
+            }
+        }
+        actions.forEachIndexed { index, (label, action) ->
+            builder.addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_stat_workout_runner),
+                    label,
+                    serviceAction(action, 10 + index),
+                ).build(),
+            )
+        }
+        val progressStyle = Notification.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgressTrackerIcon(Icon.createWithResource(this, R.drawable.ic_live_tracker))
+        val segments = parseSegments(snapshot)
+        val doneFlags = parseDone(snapshot.exerciseDoneCsv)
+        val validSegments = segments.withIndex().filter { it.value > 0 }
+        if (validSegments.isNotEmpty()) {
+            progressStyle.setProgressSegments(
+                validSegments.map { (index, value) ->
+                    val finished = doneFlags.getOrElse(index) { false } && !paused
+                    Notification.ProgressStyle.Segment(value).setColor(
+                        if (finished) palette.restingColor else accent,
+                    )
+                },
+            )
+            val max = validSegments.sumOf { it.value }
+            progressStyle.setProgress(snapshot.progressSets.coerceIn(0, max))
+        }
+        builder.setStyle(progressStyle)
+        builder.extras.putBoolean("android.requestPromotedOngoing", true)
+        val shortText = when {
+            paused -> "❚❚"
+            resting -> timerText
+            setTotal > 0 -> "$setNumber/$setTotal"
+            else -> null
+        }
+        if (shortText != null) {
+            builder.setShortCriticalText(shortText)
+        }
+        return builder.build()
+    }
+
+    private fun timerBadgeIcon(text: String, fill: Int, ink: Int): Icon {
+        val width = 320
+        val height = 180
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val inset = 8f
+        val radius = (height - inset * 2) / 2f
+        paint.color = fill
+        canvas.drawRoundRect(RectF(inset, inset, width - inset, height - inset), radius, radius, paint)
+        paint.color = ink
+        paint.typeface = badgeTypeface ?: runCatching {
+            val font = resources.getFont(R.font.nunito_variable)
+            Typeface.create(font, Typeface.BOLD)
+        }.getOrNull().also { badgeTypeface = it } ?: Typeface.DEFAULT_BOLD
+        paint.textSize = height * 0.56f
+        val digitWidth = (0..9).maxOf { paint.measureText(it.toString()) }
+        fun charWidth(ch: Char): Float = if (ch.isDigit()) digitWidth else paint.measureText(ch.toString())
+        var totalWidth = text.sumOf { charWidth(it).toDouble() }.toFloat()
+        val room = (width - inset * 2) * 0.8f
+        if (totalWidth > room && totalWidth > 0f) {
+            val k = room / totalWidth
+            paint.textSize *= k
+            totalWidth *= k
+        }
+        val metrics = paint.fontMetrics
+        val y = height / 2f - (metrics.ascent + metrics.descent) / 2f
+        var x = (width - totalWidth) / 2f
+        paint.textAlign = Paint.Align.CENTER
+        for (ch in text) {
+            val w = if (ch.isDigit()) digitWidth else paint.measureText(ch.toString())
+            canvas.drawText(ch.toString(), x + w / 2f, y, paint)
+            x += w
+        }
+        return Icon.createWithBitmap(bitmap)
     }
 
     private fun stopServiceWork() {

@@ -397,7 +397,7 @@
     <string name="workout_notification_adjust_rest">+15 s</string>
     <string name="workout_notification_skip_rest">Atsedena saltatu</string>
     <string name="workout_notification_pause">Pausatu</string>
-    <string name="workout_notification_complete_set">✓ Serie eginda</string>
+    <string name="workout_notification_complete_set">✓  Serie eginda</string>
     <string name="workout_notification_progress_compact">Ariketa %1$d/%2$d · Serie %3$d/%4$d</string>
     <string name="workout_notification_resume">Berrekin</string>
     <string name="workout_notification_set_progress">%1$d/%2$d serie</string>

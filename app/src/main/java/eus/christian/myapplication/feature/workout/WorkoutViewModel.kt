@@ -194,6 +194,14 @@ class WorkoutViewModel @Inject constructor(
             reps = activeSet?.let { it.log?.reps ?: it.set.repMax },
             sessionExerciseId = selected?.exercise?.id,
             activeSetId = activeSet?.set?.id,
+            exerciseSegments = exercises.map { it.sets.size },
+            exerciseDone = exercises.map { ex -> ex.sets.isNotEmpty() && ex.sets.all { it.log?.completed == true } },
+            progressSets = run {
+                val previous = exercises.take(selectedIndex.coerceAtLeast(0)).sumOf { it.sets.size }
+                val sets = selected?.sets.orEmpty()
+                val pendingIndex = sets.indexOfFirst { it.log?.completed != true }
+                previous + if (pendingIndex >= 0) pendingIndex else sets.size
+            },
         )
     }
 

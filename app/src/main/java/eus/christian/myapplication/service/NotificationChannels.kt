@@ -1,5 +1,6 @@
 package eus.christian.myapplication.service
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -29,6 +30,9 @@ object NotificationChannels {
             NotificationChannel(WORKOUT_TIMER, context.getString(R.string.channel_timer_name), default).apply {
                 description = context.getString(R.string.channel_timer_description)
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
         manager.createNotificationChannel(
