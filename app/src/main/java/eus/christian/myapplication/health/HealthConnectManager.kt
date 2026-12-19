@@ -1,6 +1,7 @@
 package eus.christian.myapplication.health
 
 import android.content.Context
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.MenstruationPeriodRecord
@@ -45,24 +46,19 @@ class HealthConnectManager @Inject constructor(
         client.permissionController.getGrantedPermissions().containsAll(stepsPermissions)
     }.getOrDefault(false)
 
-    suspend fun readDailySteps(from: LocalDate, to: LocalDate): Map<LocalDate, Int>? = runCatching {
-        if (!isAvailable() || to.isBefore(from)) return@runCatching null
-        val zone = ZoneId.systemDefault()
-        val start = from.atStartOfDay(zone).toInstant()
-        val end = to.plusDays(1).atStartOfDay(zone).toInstant()
-        val client = HealthConnectClient.getOrCreate(context)
-        val rows = client.aggregateGroupByPeriod(
-            AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(start, end),
-                timeRangeSlicer = Period.ofDays(1),
-            ),
-        )
-        rows.associate { row ->
-            val steps = row.result.get(StepsRecord.COUNT_TOTAL)?.toInt() ?: 0
-            row.startTime.atZone(zone).toLocalDate() to steps
-        }
-    }.getOrNull()
+    suspend fun readDailySteps(from: LocalDate, to: LocalDate): Map<LocalDate, Int>? {
+        if (!isAvailable() || to.isBefore(from)) return null
+        return runCatching {
+            val client = HealthConnectClient.getOrCreate(context)
+            val rows = client.aggregateGroupByPeriod(stepsAggregateRequest(from, to))
+            rows.associate { row ->
+                val steps = row.result.get(StepsRecord.COUNT_TOTAL)?.toInt() ?: 0
+                row.startTime.toLocalDate() to steps
+            }
+        }.onFailure { error ->
+            Log.w(TAG, "No se pudieron leer los pasos de Health Connect", error)
+        }.getOrNull()
+    }
 
     suspend fun readPeriodStarts(now: Instant = Instant.now()): List<LocalDate> = runCatching {
         val client = HealthConnectClient.getOrCreate(context)
@@ -81,4 +77,22 @@ class HealthConnectManager @Inject constructor(
             .distinct()
             .sortedDescending()
     }.getOrDefault(emptyList())
+
+    companion object {
+        private const val TAG = "HealthConnectManager"
+    }
 }
+
+/**
+ * `AggregateGroupByPeriodRequest` requiere un rango en hora local (`LocalDateTime`);
+ * usar `Instant` en `TimeRangeFilter` lanza `IllegalArgumentException` en su constructor.
+ */
+internal fun stepsAggregateRequest(from: LocalDate, to: LocalDate): AggregateGroupByPeriodRequest =
+    AggregateGroupByPeriodRequest(
+        metrics = setOf(StepsRecord.COUNT_TOTAL),
+        timeRangeFilter = TimeRangeFilter.between(
+            from.atStartOfDay(),
+            to.plusDays(1).atStartOfDay(),
+        ),
+        timeRangeSlicer = Period.ofDays(1),
+    )
