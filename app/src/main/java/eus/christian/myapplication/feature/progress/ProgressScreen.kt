@@ -115,27 +115,15 @@ fun ProgressScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProgressDashboard(
-    viewModel: ProgressViewModel = hiltViewModel(),
-    onOpenWorkout: () -> Unit = {},
-    onOpenPlans: () -> Unit = {},
+fun StepsSection(
+    state: ProgressUiState,
+    viewModel: ProgressViewModel,
 ) {
     val colors = LocalExtendedColors.current
-    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val lang = contentLanguage(configuration.locales[0].language)
-    val locale = Locale.forLanguageTag(lang)
-    var showCalculator by remember { mutableStateOf(false) }
-    var showProfile by remember { mutableStateOf(false) }
-    var showTools by remember { mutableStateOf(false) }
     var showStepGoals by remember { mutableStateOf(false) }
     var stepPermissionError by remember { mutableStateOf(false) }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
@@ -148,6 +136,97 @@ fun ProgressDashboard(
             stepPermissionError = true
         }
     }
+    val today = state.today
+    val todaySteps = state.stepDays.firstOrNull { it.localDate == today }?.steps ?: 0
+    val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val weekSteps = state.stepDays
+        .filter { !it.localDate.isBefore(weekStart) && !it.localDate.isAfter(today) }
+        .sumOf { it.steps }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionLabel(stringResource(R.string.steps_title))
+        Spacer(Modifier.height(8.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard(
+                        label = stringResource(R.string.steps_today_label),
+                        value = todaySteps.toString(),
+                        supporting = stringResource(R.string.steps_goal_supporting, state.stepDailyGoal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        label = stringResource(R.string.steps_week_label),
+                        value = weekSteps.toString(),
+                        supporting = stringResource(R.string.steps_goal_supporting, state.stepWeeklyGoal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { showStepGoals = true }) {
+                    Text(stringResource(R.string.steps_edit_goals))
+                }
+                Spacer(Modifier.height(4.dp))
+                if (state.stepsTrackingEnabled) {
+                    PillButton(
+                        text = stringResource(R.string.steps_disable),
+                        onClick = { viewModel.stopStepsTracking() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    PillButton(
+                        text = stringResource(R.string.steps_enable),
+                        onClick = {
+                            val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            permissionLauncher.launch(permissions.toTypedArray())
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (stepPermissionError) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.steps_permission_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.danger,
+                    )
+                }
+            }
+        }
+    }
+    if (showStepGoals) {
+        StepGoalsDialog(
+            initialDaily = state.stepDailyGoal,
+            initialWeekly = state.stepWeeklyGoal,
+            onDismiss = { showStepGoals = false },
+            onSave = { daily, weekly ->
+                viewModel.setStepGoals(daily, weekly)
+                showStepGoals = false
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProgressDashboard(
+    viewModel: ProgressViewModel = hiltViewModel(),
+    onOpenWorkout: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
+) {
+    val colors = LocalExtendedColors.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val configuration = LocalConfiguration.current
+    val lang = contentLanguage(configuration.locales[0].language)
+    val locale = Locale.forLanguageTag(lang)
+    var showCalculator by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    var showTools by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -197,14 +276,6 @@ fun ProgressDashboard(
         }
 
         Spacer(Modifier.height(16.dp))
-        ConsistencyCard(
-            state = state,
-            locale = locale,
-            onDayClick = viewModel::openHistoryDay,
-            onShiftMonth = viewModel::shiftCalendarMonth,
-        )
-        Spacer(Modifier.height(16.dp))
-
         if (state.muscleVolumes.isNotEmpty()) {
             SectionLabel(stringResource(R.string.progress_muscle_volume_title))
             Spacer(Modifier.height(8.dp))
@@ -366,64 +437,6 @@ fun ProgressDashboard(
         }
 
         Spacer(Modifier.height(16.dp))
-        SectionLabel(stringResource(R.string.steps_title))
-        Spacer(Modifier.height(8.dp))
-        val today = LocalDate.now()
-        val todaySteps = state.stepDays.firstOrNull { it.localDate == today }?.steps ?: 0
-        val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val weekSteps = state.stepDays.filter { !it.localDate.isBefore(weekStart) && !it.localDate.isAfter(today) }.sumOf { it.steps }
-        EmberCard(modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricCard(
-                        label = stringResource(R.string.steps_today_label),
-                        value = todaySteps.toString(),
-                        supporting = stringResource(R.string.steps_goal_supporting, state.stepDailyGoal),
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricCard(
-                        label = stringResource(R.string.steps_week_label),
-                        value = weekSteps.toString(),
-                        supporting = stringResource(R.string.steps_goal_supporting, state.stepWeeklyGoal),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { showStepGoals = true }) {
-                    Text(stringResource(R.string.steps_edit_goals))
-                }
-                Spacer(Modifier.height(4.dp))
-                if (state.stepsTrackingEnabled) {
-                    PillButton(
-                        text = stringResource(R.string.steps_disable),
-                        onClick = { viewModel.stopStepsTracking() },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    PillButton(
-                        text = stringResource(R.string.steps_enable),
-                        onClick = {
-                            val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                            permissionLauncher.launch(permissions.toTypedArray())
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (stepPermissionError) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.steps_permission_error),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.danger,
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
         SectionLabel(stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}")
         Spacer(Modifier.height(8.dp))
         EmberCard(modifier = Modifier.fillMaxWidth()) {
@@ -508,17 +521,6 @@ fun ProgressDashboard(
             },
         )
     }
-    if (showStepGoals) {
-        StepGoalsDialog(
-            initialDaily = state.stepDailyGoal,
-            initialWeekly = state.stepWeeklyGoal,
-            onDismiss = { showStepGoals = false },
-            onSave = { daily, weekly ->
-                viewModel.setStepGoals(daily, weekly)
-                showStepGoals = false
-            },
-        )
-    }
     HistoryDayHost(
         state = state,
         locale = locale,
@@ -574,7 +576,7 @@ private fun cyclePhaseLabel(phase: CyclePhase?): Int = when (phase) {
 }
 
 @Composable
-private fun ConsistencyCard(
+fun ConsistencyCard(
     state: ProgressUiState,
     locale: Locale,
     onDayClick: (LocalDate) -> Unit,

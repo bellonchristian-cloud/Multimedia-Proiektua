@@ -56,8 +56,10 @@ import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
+import eus.christian.myapplication.feature.progress.ConsistencyCard
 import eus.christian.myapplication.feature.progress.HistoryDayHost
 import eus.christian.myapplication.feature.progress.ProgressViewModel
+import eus.christian.myapplication.feature.progress.StepsSection
 import eus.christian.myapplication.feature.workout.CardioLogDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -161,6 +163,18 @@ fun HomeScreen(
             }
         }
 
+        Spacer(Modifier.height(16.dp))
+        StepsSection(
+            state = progressState,
+            viewModel = progressViewModel,
+        )
+        Spacer(Modifier.height(16.dp))
+        ConsistencyCard(
+            state = progressState,
+            locale = locale,
+            onDayClick = progressViewModel::openHistoryDay,
+            onShiftMonth = progressViewModel::shiftCalendarMonth,
+        )
         Spacer(Modifier.height(16.dp))
     }
 
