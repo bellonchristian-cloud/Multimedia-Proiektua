@@ -33,7 +33,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:ellipsize="end"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
@@ -54,16 +54,16 @@
             android:id="@+id/notif_timer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="10dp"
             android:background="@drawable/bg_notification_badge_dark"
             android:gravity="center"
-            android:minWidth="96dp"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp"
+            android:minWidth="88dp"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
             android:textColor="#0A0A0A"
-            android:textSize="32sp"
+            android:textSize="30sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -73,61 +73,115 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:orientation="horizontal">
-                <ImageView
-                    android:id="@+id/notif_segment_0"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_1"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_2"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_3"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_4"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_5"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_6"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
-                <ImageView
-                    android:id="@+id/notif_segment_7"
-                    android:layout_width="0dp"
-                    android:layout_height="5dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="0dp"
-                    android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_0"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_1"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_2"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_3"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_4"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_5"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_6"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+            <ImageView
+                android:id="@+id/notif_segment_7"
+                android:layout_width="0dp"
+                android:layout_height="5dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="0dp"
+                android:background="@drawable/bg_notification_segment_off_dark" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/notif_actions_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/notif_action_adjust"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/notif_action_sep1"
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:background="#3E3E3E" />
+
+        <TextView
+            android:id="@+id/notif_action_skip"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1.4"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/notif_action_sep2"
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:background="#3E3E3E" />
+
+        <TextView
+            android:id="@+id/notif_action_pause"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1.2"
+            android:gravity="center"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

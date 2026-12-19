@@ -234,8 +234,42 @@ class WorkoutTimerService : Service() {
             resting -> style.restingColor
             else -> style.activeColor
         }
-        val contentViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
+        val progressSegments = 8
+        val completedSets = if (setTotal > 0) snapshot.setsCompleted.coerceIn(0, setTotal) else 0
+        val filledSegments = if (setTotal > 0) {
+            ((completedSets.toFloat() / setTotal.toFloat()) * progressSegments).roundToInt()
+                .coerceIn(0, progressSegments)
+        } else {
+            0
+        }
+        val collapsedViews = RemoteViews(packageName, R.layout.notification_workout_timer_collapsed).apply {
+            setInt(R.id.notif_collapsed_root, "setBackgroundResource", style.cardRes)
+            setOnClickPendingIntent(R.id.notif_collapsed_root, openApp)
+            setTextViewText(R.id.notif_collapsed_title, title)
+            setTextViewText(R.id.notif_collapsed_exercise, exerciseName.ifBlank { snapshot.sessionName })
+            setTextViewText(R.id.notif_collapsed_timer, timerText)
+            setTextColor(R.id.notif_collapsed_title, style.secondaryColor)
+            setTextColor(R.id.notif_collapsed_exercise, style.primaryColor)
+            setTextColor(R.id.notif_collapsed_timer, style.timerTextColor)
+            setInt(R.id.notif_collapsed_timer, "setBackgroundResource", style.badgeRes)
+            if (setTotal > 0) {
+                setViewVisibility(R.id.notif_collapsed_progress_row, View.VISIBLE)
+                val segmentIds = intArrayOf(
+                    R.id.notif_collapsed_segment_0, R.id.notif_collapsed_segment_1,
+                    R.id.notif_collapsed_segment_2, R.id.notif_collapsed_segment_3,
+                    R.id.notif_collapsed_segment_4, R.id.notif_collapsed_segment_5,
+                    R.id.notif_collapsed_segment_6, R.id.notif_collapsed_segment_7,
+                )
+                segmentIds.forEachIndexed { index, id ->
+                    setInt(id, "setBackgroundResource", if (index < filledSegments) style.segmentOnRes else style.segmentOffRes)
+                }
+            } else {
+                setViewVisibility(R.id.notif_collapsed_progress_row, View.GONE)
+            }
+        }
+        val expandedViews = RemoteViews(packageName, R.layout.notification_workout_timer).apply {
             setInt(R.id.notif_root, "setBackgroundResource", style.cardRes)
+            setOnClickPendingIntent(R.id.notif_root, openApp)
             setTextViewText(R.id.notif_title, title)
             setTextViewText(R.id.notif_exercise, exerciseName.ifBlank { snapshot.sessionName })
             setTextViewText(R.id.notif_status, statusLine)
@@ -245,29 +279,53 @@ class WorkoutTimerService : Service() {
             setTextColor(R.id.notif_status, statusColor)
             setTextColor(R.id.notif_timer, style.timerTextColor)
             setInt(R.id.notif_timer, "setBackgroundResource", style.badgeRes)
+            setInt(R.id.notif_action_sep1, "setBackgroundColor", style.dividerColor)
+            setInt(R.id.notif_action_sep2, "setBackgroundColor", style.dividerColor)
             if (setTotal > 0) {
                 setViewVisibility(R.id.notif_progress_row, View.VISIBLE)
                 val segmentIds = intArrayOf(
                     R.id.notif_segment_0, R.id.notif_segment_1, R.id.notif_segment_2, R.id.notif_segment_3,
                     R.id.notif_segment_4, R.id.notif_segment_5, R.id.notif_segment_6, R.id.notif_segment_7,
                 )
-                val completed = snapshot.setsCompleted.coerceIn(0, setTotal)
-                val filled = ((completed.toFloat() / setTotal.toFloat()) * segmentIds.size).roundToInt()
-                    .coerceIn(0, segmentIds.size)
                 segmentIds.forEachIndexed { index, id ->
-                    setInt(id, "setBackgroundResource", if (index < filled) style.segmentOnRes else style.segmentOffRes)
+                    setInt(id, "setBackgroundResource", if (index < filledSegments) style.segmentOnRes else style.segmentOffRes)
                 }
             } else {
                 setViewVisibility(R.id.notif_progress_row, View.GONE)
             }
+            if (resting) {
+                setViewVisibility(R.id.notif_action_adjust, View.VISIBLE)
+                setViewVisibility(R.id.notif_action_skip, View.VISIBLE)
+                setViewVisibility(R.id.notif_action_sep1, View.VISIBLE)
+                setViewVisibility(R.id.notif_action_sep2, View.VISIBLE)
+                setTextViewText(R.id.notif_action_adjust, getString(R.string.workout_notification_adjust_rest))
+                setTextViewText(R.id.notif_action_skip, getString(R.string.workout_notification_skip_rest))
+                setOnClickPendingIntent(R.id.notif_action_adjust, serviceAction(ACTION_ADJUST_REST, 10))
+                setOnClickPendingIntent(R.id.notif_action_skip, serviceAction(ACTION_SKIP_REST, 11))
+            } else {
+                setViewVisibility(R.id.notif_action_adjust, View.GONE)
+                setViewVisibility(R.id.notif_action_skip, View.GONE)
+                setViewVisibility(R.id.notif_action_sep1, View.GONE)
+                setViewVisibility(R.id.notif_action_sep2, View.GONE)
+            }
+            setTextColor(R.id.notif_action_adjust, style.primaryColor)
+            setTextColor(R.id.notif_action_skip, style.primaryColor)
+            setTextColor(R.id.notif_action_pause, style.primaryColor)
+            setTextViewText(
+                R.id.notif_action_pause,
+                getString(
+                    if (snapshot.sessionPaused) R.string.workout_notification_resume
+                    else R.string.workout_notification_pause,
+                ),
+            )
+            setOnClickPendingIntent(R.id.notif_action_pause, serviceAction(ACTION_TOGGLE_PAUSE, 12))
         }
         val builder = NotificationCompat.Builder(this, NotificationChannels.WORKOUT_TIMER)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(if (exerciseName.isBlank()) statusLine else "$exerciseName · $statusLine")
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(contentViews)
-            .setCustomBigContentView(contentViews)
+            .setCustomContentView(collapsedViews)
+            .setCustomBigContentView(expandedViews)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -275,24 +333,6 @@ class WorkoutTimerService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        if (resting) {
-            builder.addAction(
-                R.drawable.ic_notification_plus,
-                getString(R.string.workout_notification_adjust_rest),
-                serviceAction(ACTION_ADJUST_REST, 10),
-            )
-            builder.addAction(
-                R.drawable.ic_notification_skip,
-                getString(R.string.workout_notification_skip_rest),
-                serviceAction(ACTION_SKIP_REST, 11),
-            )
-        }
-        val paused = snapshot.sessionPaused
-        builder.addAction(
-            if (paused) R.drawable.ic_notification_play else R.drawable.ic_notification_pause,
-            getString(if (paused) R.string.workout_notification_resume else R.string.workout_notification_pause),
-            serviceAction(ACTION_TOGGLE_PAUSE, 12),
-        )
         return builder.build()
     }
 
@@ -358,6 +398,7 @@ private data class NotificationStyle(
     val activeColor: Int,
     val restingColor: Int,
     val pausedColor: Int,
+    val dividerColor: Int,
 )
 
 private fun WorkoutTimerService.notificationStyle(themeMode: ThemeMode): NotificationStyle {
@@ -380,6 +421,7 @@ private fun WorkoutTimerService.notificationStyle(themeMode: ThemeMode): Notific
             activeColor = 0xFFD9A184.toInt(),
             restingColor = 0xFF8FA377.toInt(),
             pausedColor = 0xFFE0B15A.toInt(),
+            dividerColor = 0xFF3E3E3E.toInt(),
         )
         dark -> NotificationStyle(
             cardRes = R.drawable.bg_notification_card_dark,
@@ -392,6 +434,7 @@ private fun WorkoutTimerService.notificationStyle(themeMode: ThemeMode): Notific
             activeColor = 0xFFD9A184.toInt(),
             restingColor = 0xFF8FA377.toInt(),
             pausedColor = 0xFFE0B15A.toInt(),
+            dividerColor = 0xFF3E3E3E.toInt(),
         )
         else -> NotificationStyle(
             cardRes = R.drawable.bg_notification_card_light,
@@ -404,6 +447,7 @@ private fun WorkoutTimerService.notificationStyle(themeMode: ThemeMode): Notific
             activeColor = 0xFF9E4E27.toInt(),
             restingColor = 0xFF3D7A52.toInt(),
             pausedColor = 0xFF9A6A12.toInt(),
+            dividerColor = 0xFFE0DBD5.toInt(),
         )
     }
 }
