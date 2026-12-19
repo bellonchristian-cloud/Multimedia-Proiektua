@@ -127,7 +127,7 @@ recuperación_m(t) = 100 * (1 - min(1, fatiga_m(t) / 100))
 | Medio | deltoids, biceps, triceps, trapezius, rhomboids, abs, obliques, serratus, forearm, rotator-cuff, hip-flexors | 48 h |
 | Pequeño | calves, tibialis, neck, adductors, feet, hands, knees, ankles, subgrupos | 36 h |
 
-- El estado se recalcula desde `SetLog` + `RecoveryCalibration` + `ContextLog`; se puede cachear el último valor por músculo. La cabeza (`head`) no tiene ejercicios en el catálogo y queda excluida de la taxonomía de recuperación; `neck` (cuello) se mantiene. Umbrales cualitativos: recuperación < 60 % = "fatigado"; 60–<99,5 % = "parcial" (un 90 % sigue siendo parcial, no recuperado); ≥ 99,5 % (se muestra 100 %) = "recuperado". El mapa, puntos y barras usan una escala de color continua fatigado → parcial → recuperado (`RecoveryVisuals`), con transición acelerada en la segunda mitad para que el verde pleno no aparezca antes de ~100 %.
+- El estado se recalcula desde `SetLog` + `RecoveryCalibration` + `ContextLog`; se puede cachear el último valor por músculo. La cabeza (`head`) no tiene ejercicios en el catálogo y queda excluida de la taxonomía de recuperación; `neck` (cuello) se mantiene. En el mapa tampoco se dibujan `head` ni `hair`: el viewBox se recorta al cuerpo para escalar el resto y ocupar el espacio liberado. Umbrales cualitativos: recuperación < 60 % = "fatigado"; 60–<99,5 % = "parcial" (un 90 % sigue siendo parcial, no recuperado); ≥ 99,5 % (se muestra 100 %) = "recuperado". El mapa, puntos y barras usan una escala de color continua fatigado → parcial → recuperado (`RecoveryVisuals`), con transición acelerada en la segunda mitad para que el verde pleno no aparezca antes de ~100 %.
 
 ### 4.3 Mapa dataset → 36 músculos de MuscleMap
 

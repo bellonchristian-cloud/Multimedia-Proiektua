@@ -92,6 +92,28 @@ class CatalogSeederTest {
         assertTrue("neck" in allMuscleIds)
     }
 
+
+    @Test
+    fun muscleMapAssetsExcludeHeadAndAreCroppedToBody() = runBlocking {
+        val assets = eus.christian.myapplication.core.media.MuscleMapAssets(context)
+        listOf(
+            "male" to "front",
+            "male" to "back",
+            "female" to "front",
+            "female" to "back",
+        ).forEach { (gender, side) ->
+            val asset = assets.load(gender, side)
+            assertTrue("$gender/$side: sin head", asset.parts.none { it.slug == "head" })
+            assertTrue("$gender/$side: sin hair", asset.parts.none { it.slug == "hair" })
+            assertTrue("$gender/$side: conserva neck", asset.parts.any { it.slug == "neck" })
+            assertTrue("$gender/$side: recorte superior", asset.viewBox.originY >= 200.0)
+            assertTrue("$gender/$side: altura recortada", asset.viewBox.height < 1300.0)
+        }
+        val maleFront = assets.load("male", "front")
+        assertEquals(231.0, maleFront.viewBox.originY, 0.001)
+        assertEquals(1118.0, maleFront.viewBox.height, 0.001)
+    }
+
     @Test
     fun persistsPlanAndCascadeChildren() = runBlocking {
         val now = Instant.parse("2026-12-18T20:00:00Z")

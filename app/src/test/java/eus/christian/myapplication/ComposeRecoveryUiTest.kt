@@ -101,7 +101,7 @@ class ComposeRecoveryUiTest {
 
         val mapDescription = context.getString(R.string.recovery_map_description)
         composeRule.onNodeWithContentDescription(mapDescription)
-            .performTouchInput { click(percentOffset(0.42f, 0.26f)) }
+            .performTouchInput { click(percentOffset(0.408f, 0.176f)) }
         composeRule.waitUntilIdle {
             shadowOf(Looper.getMainLooper()).idle()
             viewModel.state.value.selectedMuscleId != "abs"

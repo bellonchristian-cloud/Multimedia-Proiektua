@@ -47,7 +47,7 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String {
 }
 
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
-private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus")
+private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "head", "hair")
 
 /** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
 private val DERIVED_SUBGROUP_SLUGS = setOf(
@@ -310,7 +310,7 @@ private fun addTrapeziusSide(
 
 private fun buildPieces(asset: MuscleBodyAsset): List<MusclePiece> {
     val centerX = (asset.viewBox.originX + asset.viewBox.width / 2.0).toFloat()
-    val isBack = asset.viewBox.originX > 1.0
+    val isBack = asset.parts.any { it.slug == "gluteal" }
     val pieces = mutableListOf<MusclePiece>()
     asset.parts.forEach { part ->
         if (part.slug in DERIVED_SUBGROUP_SLUGS || part.slug in HIDDEN_ON_MAP_SLUGS) return@forEach

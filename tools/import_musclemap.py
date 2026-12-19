@@ -30,12 +30,15 @@ SUB_GROUP_MUSCLES = [
     "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
     "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
 ]
+# Recorte del cuerpo sin cabeza ni pelo: el mapa escala el tronco y las piernas
+# para aprovechar el espacio que ocupaba la cabeza (origen/ventana por asset).
 VIEW_BOXES = {
-    "male-front": {"originX": 0, "originY": 95, "width": 727, "height": 1280},
-    "male-back": {"originX": 718, "originY": 95, "width": 727, "height": 1280},
-    "female-front": {"originX": 0, "originY": 0, "width": 650, "height": 1450},
-    "female-back": {"originX": 823, "originY": 0, "width": 650, "height": 1450},
+    "male-front": {"originX": 44, "originY": 231, "width": 640, "height": 1118},
+    "male-back": {"originX": 764, "originY": 209, "width": 639, "height": 1142},
+    "female-front": {"originX": 0, "originY": 242, "width": 643, "height": 1195},
+    "female-back": {"originX": 819, "originY": 210, "width": 648, "height": 1228},
 }
+EXCLUDED_PARTS = {"head", "hair"}
 FILES = {
     "male_front": "male-front-paths.ts",
     "male_back": "male-back-paths.ts",
@@ -111,7 +114,11 @@ def main() -> int:
         if not source.exists():
             print(f"Falta {source}", file=sys.stderr)
             return 1
-        paths = parse_paths_ts(source.read_text(encoding="utf-8"))
+        paths = [
+            part
+            for part in parse_paths_ts(source.read_text(encoding="utf-8"))
+            if part["slug"] not in EXCLUDED_PARTS
+        ]
         body_key = key.replace("_", "-")
         payload = {
             "viewBox": VIEW_BOXES[body_key],
