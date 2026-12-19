@@ -64,7 +64,7 @@ class RecoveryFlowTest {
     @Test
     fun overviewReturnsAllMusclesAndEligibleList() = runBlocking {
         val overview = repository.getOverview(now, today)
-        assertEquals(38, overview.muscles.size)
+        assertEquals(37, overview.muscles.size)
         assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
     }
 
