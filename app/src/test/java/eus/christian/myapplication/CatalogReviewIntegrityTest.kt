@@ -50,7 +50,6 @@ class CatalogReviewIntegrityTest {
                 val translation = exercise.translations[lang]
                 assertTrue("${exercise.id}: falta traducción $lang", translation != null)
                 assertTrue("${exercise.id}: nombre vacío en $lang", translation!!.name.isNotBlank())
-                assertTrue("${exercise.id}: instrucciones vacías en $lang", translation.instructions.isNotBlank())
                 assertTrue("${exercise.id}: sin pasos en $lang", translation.steps.isNotEmpty())
             }
             val muscles = exercise.muscles
@@ -97,7 +96,7 @@ class CatalogReviewIntegrityTest {
         assertFalse(calfRaise.containsKey("hamstring"))
         // Excepción inglesa completada al no existir instrucciones en el dataset.
         val londonBridge = byId.getValue("0609").translations.getValue("en")
-        assertTrue(londonBridge.instructions.isNotBlank())
+        assertTrue(londonBridge.steps.isNotEmpty())
         assertEquals("MACHINE_ASSISTED", londonBridge.source)
     }
 }

@@ -10,7 +10,7 @@ Archivos esperados por `tools/import_exercises.py` y `tools/review_exercise_name
 - `taxonomy_es.json`, `taxonomy_eu.json`, `taxonomy_en.json`: etiquetas de categorías y equipamiento en los tres idiomas.
 - `exercise_names_es_base.json`: instantánea normalizada de los nombres españoles de ExerciseGymGifsDB usada como base de la revisión.
 
-Las instrucciones en español se toman directamente de `data/exercises.json` (`instructions.es` / `instruction_steps.es`).
+Los archivos de traducción conservan `instructions` y `steps`; al generar `catalog.json` solo se persisten `steps` (el texto `instructions` es su concatenación con espacios y se reconstruye en runtime cuando hace falta). Las instrucciones en español se toman directamente de `data/exercises.json` (`instructions.es` / `instruction_steps.es`).
 Las instrucciones en inglés parten del dataset/archivo `exercise_instructions_en.json`; si falta una entrada en español, euskera o inglés, el pipeline genera fallback al nombre/texto original o español; el runtime también aplica `idioma actual -> es -> original`.
 
 ## Estado actual

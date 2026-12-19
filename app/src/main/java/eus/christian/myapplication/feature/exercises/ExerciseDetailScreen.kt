@@ -169,6 +169,7 @@ fun ExerciseDetailScreen(
         EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 val instructions = translation?.instructions?.takeIf { it.isNotBlank() }
+                    ?: steps.joinToString(" ").takeIf { it.isNotBlank() }
                     ?: state.translations["es"]?.instructions.orEmpty()
                 if (steps.isNotEmpty()) {
                     SectionLabel(stringResource(R.string.library_steps_label))

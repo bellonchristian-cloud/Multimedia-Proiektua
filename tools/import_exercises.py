@@ -147,7 +147,6 @@ def build_translations(
     es_steps = (item.get("instruction_steps") or {}).get("es", [])
     translations["es"] = {
         "name": es_name or original,
-        "instructions": es_instructions,
         "steps": es_steps,
         "source": "MACHINE_ASSISTED" if es_name else "FALLBACK",
     }
@@ -161,7 +160,6 @@ def build_translations(
         eu_source = eu_override.get("source") if isinstance(eu_override, dict) else None
         translations["eu"] = {
             "name": eu_name or original,
-            "instructions": eu_instructions or es_instructions,
             "steps": eu_steps or es_steps,
             "source": eu_source or ("MACHINE_ASSISTED" if eu_name and eu_instructions else "FALLBACK"),
         }
@@ -179,7 +177,6 @@ def build_translations(
         en_source = "DATASET" if (en_name or en_instructions) else "FALLBACK"
     translations["en"] = {
         "name": en_name or original,
-        "instructions": en_instructions,
         "steps": en_steps,
         "source": en_source,
     }

@@ -95,7 +95,7 @@ class CatalogSeeder @Inject constructor(
                         lang = lang,
                         name = translation.name,
                         searchName = TextNormalizer.normalize(translation.name),
-                        instructions = translation.instructions,
+                        instructions = if (translation.steps.isEmpty()) translation.instructions else "",
                         instructionStepsJson = json.encodeToString(
                             ListSerializer(String.serializer()),
                             translation.steps,
