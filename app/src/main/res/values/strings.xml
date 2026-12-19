@@ -85,6 +85,9 @@
     <string name="settings_notif_checkin_subtitle">Aviso diario para hacer el check-in de recuperación</string>
     <string name="settings_notif_workout">Notificación de sesión</string>
     <string name="settings_notif_workout_subtitle">Aviso persistente mientras hay una sesión de entrenamiento activa</string>
+    <string name="settings_notif_session">Recordatorio de sesión</string>
+    <string name="settings_notif_session_subtitle">Aviso local a la hora elegida en los días con sesión planificada</string>
+    <string name="settings_notif_session_hour">Hora del recordatorio</string>
     <string name="onboarding_notifications_note">Te pediremos permiso para enviar notificaciones; podrás desactivar cada tipo en Ajustes.</string>
     <string name="settings_data">Datos locales</string>
     <string name="settings_import_gymmane">Importar datos de GymMane</string>
@@ -189,6 +192,8 @@
     <string name="channel_timer_active">Sesión activa</string>
     <string name="channel_checkin_name">Check-in diario</string>
     <string name="channel_checkin_description">Recordatorio diario de recuperación</string>
+    <string name="channel_session_name">Sesión de entrenamiento</string>
+    <string name="channel_session_description">Recordatorio de sesiones planificadas</string>
     <string name="channel_general_name">Avisos generales</string>
 
     <string name="common_cancel">Cancelar</string>
@@ -379,6 +384,9 @@
     <string name="recovery_checkin_reason">Motivo</string>
     <string name="checkin_reminder_title">Check-in diario</string>
     <string name="checkin_reminder_text">¿Cómo va tu recuperación hoy? Haz tu check-in.</string>
+    <string name="session_reminder_title">Sesión pendiente</string>
+    <string name="session_reminder_text_one">Hoy tienes una sesión planificada. ¡Vamos!</string>
+    <string name="session_reminder_text_many">Hoy tienes %1$d sesiones planificadas. ¡Vamos!</string>
 
     <string name="progress_sessions">Sesiones</string>
     <string name="progress_prs">PRs</string>

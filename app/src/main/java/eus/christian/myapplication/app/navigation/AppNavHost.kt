@@ -58,6 +58,8 @@ fun AppNavHost(mainViewModel: MainViewModel) {
     val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
     val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
     val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
+    val sessionReminderEnabled by mainViewModel.sessionReminderEnabled.collectAsStateWithLifecycle()
+    val sessionReminderHour by mainViewModel.sessionReminderHour.collectAsStateWithLifecycle()
     val catalogState by mainViewModel.catalogState.collectAsStateWithLifecycle()
     val onboardingDone by mainViewModel.onboardingDone.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -174,6 +176,8 @@ fun AppNavHost(mainViewModel: MainViewModel) {
                     hapticsEnabled = hapticsEnabled,
                     checkinReminderEnabled = checkinReminderEnabled,
                     workoutNotificationsEnabled = workoutNotificationsEnabled,
+                    sessionReminderEnabled = sessionReminderEnabled,
+                    sessionReminderHour = sessionReminderHour,
                     catalogState = catalogState,
                     onThemeModeChange = mainViewModel::setThemeMode,
                     onLanguageChange = mainViewModel::setLanguage,
@@ -181,6 +185,8 @@ fun AppNavHost(mainViewModel: MainViewModel) {
                     onHapticsEnabledChange = mainViewModel::setHapticsEnabled,
                     onCheckinReminderEnabledChange = mainViewModel::setCheckinReminderEnabled,
                     onWorkoutNotificationsEnabledChange = mainViewModel::setWorkoutNotificationsEnabled,
+                    onSessionReminderEnabledChange = mainViewModel::setSessionReminderEnabled,
+                    onSessionReminderHourChange = mainViewModel::setSessionReminderHour,
                     onBack = { navController.popBackStack() },
                     onSocial = { navController.navigate(Routes.SOCIAL) },
                     onLicenses = { navController.navigate(Routes.LICENSES) },

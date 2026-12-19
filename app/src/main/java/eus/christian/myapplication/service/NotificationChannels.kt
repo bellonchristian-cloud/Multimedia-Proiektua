@@ -10,6 +10,7 @@ object NotificationChannels {
     const val STEPS = "steps_service"
     const val WORKOUT_TIMER = "workout_timer"
     const val CHECKIN_REMINDER = "checkin_reminder"
+    const val SESSION_REMINDER = "session_reminder"
     const val GENERAL = "general"
 
     fun create(context: Context) {
@@ -33,6 +34,11 @@ object NotificationChannels {
         manager.createNotificationChannel(
             NotificationChannel(CHECKIN_REMINDER, context.getString(R.string.channel_checkin_name), default).apply {
                 description = context.getString(R.string.channel_checkin_description)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(SESSION_REMINDER, context.getString(R.string.channel_session_name), default).apply {
+                description = context.getString(R.string.channel_session_description)
             },
         )
         manager.createNotificationChannel(

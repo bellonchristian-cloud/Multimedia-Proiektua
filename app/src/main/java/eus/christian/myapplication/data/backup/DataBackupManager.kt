@@ -208,6 +208,8 @@ class DataBackupManager @Inject constructor(
         put("hapticsEnabled", preferences.hapticsEnabled.first())
         put("checkinReminderEnabled", preferences.checkinReminderEnabled.first())
         put("workoutNotificationsEnabled", preferences.workoutNotificationsEnabled.first())
+        put("sessionReminderEnabled", preferences.sessionReminderEnabled.first())
+        put("sessionReminderHour", preferences.sessionReminderHour.first())
         put("checkinReminderHour", preferences.checkinReminderHour.first())
         put("stepDailyGoal", preferences.stepDailyGoal.first())
         put("stepWeeklyGoal", preferences.stepWeeklyGoal.first())
@@ -235,6 +237,8 @@ class DataBackupManager @Inject constructor(
         settings.bool("hapticsEnabled")?.let { preferences.setHapticsEnabled(it) }
         settings.bool("checkinReminderEnabled")?.let { preferences.setCheckinReminderEnabled(it) }
         settings.bool("workoutNotificationsEnabled")?.let { preferences.setWorkoutNotificationsEnabled(it) }
+        settings.bool("sessionReminderEnabled")?.let { preferences.setSessionReminderEnabled(it) }
+        settings.int("sessionReminderHour")?.let { preferences.setSessionReminderHour(it) }
         settings.int("checkinReminderHour")?.let { preferences.setCheckinReminderHour(it) }
         val dailyGoal = settings.int("stepDailyGoal")
         val weeklyGoal = settings.int("stepWeeklyGoal")

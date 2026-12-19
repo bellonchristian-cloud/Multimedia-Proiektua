@@ -41,6 +41,8 @@ class AppPreferences @Inject constructor(
         val PUBLIC_STATS_PENDING = booleanPreferencesKey("public_stats_sync_pending")
         val CHECKIN_REMINDER_ENABLED = booleanPreferencesKey("checkin_reminder_enabled")
         val WORKOUT_NOTIFICATIONS_ENABLED = booleanPreferencesKey("workout_notifications_enabled")
+        val SESSION_REMINDER_ENABLED = booleanPreferencesKey("session_reminder_enabled")
+        val SESSION_REMINDER_HOUR = intPreferencesKey("session_reminder_hour")
         val CYCLE_ENABLED = booleanPreferencesKey("cycle_enabled")
         val CYCLE_LAST_PERIOD_START = stringPreferencesKey("cycle_last_period_start")
         val CYCLE_LENGTH = intPreferencesKey("cycle_length_days")
@@ -97,6 +99,14 @@ class AppPreferences @Inject constructor(
 
     val workoutNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.WORKOUT_NOTIFICATIONS_ENABLED] ?: true
+    }
+
+    val sessionReminderEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.SESSION_REMINDER_ENABLED] ?: true
+    }
+
+    val sessionReminderHour: Flow<Int> = context.dataStore.data.map { prefs ->
+        (prefs[Keys.SESSION_REMINDER_HOUR] ?: 18).coerceIn(0, 23)
     }
 
     val stepDailyGoal: Flow<Int> = context.dataStore.data.map { prefs ->
@@ -168,6 +178,14 @@ class AppPreferences @Inject constructor(
 
     suspend fun setWorkoutNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.WORKOUT_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setSessionReminderEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SESSION_REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun setSessionReminderHour(hour: Int) {
+        context.dataStore.edit { it[Keys.SESSION_REMINDER_HOUR] = hour.coerceIn(0, 23) }
     }
 
     suspend fun setStepGoals(dailyGoal: Int, weeklyGoal: Int) {

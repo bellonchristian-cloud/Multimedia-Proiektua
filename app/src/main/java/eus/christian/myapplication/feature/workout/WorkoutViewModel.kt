@@ -20,6 +20,7 @@ import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.SessionDetail
 import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.domain.repository.WorkoutRepository
+import eus.christian.myapplication.service.SessionReminderWorker
 import eus.christian.myapplication.service.WorkoutTimerService
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -82,6 +83,7 @@ class WorkoutViewModel @Inject constructor(
                 } else {
                     WorkoutTimerService.stop(context)
                 }
+                SessionReminderWorker.cancelNotification(context)
                 val detail = workoutRepository.getSessionDetail(active.id)
                 _state.value = WorkoutUiState(loading = false, detail = detail)
                 val savedRest = preferences.readActiveRest()
@@ -179,6 +181,7 @@ class WorkoutViewModel @Inject constructor(
             restJob?.cancel()
             preferences.clearActiveRest()
             WorkoutTimerService.stop(context)
+            SessionReminderWorker.cancelNotification(context)
             onDone()
         }
     }
@@ -190,6 +193,7 @@ class WorkoutViewModel @Inject constructor(
             restJob?.cancel()
             preferences.clearActiveRest()
             WorkoutTimerService.stop(context)
+            SessionReminderWorker.cancelNotification(context)
             onDone()
         }
     }

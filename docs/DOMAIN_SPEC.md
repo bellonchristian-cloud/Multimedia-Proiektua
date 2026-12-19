@@ -71,6 +71,11 @@ Cualquier ocurrencia `REST` se marca `REST` (no es sesión).
 - En una sesión mixta se pueden registrar uno o varios `CardioLog` ligados a la sesión.
 - **Efectos**: cuenta para consistencia si está planificado en una ocurrencia; logros de cardio; no afecta PR/progresión de fuerza; impacto bajo en recuperación (sección 4.4).
 
+### 3.3 Recordatorio de sesión planificada
+- Ajustes locales: `sessionReminderEnabled` (activo por defecto) y `sessionReminderHour` (18:00 por defecto; 0–23 configurable).
+- `SessionReminderWorker` (WorkManager periódico cada 24 h, hora local): llama a `ensureSchedule(today)` y consulta las ocurrencias de hoy del plan activo; notifica solo si hay alguna `PLANNED` de tipo `WORKOUT`/`CARDIO` y no hay sesión activa. En días de descanso, saltados, completados o con sesión en curso no notifica y limpia una notificación anterior.
+- `SessionReminderScheduler` actualiza/cancela el trabajo periódico al cambiar el ajuste o la hora, y se reprograma en `App.onCreate`; al iniciar, saltar, reprogramar o terminar una sesión se cancela la notificación vigente. Canal `session_reminder`, permiso `POST_NOTIFICATIONS`; textos es/eu.
+
 ## 4. Recuperación muscular
 
 ### 4.1 Estímulo por serie

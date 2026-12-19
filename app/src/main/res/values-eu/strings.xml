@@ -85,6 +85,9 @@
     <string name="settings_notif_checkin_subtitle">Berreskurapen-check-in-a egiteko eguneroko abisua</string>
     <string name="settings_notif_workout">Saioaren jakinarazpena</string>
     <string name="settings_notif_workout_subtitle">Entrenamendu-saio aktiboa dagoen bitartean agertzen den abisua</string>
+    <string name="settings_notif_session">Saioaren gogorarazpena</string>
+    <string name="settings_notif_session_subtitle">Tokiko abisua aukeratutako orduan, saio planifikatua dagoen egunetan</string>
+    <string name="settings_notif_session_hour">Gogorarazpen-ordua</string>
     <string name="onboarding_notifications_note">Jakinarazpenak bidaltzeko baimena eskatuko dizugu; mota bakoitza Ajustes atalean desaktiba dezakezu.</string>
     <string name="settings_data">Datu lokalak</string>
     <string name="settings_import_gymmane">Inportatu GymMane-ko datuak</string>
@@ -189,6 +192,8 @@
     <string name="channel_timer_active">Saio aktiboa</string>
     <string name="channel_checkin_name">Eguneroko check-in-a</string>
     <string name="channel_checkin_description">Berreskurapenaren eguneroko gogorarazpena</string>
+    <string name="channel_session_name">Entrenamendu-saioa</string>
+    <string name="channel_session_description">Planifikatutako saioen gogorarazpena</string>
     <string name="channel_general_name">Ohar orokorrak</string>
 
     <string name="common_cancel">Utzi</string>
@@ -379,6 +384,9 @@
     <string name="recovery_checkin_reason">Arrazoia</string>
     <string name="checkin_reminder_title">Eguneroko check-in-a</string>
     <string name="checkin_reminder_text">Zelan doa gaurko berreskurapena? Egin check-in-a.</string>
+    <string name="session_reminder_title">Saioa zain</string>
+    <string name="session_reminder_text_one">Gaur saio bat planifikatuta duzu. Animatu!</string>
+    <string name="session_reminder_text_many">Gaur %1$d saio planifikatuta dituzu. Animatu!</string>
 
     <string name="progress_sessions">Saioak</string>
     <string name="progress_prs">PRak</string>

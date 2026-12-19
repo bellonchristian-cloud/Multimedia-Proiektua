@@ -12,6 +12,7 @@ import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.repository.PlanRepository
 import eus.christian.myapplication.domain.repository.WorkoutRepository
+import eus.christian.myapplication.service.SessionReminderWorker
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,7 @@ class TodayViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val workoutRepository: WorkoutRepository,
     private val clock: AppClock,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
     private val refresh = MutableStateFlow(0)
 
@@ -70,6 +72,7 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch {
             val id = workoutRepository.startOrResumeSession(occurrenceId, clock.today())
             if (id != null) {
+                SessionReminderWorker.cancelNotification(context)
                 refresh()
                 onStarted(id)
             }
@@ -86,6 +89,7 @@ class TodayViewModel @Inject constructor(
                 today = clock.today(),
                 now = clock.now(),
             )
+            SessionReminderWorker.cancelNotification(context)
             refresh()
         }
     }
@@ -93,6 +97,7 @@ class TodayViewModel @Inject constructor(
     fun rescheduleOccurrence(occurrenceId: String, targetDate: LocalDate) {
         viewModelScope.launch {
             workoutRepository.rescheduleOccurrence(occurrenceId, targetDate, clock.now())
+            SessionReminderWorker.cancelNotification(context)
             refresh()
         }
     }

@@ -5,6 +5,7 @@ import dagger.hilt.android.HiltAndroidApp
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.service.CheckinReminderScheduler
 import eus.christian.myapplication.service.NotificationChannels
+import eus.christian.myapplication.service.SessionReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,10 +21,18 @@ class App : Application() {
         NotificationChannels.create(this)
         appScope.launch {
             runCatching {
-                if (AppPreferences(this@App).checkinReminderEnabled.first()) {
+                val preferences = AppPreferences(this@App)
+                if (preferences.checkinReminderEnabled.first()) {
                     CheckinReminderScheduler.schedule(this@App)
                 } else {
                     CheckinReminderScheduler.cancel(this@App)
+                }
+                val sessionEnabled = preferences.sessionReminderEnabled.first()
+                val sessionHour = preferences.sessionReminderHour.first()
+                if (sessionEnabled) {
+                    SessionReminderScheduler.schedule(this@App, sessionHour)
+                } else {
+                    SessionReminderScheduler.cancel(this@App)
                 }
             }
         }

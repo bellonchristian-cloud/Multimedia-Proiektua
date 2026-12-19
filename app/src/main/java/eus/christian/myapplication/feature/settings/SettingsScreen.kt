@@ -62,6 +62,8 @@ fun SettingsScreen(
     hapticsEnabled: Boolean,
     checkinReminderEnabled: Boolean,
     workoutNotificationsEnabled: Boolean,
+    sessionReminderEnabled: Boolean,
+    sessionReminderHour: Int,
     catalogState: CatalogSeedResult?,
     onThemeModeChange: (ThemeMode) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
@@ -69,6 +71,8 @@ fun SettingsScreen(
     onHapticsEnabledChange: (Boolean) -> Unit,
     onCheckinReminderEnabledChange: (Boolean) -> Unit,
     onWorkoutNotificationsEnabledChange: (Boolean) -> Unit,
+    onSessionReminderEnabledChange: (Boolean) -> Unit,
+    onSessionReminderHourChange: (Int) -> Unit,
     onBack: () -> Unit,
     onSocial: () -> Unit,
     onLicenses: () -> Unit,
@@ -111,6 +115,9 @@ fun SettingsScreen(
     val checkinSubtitle = stringResource(R.string.settings_notif_checkin_subtitle)
     val workoutTitle = stringResource(R.string.settings_notif_workout)
     val workoutSubtitle = stringResource(R.string.settings_notif_workout_subtitle)
+    val sessionReminderTitle = stringResource(R.string.settings_notif_session)
+    val sessionReminderSubtitle = stringResource(R.string.settings_notif_session_subtitle)
+    val sessionReminderHourLabel = stringResource(R.string.settings_notif_session_hour)
     val dataTitle = stringResource(R.string.settings_data)
     val dataNote = stringResource(R.string.settings_offline_note)
     val importTitle = stringResource(R.string.settings_import_gymmane)
@@ -157,7 +164,9 @@ fun SettingsScreen(
     val visibleFeedback = visibleSounds || visibleHaptics || matches(groupTitles.getValue("feedback"))
     val visibleCheckin = matches(checkinTitle, checkinSubtitle)
     val visibleWorkout = matches(workoutTitle, workoutSubtitle)
-    val visibleNotifications = visibleCheckin || visibleWorkout || matches(groupTitles.getValue("notifications"))
+    val visibleSessionReminder = matches(sessionReminderTitle, sessionReminderSubtitle, sessionReminderHourLabel)
+    val visibleNotifications = visibleCheckin || visibleWorkout || visibleSessionReminder ||
+        matches(groupTitles.getValue("notifications"))
     val visibleData = matches(
         dataTitle, dataNote, catalogStatus, importTitle, importSubtitle,
         exportDataTitle, exportDataSubtitle, importDataTitle, importDataSubtitle,
@@ -357,6 +366,21 @@ fun SettingsScreen(
                                 checked = workoutNotificationsEnabled,
                                 onCheckedChange = onWorkoutNotificationsEnabledChange,
                             )
+                        }
+                        if (visibleSessionReminder) {
+                            ToggleSettingRow(
+                                title = sessionReminderTitle,
+                                subtitle = sessionReminderSubtitle,
+                                checked = sessionReminderEnabled,
+                                onCheckedChange = onSessionReminderEnabledChange,
+                            )
+                            if (sessionReminderEnabled) {
+                                ReminderHourRow(
+                                    label = sessionReminderHourLabel,
+                                    hour = sessionReminderHour,
+                                    onChange = onSessionReminderHourChange,
+                                )
+                            }
                         }
                     }
                 }
@@ -690,6 +714,33 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ReminderHourRow(
+    label: String,
+    hour: Int,
+    onChange: (Int) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onChange((hour + 23) % 24) }) { Text("−") }
+            Text(
+                text = "${hour.toString().padStart(2, '0')}:00",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+            )
+            TextButton(onClick = { onChange((hour + 1) % 24) }) { Text("+") }
+        }
     }
 }
 

@@ -11,11 +11,13 @@ import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.domain.model.AppLanguage
 import eus.christian.myapplication.domain.model.ThemeMode
 import eus.christian.myapplication.service.CheckinReminderScheduler
+import eus.christian.myapplication.service.SessionReminderScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,6 +63,18 @@ class MainViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = true,
+    )
+
+    val sessionReminderEnabled: StateFlow<Boolean> = preferences.sessionReminderEnabled.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    val sessionReminderHour: StateFlow<Int> = preferences.sessionReminderHour.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 18,
     )
 
     val onboardingDone: StateFlow<Boolean?> = preferences.onboardingDone
@@ -110,5 +124,26 @@ class MainViewModel @Inject constructor(
 
     fun setWorkoutNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setWorkoutNotificationsEnabled(enabled) }
+    }
+
+    fun setSessionReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setSessionReminderEnabled(enabled)
+            if (enabled) {
+                SessionReminderScheduler.schedule(context, preferences.sessionReminderHour.first())
+            } else {
+                SessionReminderScheduler.cancel(context)
+            }
+        }
+    }
+
+    fun setSessionReminderHour(hour: Int) {
+        viewModelScope.launch {
+            val normalized = hour.coerceIn(0, 23)
+            preferences.setSessionReminderHour(normalized)
+            if (preferences.sessionReminderEnabled.first()) {
+                SessionReminderScheduler.schedule(context, normalized)
+            }
+        }
     }
 }

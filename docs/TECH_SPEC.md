@@ -159,6 +159,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 ### 6.4 Recordatorios y rollover
 - `DailyRolloverWorker` (WorkManager periódico + al abrir app): materializa ocurrencias y estados vencidos según `DOMAIN_SPEC §2.3`; idempotente.
 - `CheckinReminderWorker`: recordatorio local diario a la hora configurada (por defecto 20:00) si hay músculos fatigados o check-in pendiente; usa notificación canal `checkin_reminder`; WorkManager periódico con ventana flexible; hora editable en ajustes. Notificaciones de logros/avisos por canal `general`.
+- `SessionReminderWorker`: recordatorio local diario a la hora configurada (por defecto 18:00) si hay sesión `PLANNED` de fuerza/cardio del plan activo y no hay sesión en curso; canal `session_reminder`; WorkManager periódico (`SessionReminderScheduler`, política UPDATE) con hora editable en Ajustes → Notificaciones; si no hay sesión pendiente o el usuario salta/reprograma/inicia/termina la sesión, se cancela la notificación. Requiere `POST_NOTIFICATIONS` y degrada silenciosamente si falta el permiso.
 
 ## 7. Localización
 

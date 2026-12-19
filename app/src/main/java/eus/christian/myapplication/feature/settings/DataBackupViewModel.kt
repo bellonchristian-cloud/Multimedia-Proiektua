@@ -14,6 +14,7 @@ import eus.christian.myapplication.data.backup.BackupImportResult
 import eus.christian.myapplication.data.backup.BackupPreview
 import eus.christian.myapplication.data.backup.DataBackupManager
 import eus.christian.myapplication.service.CheckinReminderScheduler
+import eus.christian.myapplication.service.SessionReminderScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,6 +167,11 @@ class DataBackupViewModel @Inject constructor(
             CheckinReminderScheduler.schedule(context)
         } else {
             CheckinReminderScheduler.cancel(context)
+        }
+        if (preferences.sessionReminderEnabled.first()) {
+            SessionReminderScheduler.schedule(context, preferences.sessionReminderHour.first())
+        } else {
+            SessionReminderScheduler.cancel(context)
         }
         applyAppLanguage(preferences.language.first())
     }
