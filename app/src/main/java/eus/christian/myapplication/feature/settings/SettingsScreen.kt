@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.core.util.applyAppLanguage
+import eus.christian.myapplication.data.backup.BackupImportMode
 import eus.christian.myapplication.domain.model.AppLanguage
 import eus.christian.myapplication.domain.model.ThemeMode
 import eus.christian.myapplication.feature.common.BackHeader
@@ -80,6 +82,16 @@ fun SettingsScreen(
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importViewModel.importFromUri(uri)
     }
+    val backupViewModel: DataBackupViewModel = hiltViewModel()
+    val backupState by backupViewModel.state.collectAsStateWithLifecycle()
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) backupViewModel.exportToUri(uri)
+    }
+    val backupImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) backupViewModel.prepareImport(uri)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var expandedGroups by remember { mutableStateOf(setOf("appearance")) }
     val normalizedQuery = remember(query) { TextNormalizer.normalize(query) }
@@ -103,6 +115,10 @@ fun SettingsScreen(
     val dataNote = stringResource(R.string.settings_offline_note)
     val importTitle = stringResource(R.string.settings_import_gymmane)
     val importSubtitle = stringResource(R.string.settings_import_gymmane_subtitle)
+    val exportDataTitle = stringResource(R.string.settings_export_data)
+    val exportDataSubtitle = stringResource(R.string.settings_export_data_subtitle)
+    val importDataTitle = stringResource(R.string.settings_import_data)
+    val importDataSubtitle = stringResource(R.string.settings_import_data_subtitle)
     val catalogStatus = when (catalogState) {
         null -> stringResource(R.string.home_catalog_loading)
         is CatalogSeedResult.Error -> stringResource(R.string.home_catalog_error)
@@ -142,7 +158,10 @@ fun SettingsScreen(
     val visibleCheckin = matches(checkinTitle, checkinSubtitle)
     val visibleWorkout = matches(workoutTitle, workoutSubtitle)
     val visibleNotifications = visibleCheckin || visibleWorkout || matches(groupTitles.getValue("notifications"))
-    val visibleData = matches(dataTitle, dataNote, catalogStatus, importTitle, importSubtitle)
+    val visibleData = matches(
+        dataTitle, dataNote, catalogStatus, importTitle, importSubtitle,
+        exportDataTitle, exportDataSubtitle, importDataTitle, importDataSubtitle,
+    )
     val visibleSocial = matches(socialTitle, socialSubtitle, groupTitles.getValue("social"))
     val visibleLicenses = matches(licensesTitle, licensesSubtitle)
     val visibleGallery = matches(galleryTitle, gallerySubtitle)
@@ -376,7 +395,7 @@ fun SettingsScreen(
                         PillButton(
                             text = importTitle,
                             onClick = { importPicker.launch(arrayOf("*/*")) },
-                            enabled = !importState.busy,
+                            enabled = !importState.busy && !backupState.busy,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(6.dp))
@@ -467,6 +486,83 @@ fun SettingsScreen(
                                 )
                             }
                         }
+
+                        Spacer(Modifier.height(16.dp))
+                        PillButton(
+                            text = exportDataTitle,
+                            onClick = { exportPicker.launch(backupViewModel.suggestedFileName()) },
+                            enabled = !importState.busy && !backupState.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = exportDataSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        PillButton(
+                            text = importDataTitle,
+                            onClick = { backupImportPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                            enabled = !importState.busy && !backupState.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = importDataSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        if (backupState.busy) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    color = colors.accent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.backup_busy),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                        }
+                        if (backupState.exportDone) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_export_done),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.sage,
+                            )
+                        }
+                        backupState.exportError?.let { error ->
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_export_error, error),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger,
+                            )
+                        }
+                        backupState.importError?.let { error ->
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_import_error, error),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger,
+                            )
+                        }
+                        backupState.importResult?.let { result ->
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.backup_import_done, result.totalRows),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.sage,
+                            )
+                        }
                     }
                 }
                 GroupSeparator()
@@ -545,6 +641,55 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
+    }
+
+    backupState.pendingImport?.let { preview ->
+        AlertDialog(
+            onDismissRequest = backupViewModel::cancelImport,
+            title = { Text(stringResource(R.string.backup_import_title)) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(
+                            R.string.backup_import_summary,
+                            preview.exportedAt ?: "-",
+                            preview.appVersion ?: "-",
+                            preview.totalRows,
+                            preview.nonEmptyTables,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.backup_import_warning_replace),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.backup_import_warning_merge),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { backupViewModel.confirmImport(BackupImportMode.MERGE) }) {
+                        Text(stringResource(R.string.backup_import_merge))
+                    }
+                    TextButton(onClick = { backupViewModel.confirmImport(BackupImportMode.REPLACE) }) {
+                        Text(stringResource(R.string.backup_import_replace))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = backupViewModel::cancelImport) {
+                    Text(stringResource(R.string.backup_import_cancel))
+                }
+            },
+        )
     }
 }
 

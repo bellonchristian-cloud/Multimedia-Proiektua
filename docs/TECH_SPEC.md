@@ -196,7 +196,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - **Recuperación**: mapa front/back hombre/mujer con leyenda, toque en músculo → hoja con %, última carga, ejercicios que lo trabajan; botón check-in diario; historial de check-ins/calibración; aviso médico.
 - **Check-in**: hoja/carrusel con hasta 3 músculos fatigados; predicho %; "Cuadra"/"No cuadra"; motivos + nota; fecha/hora; opción "todo recuperado".
 - **Progreso**: tarjetas métricas + sparklines; PRs por ejercicio y calculadora 1RM manual; nivel de fuerza (por patrón y global); predicción de siguiente sesión; consistencia semanal/mensual (heatmap/calendario); pasos (hoy/semana/historial/estado servicio); logros (grid, desbloqueados/bloqueados); historial de sesiones.
-- **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), cuenta social, privacidad, licencias/créditos, versión.
+- **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), exportación e importación de backup JSON, cuenta social, privacidad, licencias/créditos, versión.
 - **Social**: activar; registro/login email+contraseña o Google; verificación/recuperación; perfil (usuario, nombre, bio, foto); cerrar sesión; eliminar cuenta.
 - **Licencias y créditos**: app GPL-3.0 + enlace al código fuente; dataset MIT; media © Gym visual con mención de inclusión; MuscleMapJS/MuscleMap MIT; Nunito OFL; librerías usadas.
 
@@ -214,7 +214,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 
 ## 11. Export/import y privacidad local
 
-- Formato JSON con `schemaVersion`, `exportedAt`, `appVersion` y tablas de usuario; importación con confirmación y transacción atómica (`DOMAIN_SPEC §13`).
+- Formato JSON con `schemaVersion` (1), `exportedAt`, `appVersion`, `settings` y 23 tablas de usuario; `DataBackupManager` valida esquema/columnas/ejercicios y aplica `REPLACE` o `MERGE` en transacción atómica con confirmación previa (`DOMAIN_SPEC §13`). Exportación e importación desde Ajustes vía `DataBackupViewModel` y `ActivityResultContracts`.
 - Importador de GymMane (`GymManeImporter`): acepta el backup `.zip`/`gymmane.json` y el CSV de series; importa perfil (si faltan datos), pesos, pasos, planes/rutinas (fijas o rotación cíclica), sesiones históricas con series, logs y PRs; deduplica sesiones ya existentes y reporta ejercicios sin equivalencia.
 - `backup_rules.xml`/`data_extraction_rules.xml`: excluir Room DB, DataStore y tokens de Supabase del backup automático; exportación manual disponible. Sin analytics/crash reporting externos.
 - Política de privacidad en `docs/PRIVACY.md` (Fase 4/5) y pantalla in-app; enlaza también desde F-Droid metadata.
