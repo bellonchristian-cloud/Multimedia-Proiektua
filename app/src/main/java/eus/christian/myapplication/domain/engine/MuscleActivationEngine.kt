@@ -51,6 +51,12 @@ object MuscleActivationEngine {
             "biceps-femoris-long-head", "biceps-femoris-short-head",
         ),
         "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
+        "upper-back" to listOf("latissimus-dorsi", "teres-major"),
+        "rhomboids" to listOf("rhomboid-major", "rhomboid-minor"),
+        "rotator-cuff" to listOf("teres-minor"),
+        "lower-back" to listOf(
+            "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
+        ),
     )
 
     val SUBPART_PARENT: Map<String, String> = SUBPART_GROUPS.flatMap { (parent, parts) ->
@@ -136,6 +142,10 @@ object MuscleActivationEngine {
             "forearm" -> forearmDistribution(name)
             "hamstring" -> hamstringDistribution(name)
             "gluteal" -> glutealDistribution(name)
+            "upper-back" -> upperBackDistribution(name)
+            "rhomboids" -> rhomboidDistribution(name)
+            "rotator-cuff" -> mapOf("teres-minor" to 1.0)
+            "lower-back" -> lowerBackDistribution(name)
             else -> parts.associateWith { 1.0 / parts.size }
         }
     }
@@ -364,6 +374,63 @@ object MuscleActivationEngine {
             "gluteus-maximus" to weights.first,
             "gluteus-medius" to weights.second,
             "gluteus-minimus" to weights.third,
+        )
+    }
+
+    /** Espalda alta: dorsal ancho dominante; redondo mayor comparte más carga en pullovers, jalones cerrados/neutros y remos altos. */
+    private fun upperBackDistribution(name: String): Map<String, Double> {
+        val teresMajor = when {
+            containsAny(name, "pullover", "pull over") -> 0.45
+            containsAny(
+                name, "close grip", "close-grip", "neutral", "parallel grip", "twin handle",
+                "high row", "rear delt row", "rear deltoid row", "face pull",
+            ) -> 0.42
+            containsAny(name, "lat stretch", "stretch") -> 0.20
+            else -> 0.30
+        }.coerceIn(0.15, 0.50)
+        return mapOf(
+            "latissimus-dorsi" to 1.0 - teresMajor,
+            "teres-major" to teresMajor,
+        )
+    }
+
+    /** Romboides: el mayor aporta la mayor parte de la retracción escapular y el menor acompaña arriba. */
+    private fun rhomboidDistribution(name: String): Map<String, Double> = mapOf(
+        "rhomboid-major" to 0.65,
+        "rhomboid-minor" to 0.35,
+    )
+
+    /**
+     * Espalda baja y profundos: erector de la columna en extensión/estabilización con carga,
+     * cuadrado lumbar en inclinación lateral y estabilidad pélvica, multífidos en control
+     * segmentario y psoas mayor en patrones de flexión de cadera y core.
+     */
+    private fun lowerBackDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(
+                name, "leg raise", "knee raise", "hip raise", "sit up", "sit-up", "crunch", "v up",
+                "v-up", "flutter", "scissor", "mountain climber", "hanging", "pike", "sprint",
+                "run", "walk", "kick", "lunge",
+            ) -> listOf(0.18, 0.12, 0.20, 0.50)
+            containsAny(
+                name, "side bend", "lateral", "side plank", "suitcase", "carry", "wood chop", "twist",
+            ) -> listOf(0.25, 0.48, 0.15, 0.12)
+            containsAny(
+                name, "plank", "bridge", "stability", "balance", "stretch", "roll", "dead bug",
+                "bird dog",
+            ) -> listOf(0.28, 0.18, 0.38, 0.16)
+            containsAny(
+                name, "back extension", "hyperextension", "superman", "good morning", "deadlift",
+                "romanian", "rdl", "stiff", "squat", "swing", "clean", "snatch", "row",
+                "bent over", "pull",
+            ) -> listOf(0.48, 0.13, 0.27, 0.12)
+            else -> listOf(0.44, 0.16, 0.26, 0.14)
+        }
+        return mapOf(
+            "erector-spinae" to weights[0],
+            "quadratus-lumborum" to weights[1],
+            "multifidus" to weights[2],
+            "psoas-major" to weights[3],
         )
     }
 

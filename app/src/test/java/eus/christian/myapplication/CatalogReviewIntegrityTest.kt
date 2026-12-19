@@ -18,15 +18,16 @@ import org.robolectric.annotation.Config
 class CatalogReviewIntegrityTest {
     private val json = Json { ignoreUnknownKeys = true }
     private val allowedMuscles = setOf(
-        "abs", "calves", "chest", "deltoids", "knees", "lower-back", "obliques", "quadriceps",
-        "tibialis", "trapezius", "upper-back", "rotator-cuff", "serratus", "rhomboids", "ankles",
-        "adductors", "neck", "hip-flexors", "upper-chest", "lower-chest", "inner-quad", "outer-quad",
-        "upper-abs", "lower-abs", "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
-        "central-quad", "lateral-deltoid", "semitendinosus", "semimembranosus",
-        "biceps-femoris-long-head", "biceps-femoris-short-head", "biceps-long-head",
-        "biceps-short-head", "brachialis", "coracobrachialis", "triceps-long-head",
+        "abs", "calves", "chest", "deltoids", "knees", "obliques", "quadriceps", "tibialis",
+        "trapezius", "serratus", "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
+        "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs", "front-deltoid",
+        "rear-deltoid", "upper-trapezius", "lower-trapezius", "central-quad", "lateral-deltoid",
+        "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
+        "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis", "triceps-long-head",
         "triceps-lateral-head", "triceps-medial-head", "forearm-anterior", "forearm-posterior",
-        "forearm-lateral", "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+        "forearm-lateral", "gluteus-maximus", "gluteus-medius", "gluteus-minimus", "latissimus-dorsi",
+        "teres-major", "teres-minor", "rhomboid-major", "rhomboid-minor", "erector-spinae",
+        "quadratus-lumborum", "multifidus", "psoas-major",
     )
     private val roleCoeff = mapOf(
         ExerciseRole.PRIMARY.name to 1.0,
@@ -45,7 +46,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 17)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 18)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -90,7 +91,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-lateral-head").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-medial-head").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-long-head").role)
-        assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("rotator-cuff").role)
+        assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("teres-minor").role)
         // Los grupos nuevos se reparten en subpartes anatómicas concretas.
         val curl = byId.getValue("0023").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, curl.getValue("biceps-long-head").role)
@@ -105,12 +106,20 @@ class CatalogReviewIntegrityTest {
         // Ejercicio combinado: elevación frontal + pullover deben incluir ambos motores.
         val frontRaisePullover = byId.getValue("0040").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("front-deltoid").role)
-        assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("upper-back").role)
+        assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("latissimus-dorsi").role)
+        assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("teres-major").role)
         assertEquals(ExerciseRole.SECONDARY.name, frontRaisePullover.getValue("chest").role)
+        val latPulldown = byId.getValue("2330").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, latPulldown.getValue("latissimus-dorsi").role)
+        assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("teres-major").role)
+        assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("rhomboid-major").role)
+        val sideBend = byId.getValue("0002").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("quadratus-lumborum").role)
+        assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("erector-spinae").role)
         val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
-        val sideBend = byId.getValue("0407").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, sideBend.getValue("obliques").role)
+        assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("teres-minor").role)
+        val sideBendObliques = byId.getValue("0407").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, sideBendObliques.getValue("obliques").role)
         val calfRaise = byId.getValue("1379").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, calfRaise.getValue("calves").role)
         assertFalse(calfRaise.containsKey("hamstring"))

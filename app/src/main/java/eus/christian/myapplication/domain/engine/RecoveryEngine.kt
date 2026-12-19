@@ -49,6 +49,12 @@ object RecoveryEngine {
             "biceps-femoris-long-head", "biceps-femoris-short-head",
         ),
         "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
+        "upper-back" to listOf("latissimus-dorsi", "teres-major"),
+        "rhomboids" to listOf("rhomboid-major", "rhomboid-minor"),
+        "rotator-cuff" to listOf("teres-minor"),
+        "lower-back" to listOf(
+            "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
+        ),
     )
 
     private val SUBGROUP_PARENT = mapOf(
@@ -84,6 +90,15 @@ object RecoveryEngine {
         "gluteus-maximus" to "gluteal",
         "gluteus-medius" to "gluteal",
         "gluteus-minimus" to "gluteal",
+        "latissimus-dorsi" to "upper-back",
+        "teres-major" to "upper-back",
+        "teres-minor" to "rotator-cuff",
+        "rhomboid-major" to "rhomboids",
+        "rhomboid-minor" to "rhomboids",
+        "erector-spinae" to "lower-back",
+        "quadratus-lumborum" to "lower-back",
+        "multifidus" to "lower-back",
+        "psoas-major" to "lower-back",
     )
 
     private val MUSCLE_TO_GROUP: Map<String, String> = buildMap {

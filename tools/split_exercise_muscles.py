@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Reparte los grupos musculares del catálogo en sus subpartes anatómicas.
 
-Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring` y
-`gluteal` de `tools/exercise_muscle_review.json` en las subpartes concretas
-definidas en `app/src/main/assets/muscles/muscles.json`:
+Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring`,
+`gluteal`, `upper-back`, `lower-back`, `rhomboids` y `rotator-cuff` de
+`tools/exercise_muscle_review.json` en las subpartes concretas definidas en
+`app/src/main/assets/muscles/muscles.json`:
 
 - Bíceps braquial: cabeza larga/corta, braquial anterior y coracobraquial.
 - Tríceps: cabeza larga/lateral/medial.
 - Antebrazo: compartimentos anterior/posterior/lateral.
 - Isquiotibiales: semitendinoso, semimembranoso y bíceps femoral largo/corto.
 - Glúteo: mayor, medio y menor.
+- Espalda alta: dorsal ancho y redondo mayor; redondo menor en manguito rotador.
+- Romboides: mayor y menor.
+- Espalda baja: erector de la columna, cuadrado lumbar, multífidos y psoas mayor.
 
 El reparto usa patrones del nombre del ejercicio (bisagra vs. curl, extensión
 sobre la cabeza vs. pushdown, flexo/extensión de muñeca, abducción, etc.),
@@ -34,7 +38,10 @@ ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 ROLE_COEF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
 MAX_MUSCLES = 10
 
-COARSE_GROUPS = {"biceps", "triceps", "forearm", "hamstring", "gluteal"}
+COARSE_GROUPS = {
+    "biceps", "triceps", "forearm", "hamstring", "gluteal",
+    "upper-back", "lower-back", "rhomboids", "rotator-cuff",
+}
 REMOVED_MUSCLES = {"feet"}
 
 
@@ -160,12 +167,73 @@ def gluteal_distribution(name: str) -> dict[str, float]:
     return dict(zip(("gluteus-maximus", "gluteus-medius", "gluteus-minimus"), weights))
 
 
+def upper_back_distribution(name: str) -> dict[str, float]:
+    if has(name, "pullover", "pull over"):
+        teres_major = 0.45
+    elif has(
+        name, "close grip", "close-grip", "neutral", "parallel grip", "twin handle",
+        "high row", "rear delt row", "rear deltoid row", "face pull",
+    ):
+        teres_major = 0.42
+    elif has(name, "lat stretch", "stretch"):
+        teres_major = 0.20
+    else:
+        teres_major = 0.30
+    teres_major = min(max(teres_major, 0.15), 0.50)
+    return {
+        "latissimus-dorsi": 1.0 - teres_major,
+        "teres-major": teres_major,
+    }
+
+
+def rhomboid_distribution(name: str) -> dict[str, float]:
+    return {"rhomboid-major": 0.65, "rhomboid-minor": 0.35}
+
+
+def rotator_cuff_distribution(name: str) -> dict[str, float]:
+    return {"teres-minor": 1.0}
+
+
+def lower_back_distribution(name: str) -> dict[str, float]:
+    if has(
+        name, "leg raise", "knee raise", "hip raise", "sit up", "sit-up", "crunch", "v up",
+        "v-up", "flutter", "scissor", "mountain climber", "hanging", "pike", "sprint",
+        "run", "walk", "kick", "lunge",
+    ):
+        weights = (0.18, 0.12, 0.20, 0.50)
+    elif has(
+        name, "side bend", "lateral", "side plank", "suitcase", "carry", "wood chop", "twist",
+    ):
+        weights = (0.25, 0.48, 0.15, 0.12)
+    elif has(
+        name, "plank", "bridge", "stability", "balance", "stretch", "roll", "dead bug",
+        "bird dog",
+    ):
+        weights = (0.28, 0.18, 0.38, 0.16)
+    elif has(
+        name, "back extension", "hyperextension", "superman", "good morning", "deadlift",
+        "romanian", "rdl", "stiff", "squat", "swing", "clean", "snatch", "row",
+        "bent over", "pull",
+    ):
+        weights = (0.48, 0.13, 0.27, 0.12)
+    else:
+        weights = (0.44, 0.16, 0.26, 0.14)
+    return dict(zip(
+        ("erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major"),
+        weights,
+    ))
+
+
 DISTRIBUTIONS = {
     "biceps": biceps_distribution,
     "triceps": triceps_distribution,
     "forearm": forearm_distribution,
     "hamstring": hamstring_distribution,
     "gluteal": gluteal_distribution,
+    "upper-back": upper_back_distribution,
+    "rhomboids": rhomboid_distribution,
+    "rotator-cuff": rotator_cuff_distribution,
+    "lower-back": lower_back_distribution,
 }
 
 

@@ -15,7 +15,7 @@ ROLE_COEFF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 DEFAULT_REVIEW_PATH = Path(__file__).resolve().with_name("exercise_muscle_review.json")
 
-# Taxonomía de 52 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
+# Taxonomía de 61 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
 # `feet` queda fuera del seguimiento; las guías `biceps`, `triceps`… solo se usan
 # como respaldo de importación, ya que la revisión ya apunta a sus subpartes.
 ALLOWED_MUSCLE_IDS = {
@@ -28,7 +28,9 @@ ALLOWED_MUSCLE_IDS = {
     "biceps-femoris-short-head", "biceps-long-head", "biceps-short-head", "brachialis",
     "coracobrachialis", "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
     "forearm-anterior", "forearm-posterior", "forearm-lateral", "gluteus-maximus",
-    "gluteus-medius", "gluteus-minimus",
+    "gluteus-medius", "gluteus-minimus", "latissimus-dorsi", "teres-major", "teres-minor",
+    "rhomboid-major", "rhomboid-minor", "erector-spinae", "quadratus-lumborum", "multifidus",
+    "psoas-major",
 }
 
 

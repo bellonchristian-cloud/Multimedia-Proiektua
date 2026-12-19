@@ -42,6 +42,11 @@ SUB_GROUP_MUSCLES = [
     "forearm-anterior", "forearm-posterior", "forearm-lateral",
     # Glúteo
     "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+    # Espalda alta y romboides
+    "latissimus-dorsi", "teres-major", "teres-minor",
+    "rhomboid-major", "rhomboid-minor",
+    # Espalda baja y profundos del core
+    "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
 ]
 # Recorte del cuerpo sin cabeza ni pelo: el mapa escala el tronco y las piernas
 # para aprovechar el espacio que ocupaba la cabeza (origen/ventana por asset).
@@ -88,6 +93,11 @@ MUSCLE_NAMES_ES = {
     "forearm-lateral": "Antebrazo lateral (braquiorradial)",
     "gluteus-maximus": "Glúteo mayor", "gluteus-medius": "Glúteo medio",
     "gluteus-minimus": "Glúteo menor",
+    "latissimus-dorsi": "Dorsal ancho", "teres-major": "Redondo mayor",
+    "teres-minor": "Redondo menor", "rhomboid-major": "Romboides mayor",
+    "rhomboid-minor": "Romboides menor", "erector-spinae": "Erector de la columna",
+    "quadratus-lumborum": "Cuadrado lumbar", "multifidus": "Multífidos",
+    "psoas-major": "Psoas mayor",
     # Etiqueta heredada para ejercicios del catálogo; las piezas neutras no están en la taxonomía.
     "feet": "Pies",
 }
@@ -120,6 +130,11 @@ MUSCLE_NAMES_EU = {
     "forearm-lateral": "Aurrebeso albokoa (brakiorradiala)",
     "gluteus-maximus": "Gluteo nagusia", "gluteus-medius": "Gluteo ertaina",
     "gluteus-minimus": "Gluteo txikia",
+    "latissimus-dorsi": "Dortsal handia", "teres-major": "Teres nagusia",
+    "teres-minor": "Teres txikia", "rhomboid-major": "Erronboide nagusia",
+    "rhomboid-minor": "Erronboide txikia", "erector-spinae": "Bizkarrezur-erektoresak",
+    "quadratus-lumborum": "Gerri-kuadratua", "multifidus": "Multifidoak",
+    "psoas-major": "Psoas nagusia",
     "feet": "Oinak",
 }
 MUSCLE_NAMES_EN = {
@@ -149,6 +164,11 @@ MUSCLE_NAMES_EN = {
     "forearm-lateral": "Forearm lateral (brachioradialis)",
     "gluteus-maximus": "Gluteus maximus", "gluteus-medius": "Gluteus medius",
     "gluteus-minimus": "Gluteus minimus",
+    "latissimus-dorsi": "Latissimus dorsi", "teres-major": "Teres major",
+    "teres-minor": "Teres minor", "rhomboid-major": "Rhomboid major",
+    "rhomboid-minor": "Rhomboid minor", "erector-spinae": "Erector spinae",
+    "quadratus-lumborum": "Quadratus lumborum", "multifidus": "Multifidus",
+    "psoas-major": "Psoas major",
     "feet": "Feet",
 }
 

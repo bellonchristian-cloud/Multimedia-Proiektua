@@ -64,7 +64,7 @@ class RecoveryFlowTest {
     @Test
     fun overviewReturnsAllMusclesAndEligibleList() = runBlocking {
         val overview = repository.getOverview(now, today)
-        assertEquals(52, overview.muscles.size)
+        assertEquals(61, overview.muscles.size)
         assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
         assertFalse("feet" in overview.muscles)
         assertTrue(
@@ -74,6 +74,9 @@ class RecoveryFlowTest {
                 "brachialis", "coracobrachialis", "triceps-long-head", "triceps-lateral-head",
                 "triceps-medial-head", "forearm-anterior", "forearm-posterior", "forearm-lateral",
                 "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+                "latissimus-dorsi", "teres-major", "teres-minor",
+                "rhomboid-major", "rhomboid-minor",
+                "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
             ).all { it in overview.muscles },
         )
     }
@@ -83,7 +86,7 @@ class RecoveryFlowTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         val taxonomy = Taxonomy(context)
         val ids = taxonomy.allMuscleIds
-        assertEquals(52, ids.size)
+        assertEquals(61, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertFalse("feet" in ids)
         val sectionIds = eus.christian.myapplication.feature.recovery.muscleListSections.flatMap { it.allMuscleIds }

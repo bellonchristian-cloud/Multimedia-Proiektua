@@ -89,6 +89,7 @@ class CatalogSeederTest {
         val deadlift = database.exerciseDao().getMuscles("0032").associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY, deadlift.getValue("biceps-femoris-long-head").role)
         assertEquals(ExerciseRole.PRIMARY, deadlift.getValue("gluteus-maximus").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("erector-spinae").role)
         assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("quadriceps").role)
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("abs").role)
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("forearm-anterior").role)
@@ -102,6 +103,9 @@ class CatalogSeederTest {
         assertTrue("neck" in allMuscleIds)
         assertTrue("biceps-long-head" in allMuscleIds)
         assertTrue("gluteus-minimus" in allMuscleIds)
+        assertTrue("latissimus-dorsi" in allMuscleIds)
+        assertTrue("rhomboid-minor" in allMuscleIds)
+        assertTrue("psoas-major" in allMuscleIds)
         assertTrue(database.exerciseDao().getMuscles("1428").none { it.muscleId == "hands" })
     }
 

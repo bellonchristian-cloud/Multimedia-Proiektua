@@ -309,4 +309,29 @@ class MuscleActivationEngineTest {
         assertTrue(abduction.getValue("gluteus-minimus") > 0.0)
         assertEquals(1.0, hipThrust.values.sum(), 0.0001)
     }
+
+    @Test
+    fun backSubpartsFollowPulloverExtensionAndLateralPattern() {
+        val upper = listOf(muscle("upper-back", ExerciseRole.PRIMARY, 1.0))
+        val pullover = stimulus("barbell pullover", upper)
+        val latPulldown = stimulus("cable lat pulldown", upper)
+        assertTrue(pullover.getValue("teres-major") > latPulldown.getValue("teres-major"))
+        assertTrue(pullover.getValue("latissimus-dorsi") > 0.0)
+        assertEquals(1.0, pullover.values.sum(), 0.0001)
+
+        val rhomboids = listOf(muscle("rhomboids", ExerciseRole.SECONDARY, 0.5))
+        val rowPull = stimulus("barbell row", rhomboids)
+        assertTrue(rowPull.getValue("rhomboid-major") > rowPull.getValue("rhomboid-minor"))
+        val cuff = stimulus("cable external rotation", listOf(muscle("rotator-cuff", ExerciseRole.PRIMARY, 1.0)))
+        assertEquals(1.0, cuff.getValue("teres-minor"), 0.0001)
+
+        val lowerBack = listOf(muscle("lower-back", ExerciseRole.SECONDARY, 0.5))
+        val sideBend = stimulus("dumbbell side bend", lowerBack)
+        val extension = stimulus("hyperextension", lowerBack)
+        val legRaise = stimulus("hanging leg raise", lowerBack)
+        assertTrue(sideBend.getValue("quadratus-lumborum") > extension.getValue("quadratus-lumborum"))
+        assertTrue(extension.getValue("erector-spinae") > sideBend.getValue("erector-spinae"))
+        assertTrue(legRaise.getValue("psoas-major") > legRaise.getValue("erector-spinae"))
+        assertEquals(extension.values.sum(), sideBend.values.sum(), 0.0001)
+    }
 }

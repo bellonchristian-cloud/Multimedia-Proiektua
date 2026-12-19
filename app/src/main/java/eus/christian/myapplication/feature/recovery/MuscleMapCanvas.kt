@@ -56,7 +56,9 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
     "${asset.hashCode()}|${asset.parts.size}"
 
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
-private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus", "gluteus-minimus", "head", "hair")
+private val HIDDEN_ON_MAP_SLUGS = setOf(
+    "hip-flexors", "serratus", "gluteus-minimus", "multifidus", "psoas-major", "head", "hair",
+)
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
 private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet")
@@ -554,6 +556,45 @@ private fun addTrapeziusSide(
     }
 }
 
+/** Espalda alta: la pieza grande es el dorsal ancho; las superiores laterales se reparten entre redondo mayor y menor. */
+private fun addUpperBackSide(
+    paths: List<String>,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 2) {
+        infos.forEach { pieces.add(piece("upper-back", "upper-back", it.path)) }
+        return
+    }
+    val latissimus = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
+    pieces.add(piece("latissimus-dorsi", "upper-back", latissimus!!.path))
+    val rest = infos.filter { it !== latissimus }
+    if (rest.size == 1) {
+        pieces.add(piece("teres-major", "upper-back", rest.first().path))
+        return
+    }
+    val byY = rest.sortedBy { it.bounds.centerY() }
+    pieces.add(piece("teres-minor", "rotator-cuff", byY.first().path))
+    byY.drop(1).forEach { pieces.add(piece("teres-major", "upper-back", it.path)) }
+}
+
+/** Espalda baja: la columna principal ya dibujada es el erector; la lateral pequeña es el cuadrado lumbar. */
+private fun addLowerBackSide(
+    paths: List<String>,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 2) {
+        infos.forEach { pieces.add(piece("lower-back", "lower-back", it.path)) }
+        return
+    }
+    val erector = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
+    pieces.add(piece("erector-spinae", "lower-back", erector!!.path))
+    infos.filter { it !== erector }.forEach {
+        pieces.add(piece("quadratus-lumborum", "lower-back", it.path))
+    }
+}
+
 private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
     val centerX = (asset.viewBox.originX + asset.viewBox.width / 2.0).toFloat()
     val isBack = asset.parts.any { it.slug == "gluteal" }
@@ -611,6 +652,16 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
                 addPlain(part.common, "gluteal", pieces)
                 addGlutealSide(part.left, pieces)
                 addGlutealSide(part.right, pieces)
+            }
+            "upper-back" -> {
+                addPlain(part.common, "upper-back", pieces)
+                addUpperBackSide(part.left, pieces)
+                addUpperBackSide(part.right, pieces)
+            }
+            "lower-back" -> {
+                addPlain(part.common, "lower-back", pieces)
+                addLowerBackSide(part.left, pieces)
+                addLowerBackSide(part.right, pieces)
             }
             else -> {
                 addPlain(part.common, part.slug, pieces)
