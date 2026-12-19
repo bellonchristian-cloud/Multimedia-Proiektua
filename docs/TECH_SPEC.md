@@ -123,8 +123,9 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 - Las rutas de assets de imagen/GIF se guardan en `Exercise`; Coil carga `asset://`/`file:///android_asset/...` con placeholder de miniatura y GIF solo en detalle.
 
 ### 4.3 Búsqueda y filtros
-- `searchName` normalizado (NFD sin diacríticos, minúsculas) por idioma; consulta Room `LIKE %q%` sobre nombre traducido + original; filtros por `bodyPart`, `equipment`, `muscleId` (join `ExerciseMuscle`), `isCardio`.
-- Debounce de 200 ms en UI; 1324 filas no requieren FTS.
+- **Biblioteca**: al cargar el catálogo por idioma se precalcula `normalizedSearchText` (NFD sin diacríticos, minúsculas) para cada fila; teclear solo normaliza la consulta una vez y hace `contains` de sus términos sobre textos ya normalizados, sin repetir `Normalizer` por fila ni duplicar el filtrado por tecla. La carga inicial de filas se construye en `Dispatchers.Default`.
+- **Selectores de ejercicio** (entreno y editor de sesión): `searchExercises` normaliza la consulta y usa `getDisplayPage` si está vacía o `ExerciseDao.search` (`LIKE` sobre `nameOriginal`/`searchName`) con debounce y cancelación del trabajo anterior para evitar resultados fuera de orden y consultas redundantes.
+- `searchName` normalizado por idioma en el seed; filtros por `bodyPart`, `equipment`, `muscleId` (join `ExerciseMuscle`), `isCardio`. Con 1.324 filas no se necesita FTS.
 
 ## 5. Mapa muscular (port de MuscleMapJS)
 

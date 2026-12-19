@@ -9,7 +9,9 @@ import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.core.util.TextNormalizer
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,7 @@ data class ExerciseRowUi(
     val equipmentLabel: String,
     val targetLabel: String = "",
     val searchText: String = "",
+    val normalizedSearchText: String = "",
 )
 
 data class LibraryUiState(
@@ -66,18 +69,22 @@ class LibraryViewModel @Inject constructor(
             runCatching {
                 exerciseDao.getDisplayPage(lang = normalizedLang, limit = 2000, offset = 0)
             }.onSuccess { data ->
-                val lang = _state.value.lang
-                val rows = data.map { row ->
-                    val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
-                    ExerciseRowUi(
-                        row = row,
-                        categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
-                        equipmentLabel = taxonomy.equipmentLabel(row.exercise.equipment, lang),
-                        targetLabel = row.primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
-                            ?: taxonomy.targetLabel(row.exercise.target, lang),
-                        searchText = display + " " +
-                            ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal),
-                    )
+                val rows = withContext(Dispatchers.Default) {
+                    val lang = _state.value.lang
+                    data.map { row ->
+                        val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
+                        val searchText = display + " " +
+                            ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal)
+                        ExerciseRowUi(
+                            row = row,
+                            categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
+                            equipmentLabel = taxonomy.equipmentLabel(row.exercise.equipment, lang),
+                            targetLabel = row.primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
+                                ?: taxonomy.targetLabel(row.exercise.target, lang),
+                            searchText = searchText,
+                            normalizedSearchText = TextNormalizer.normalize(searchText),
+                        )
+                    }
                 }
                 allRows = rows
                 _state.value = _state.value.copy(
@@ -86,9 +93,9 @@ class LibraryViewModel @Inject constructor(
                     bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted(),
                     equipments = data.map { it.exercise.equipment }.distinct().sorted(),
                     bodyPartLabels = data.map { it.exercise.bodyPart }.distinct()
-                        .associateWith { taxonomy.categoryLabel(it, lang) },
+                        .associateWith { taxonomy.categoryLabel(it, _state.value.lang) },
                     equipmentLabels = data.map { it.exercise.equipment }.distinct()
-                        .associateWith { taxonomy.equipmentLabel(it, lang) },
+                        .associateWith { taxonomy.equipmentLabel(it, _state.value.lang) },
                     error = null,
                 )
                 applyFilters()
@@ -131,13 +138,19 @@ class LibraryViewModel @Inject constructor(
         val current = _state.value
         val bodyPartFilter = current.bodyPartFilter
         val equipmentFilter = current.equipmentFilter
-        val filtered = if (TextNormalizer.normalize(current.query).isBlank() && bodyPartFilter == null && equipmentFilter == null) {
-            allRows
-        } else {
-            allRows.filter { row ->
+        val query = TextNormalizer.normalize(current.query)
+        val terms = if (query.isBlank()) emptyList() else query.split(' ').filter { it.isNotEmpty() }
+        val noFilters = bodyPartFilter == null && equipmentFilter == null
+        val filtered = when {
+            terms.isEmpty() && noFilters -> allRows
+            terms.isEmpty() -> allRows.filter { row ->
+                (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
+                    (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter)
+            }
+            else -> allRows.filter { row ->
                 (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
                     (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter) &&
-                    TextNormalizer.matches(current.query, row.searchText)
+                    terms.all { term -> row.normalizedSearchText.contains(term) }
             }
         }
         _state.value = current.copy(rows = filtered, loading = false, error = null)

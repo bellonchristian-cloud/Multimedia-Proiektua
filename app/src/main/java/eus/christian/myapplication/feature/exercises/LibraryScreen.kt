@@ -61,7 +61,7 @@ fun LibraryScreen(
     val lang = contentLanguage(configuration.locales[0].language)
     var query by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(lang, query) {
+    LaunchedEffect(lang) {
         viewModel.load(lang, query)
     }
 

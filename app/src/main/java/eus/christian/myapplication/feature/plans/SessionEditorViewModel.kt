@@ -19,7 +19,10 @@ import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.repository.PlanRepository
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +68,7 @@ class SessionEditorViewModel @Inject constructor(
 
     private val _picker = MutableStateFlow(ExercisePickerState())
     val picker: StateFlow<ExercisePickerState> = _picker.asStateFlow()
+    private var pickerSearchJob: Job? = null
 
     private suspend fun load(): SessionEditorUiState {
         val session = planRepository.getSession(sessionId) ?: return SessionEditorUiState(loading = false)
@@ -108,18 +112,27 @@ class SessionEditorViewModel @Inject constructor(
     }
 
     fun closePicker() {
+        pickerSearchJob?.cancel()
         _picker.value = ExercisePickerState()
     }
 
     fun searchPicker(query: String) {
         _picker.value = _picker.value.copy(query = query)
-        viewModelScope.launch {
+        pickerSearchJob?.cancel()
+        pickerSearchJob = viewModelScope.launch {
+            if (query.isNotBlank()) delay(180)
             val normalized = TextNormalizer.normalize(query)
             val lang = contentLang
-            val rows = if (normalized.isBlank()) {
-                exerciseDao.getDisplayPage(lang, limit = 60, offset = 0)
-            } else {
-                exerciseDao.search(normalized, lang, limit = 60)
+            val rows = try {
+                if (normalized.isBlank()) {
+                    exerciseDao.getDisplayPage(lang, limit = 60, offset = 0)
+                } else {
+                    exerciseDao.search(normalized, lang, limit = 60)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
             }
             _picker.value = _picker.value.copy(rows = rows)
         }

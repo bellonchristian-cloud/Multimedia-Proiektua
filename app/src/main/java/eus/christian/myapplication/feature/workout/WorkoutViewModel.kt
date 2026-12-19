@@ -31,6 +31,7 @@ import eus.christian.myapplication.domain.repository.WorkoutRepository
 import eus.christian.myapplication.service.SessionReminderWorker
 import eus.christian.myapplication.service.WorkoutTimerService
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,7 @@ class WorkoutViewModel @Inject constructor(
     private var lastFeedbackRestEndMs: Long? = null
     private var lastClearedRestEndMs: Long? = null
     private var timerRefreshJob: Job? = null
+    private var searchJob: Job? = null
 
     init {
         loadOrStart()
@@ -316,10 +318,16 @@ class WorkoutViewModel @Inject constructor(
     }
 
     fun searchExercises(query: String, lang: String) {
+        searchJob?.cancel()
         _state.update { it.copy(exerciseSearchLoading = true) }
-        viewModelScope.launch {
-            val choices = runCatching { workoutRepository.searchExercises(query, lang, 40) }
-                .getOrDefault(emptyList())
+        searchJob = viewModelScope.launch {
+            val choices = try {
+                workoutRepository.searchExercises(query, lang, 40)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
             _state.update { it.copy(exerciseChoices = choices, exerciseSearchLoading = false) }
         }
     }

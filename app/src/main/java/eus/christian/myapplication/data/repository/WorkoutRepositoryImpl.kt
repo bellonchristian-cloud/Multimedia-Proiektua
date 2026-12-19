@@ -18,6 +18,7 @@ import eus.christian.myapplication.core.database.entity.SetLogEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.PrCalculator
 import eus.christian.myapplication.domain.model.CardioType
@@ -595,18 +596,24 @@ class WorkoutRepositoryImpl @Inject constructor(
         workoutDao.updateSession(session.copy(isLight = isLight, updatedAt = now))
     }
 
-    override suspend fun searchExercises(query: String, lang: String, limit: Int): List<ExerciseChoice> =
-        exerciseDao.search(query = query, lang = lang, limit = limit)
-            .map { row ->
-                ExerciseChoice(
-                    id = row.exercise.id,
-                    name = row.displayName ?: row.exercise.nameOriginal,
-                    imageAsset = row.exercise.imageAsset,
-                    gifAsset = row.exercise.gifAsset,
-                    target = row.exercise.target,
-                    primaryMuscleId = row.primaryMuscleId,
-                )
-            }
+    override suspend fun searchExercises(query: String, lang: String, limit: Int): List<ExerciseChoice> {
+        val normalized = TextNormalizer.normalize(query)
+        val rows = if (normalized.isBlank()) {
+            exerciseDao.getDisplayPage(lang = lang, limit = limit, offset = 0)
+        } else {
+            exerciseDao.search(query = normalized, lang = lang, limit = limit)
+        }
+        return rows.map { row ->
+            ExerciseChoice(
+                id = row.exercise.id,
+                name = row.displayName ?: row.exercise.nameOriginal,
+                imageAsset = row.exercise.imageAsset,
+                gifAsset = row.exercise.gifAsset,
+                target = row.exercise.target,
+                primaryMuscleId = row.primaryMuscleId,
+            )
+        }
+    }
 
     override suspend fun getExerciseChoice(exerciseId: String, lang: String): ExerciseChoice? {
         val exercise = exerciseDao.getById(exerciseId) ?: return null
