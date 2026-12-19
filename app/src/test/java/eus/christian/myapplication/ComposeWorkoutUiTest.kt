@@ -139,7 +139,14 @@ class ComposeWorkoutUiTest {
         val setId = viewModel.state.value.detail!!.exercises.single().sets.first().set.id
         assertEquals(null, database.workoutDao().getSetLog(setId))
 
-        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        // Pausar la sesión y añadir una serie debe reanudarla automáticamente.
+        composeRule.onNodeWithContentDescription("Pausar sesión").performClick()
+        composeRule.waitUntilIdle { viewModel.state.value.paused }
+        composeRule.onNodeWithText("Añadir serie").performScrollTo().performClick()
+        composeRule.waitUntilIdle { !viewModel.state.value.paused }
+        composeRule.waitUntilIdle { viewModel.state.value.detail!!.exercises.single().sets.size == 4 }
+
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             shadowOf(Looper.getMainLooper()).idle()
             viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true
@@ -154,12 +161,12 @@ class ComposeWorkoutUiTest {
         assertTrue(viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true)
 
         // Pulsar de nuevo el tick desmarca la serie como hecha.
-        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performScrollTo().performClick()
         composeRule.waitUntilIdle {
             viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == false
         }
         assertFalse(database.workoutDao().getSetLog(setId)?.completed == true)
-        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performClick()
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performScrollTo().performClick()
         composeRule.waitUntilIdle {
             viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true
         }

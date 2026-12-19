@@ -295,6 +295,12 @@ class WorkoutViewModel @Inject constructor(
         }
     }
 
+    private suspend fun resumeIfPaused() {
+        if (preferences.readWorkoutTimer().sessionPaused) {
+            preferences.toggleWorkoutPause(System.currentTimeMillis())
+        }
+    }
+
     fun completeSet(
         setId: String,
         weightKg: Double?,
@@ -305,6 +311,7 @@ class WorkoutViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val sessionId = _state.value.detail?.session?.id ?: return@launch
+            resumeIfPaused()
             val exerciseData = _state.value.detail?.exercises?.firstOrNull { ex ->
                 ex.sets.any { it.set.id == setId }
             }
@@ -380,6 +387,7 @@ class WorkoutViewModel @Inject constructor(
 
     fun addExtraSet(sessionExerciseId: String) {
         viewModelScope.launch {
+            resumeIfPaused()
             workoutRepository.addExtraSet(sessionExerciseId)
             refreshDetail()
         }
