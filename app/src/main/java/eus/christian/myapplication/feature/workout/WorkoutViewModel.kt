@@ -101,6 +101,19 @@ class WorkoutViewModel @Inject constructor(
                             restTotalSec = snapshot.restTotalSec,
                         )
                     }
+                    val currentDetail = _state.value.detail
+                    if (currentDetail != null && snapshot.sessionId == currentDetail.session.id) {
+                        val currentActiveSetId = currentDetail.exercises
+                            .firstOrNull { it.exercise.id == snapshot.sessionExerciseId }
+                            ?.sets?.firstOrNull { it.log?.completed != true }?.set?.id
+                        if (snapshot.activeSetId != null && currentActiveSetId != null &&
+                            snapshot.activeSetId != currentActiveSetId
+                        ) {
+                            viewModelScope.launch {
+                                refreshDetail(selectExerciseId = snapshot.sessionExerciseId)
+                            }
+                        }
+                    }
                     if (snapshot.isResting && !snapshot.sessionPaused && remainingMs <= 0L && snapshot.restEndMs != null) {
                         if (lastFeedbackRestEndMs != snapshot.restEndMs) {
                             lastFeedbackRestEndMs = snapshot.restEndMs
@@ -179,6 +192,8 @@ class WorkoutViewModel @Inject constructor(
             setsCompleted = selected?.sets?.count { it.log?.completed == true } ?: 0,
             weightKg = activeSet?.let { it.log?.weightKg ?: it.set.targetWeightKg },
             reps = activeSet?.let { it.log?.reps ?: it.set.repMax },
+            sessionExerciseId = selected?.exercise?.id,
+            activeSetId = activeSet?.set?.id,
         )
     }
 

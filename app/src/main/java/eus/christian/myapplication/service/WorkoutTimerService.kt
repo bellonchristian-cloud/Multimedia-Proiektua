@@ -22,6 +22,8 @@ import eus.christian.myapplication.R
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.datastore.WorkoutTimerSnapshot
 import eus.christian.myapplication.domain.model.ThemeMode
+import eus.christian.myapplication.domain.repository.WorkoutRepository
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.roundToInt
 import javax.inject.Inject
@@ -45,6 +47,7 @@ import kotlinx.coroutines.runBlocking
 @AndroidEntryPoint
 class WorkoutTimerService : Service() {
     @Inject lateinit var preferences: AppPreferences
+    @Inject lateinit var workoutRepository: WorkoutRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
@@ -70,6 +73,9 @@ class WorkoutTimerService : Service() {
             }
             ACTION_TOGGLE_PAUSE -> scope.launch {
                 preferences.toggleWorkoutPause(System.currentTimeMillis())
+            }
+            ACTION_COMPLETE_SET -> scope.launch {
+                completeActiveSetFromNotification()
             }
         }
         startForegroundIfNeeded()
@@ -127,6 +133,72 @@ class WorkoutTimerService : Service() {
                         }
                     }
             }
+        }
+    }
+
+    private suspend fun completeActiveSetFromNotification() {
+        val snapshot = preferences.readWorkoutTimer()
+        val sessionId = snapshot.sessionId ?: return
+        val setId = snapshot.activeSetId ?: return
+        val detail = workoutRepository.getSessionDetail(sessionId) ?: return
+        val exerciseData = detail.exercises.firstOrNull { ex -> ex.sets.any { it.set.id == setId } } ?: return
+        val setData = exerciseData.sets.firstOrNull { it.set.id == setId } ?: return
+        val nowMs = System.currentTimeMillis()
+        if (snapshot.sessionPaused) {
+            preferences.toggleWorkoutPause(nowMs)
+        }
+        preferences.clearActiveRest()
+        val weight = snapshot.weightKg ?: setData.log?.weightKg ?: setData.set.targetWeightKg
+        val reps = snapshot.reps ?: setData.log?.reps ?: setData.set.repMax
+        val rir = setData.log?.rir ?: setData.set.targetRir
+        workoutRepository.logSet(
+            setId = setId,
+            weightKg = weight,
+            reps = reps,
+            rir = rir,
+            completed = true,
+            now = Instant.now(),
+            notes = setData.log?.notes,
+        )
+        val updated = workoutRepository.getSessionDetail(sessionId) ?: detail
+        val currentIndex = updated.exercises.indexOfFirst { it.exercise.id == exerciseData.exercise.id }
+            .coerceAtLeast(0)
+        val chosen = updated.exercises.getOrNull(currentIndex)
+            ?.takeIf { ex -> ex.sets.any { it.log?.completed != true } }
+            ?: updated.exercises.drop(currentIndex + 1)
+                .firstOrNull { ex -> ex.sets.any { it.log?.completed != true } }
+            ?: updated.exercises.getOrNull(currentIndex)
+            ?: updated.exercises.firstOrNull()
+        if (chosen != null) {
+            val chosenIndex = updated.exercises.indexOfFirst { it.exercise.id == chosen.exercise.id }
+            val activeSet = chosen.sets.firstOrNull { it.log?.completed != true } ?: chosen.sets.lastOrNull()
+            preferences.saveWorkoutSnapshot(
+                sessionId = updated.session.id,
+                sessionName = updated.session.sessionName,
+                sessionStartedAtMs = updated.session.startedAt?.toEpochMilli(),
+                exerciseName = chosen.displayName,
+                exerciseIndex = if (chosenIndex >= 0) chosenIndex + 1 else 0,
+                exerciseTotal = updated.exercises.size,
+                setNumber = activeSet?.set?.let { it.setIndex + 1 } ?: 0,
+                setTotal = chosen.sets.size,
+                setsCompleted = chosen.sets.count { it.log?.completed == true },
+                weightKg = activeSet?.let { it.log?.weightKg ?: it.set.targetWeightKg },
+                reps = activeSet?.let { it.log?.reps ?: it.set.repMax },
+                sessionExerciseId = chosen.exercise.id,
+                activeSetId = activeSet?.set?.id,
+            )
+        }
+        val restSec = setData.set.restSec ?: exerciseData.exercise.restSec
+        if (restSec > 0) {
+            preferences.saveActiveRest(
+                sessionId = sessionId,
+                endEpochMs = System.currentTimeMillis() + restSec * 1000L,
+                totalSec = restSec,
+                setNumber = setData.set.setIndex + 1,
+                setTotal = exerciseData.sets.size,
+                reps = reps,
+                weightKg = weight,
+            )
         }
     }
 
@@ -268,20 +340,20 @@ class WorkoutTimerService : Service() {
             } else {
                 setViewVisibility(R.id.notif_progress_row, View.GONE)
             }
+            setViewVisibility(R.id.notif_action_adjust, View.VISIBLE)
+            setViewVisibility(R.id.notif_action_sep1, View.VISIBLE)
             if (resting) {
-                setViewVisibility(R.id.notif_action_adjust, View.VISIBLE)
                 setViewVisibility(R.id.notif_action_skip, View.VISIBLE)
-                setViewVisibility(R.id.notif_action_sep1, View.VISIBLE)
                 setViewVisibility(R.id.notif_action_sep2, View.VISIBLE)
                 setTextViewText(R.id.notif_action_adjust, getString(R.string.workout_notification_adjust_rest))
                 setTextViewText(R.id.notif_action_skip, getString(R.string.workout_notification_skip_rest))
                 setOnClickPendingIntent(R.id.notif_action_adjust, serviceAction(ACTION_ADJUST_REST, 10))
                 setOnClickPendingIntent(R.id.notif_action_skip, serviceAction(ACTION_SKIP_REST, 11))
             } else {
-                setViewVisibility(R.id.notif_action_adjust, View.GONE)
                 setViewVisibility(R.id.notif_action_skip, View.GONE)
-                setViewVisibility(R.id.notif_action_sep1, View.GONE)
                 setViewVisibility(R.id.notif_action_sep2, View.GONE)
+                setTextViewText(R.id.notif_action_adjust, getString(R.string.workout_notification_complete_set))
+                setOnClickPendingIntent(R.id.notif_action_adjust, serviceAction(ACTION_COMPLETE_SET, 13))
             }
             setTextColor(R.id.notif_action_adjust, style.primaryColor)
             setTextColor(R.id.notif_action_skip, style.primaryColor)
@@ -300,7 +372,6 @@ class WorkoutTimerService : Service() {
             .setContentTitle(title)
             .setContentText(if (exerciseName.isBlank()) statusLine else "$exerciseName · $statusLine")
             .setCustomContentView(fullViews)
-            .setCustomBigContentView(fullViews)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -344,6 +415,7 @@ class WorkoutTimerService : Service() {
         const val ACTION_ADJUST_REST = "eus.christian.myapplication.action.ADJUST_REST"
         const val ACTION_SKIP_REST = "eus.christian.myapplication.action.SKIP_REST"
         const val ACTION_TOGGLE_PAUSE = "eus.christian.myapplication.action.TOGGLE_PAUSE"
+        const val ACTION_COMPLETE_SET = "eus.christian.myapplication.action.COMPLETE_SET"
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(

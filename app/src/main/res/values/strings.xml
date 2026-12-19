@@ -397,6 +397,7 @@
     <string name="workout_notification_adjust_rest">+15 s</string>
     <string name="workout_notification_skip_rest">Saltar descanso</string>
     <string name="workout_notification_pause">Pausar</string>
+    <string name="workout_notification_complete_set">✓ Serie hecha</string>
     <string name="workout_notification_resume">Reanudar</string>
     <string name="workout_notification_set_progress">Serie %1$d de %2$d</string>
     <string name="workout_sets_label">SERIES</string>
