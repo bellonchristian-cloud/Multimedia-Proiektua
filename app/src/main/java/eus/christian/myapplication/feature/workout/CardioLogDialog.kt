@@ -1,8 +1,6 @@
 package eus.christian.myapplication.feature.workout
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
-import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
+import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.feature.plans.cardioTypeLabel
@@ -56,18 +54,13 @@ fun CardioLogDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 SectionLabel(stringResource(R.string.cardio_type_label))
                 Spacer(Modifier.height(6.dp))
-                CardioType.entries.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { item ->
-                            SelectableSettingRow(
-                                title = stringResource(cardioTypeLabel(item)),
-                                selected = type == item,
-                                onClick = { type = item },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+                SelectionDropdown(
+                    selected = type,
+                    options = CardioType.entries,
+                    onSelect = { type = it },
+                    optionLabel = { stringResource(cardioTypeLabel(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = durationMin,
@@ -98,18 +91,13 @@ fun CardioLogDialog(
                 Spacer(Modifier.height(8.dp))
                 SectionLabel(stringResource(R.string.cardio_intensity_label))
                 Spacer(Modifier.height(6.dp))
-                Intensity.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { item ->
-                            SelectableSettingRow(
-                                title = stringResource(intensityLabel(item)),
-                                selected = intensity == item,
-                                onClick = { intensity = item },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+                SelectionDropdown(
+                    selected = intensity,
+                    options = Intensity.entries,
+                    onSelect = { intensity = it },
+                    optionLabel = { stringResource(intensityLabel(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = notes,

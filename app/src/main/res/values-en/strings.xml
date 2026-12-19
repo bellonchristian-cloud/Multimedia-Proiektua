@@ -305,6 +305,7 @@
     <string name="cardio_distance_label">Distance (km)</string>
     <string name="cardio_hr_label">Avg HR (bpm)</string>
     <string name="cardio_intensity_label">Intensity</string>
+    <string name="cardio_intensity_none">Not set</string>
     <string name="cardio_notes_label">Notes (optional)</string>
     <string name="cardio_type_running">Running</string>
     <string name="cardio_type_walking">Walking</string>

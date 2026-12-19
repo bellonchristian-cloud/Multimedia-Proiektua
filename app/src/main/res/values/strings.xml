@@ -305,6 +305,7 @@
     <string name="cardio_distance_label">Distancia (km)</string>
     <string name="cardio_hr_label">FC media (lpm)</string>
     <string name="cardio_intensity_label">Intensidad</string>
+    <string name="cardio_intensity_none">Sin especificar</string>
     <string name="cardio_notes_label">Notas (opcional)</string>
     <string name="cardio_type_running">Correr</string>
     <string name="cardio_type_walking">Caminar</string>

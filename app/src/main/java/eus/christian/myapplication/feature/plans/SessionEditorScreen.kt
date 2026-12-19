@@ -45,7 +45,7 @@ import eus.christian.myapplication.core.designsystem.components.CircularIconButt
 import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
-import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
+import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.Intensity
@@ -592,18 +592,13 @@ private fun CardioTemplateDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 SectionLabel(stringResource(R.string.cardio_type_label))
                 Spacer(Modifier.height(6.dp))
-                CardioType.entries.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { item ->
-                            SelectableSettingRow(
-                                title = stringResource(cardioTypeLabel(item)),
-                                selected = type == item,
-                                onClick = { type = item },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
+                SelectionDropdown(
+                    selected = type,
+                    options = CardioType.entries,
+                    onSelect = { type = it },
+                    optionLabel = { stringResource(cardioTypeLabel(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = duration,
@@ -625,18 +620,19 @@ private fun CardioTemplateDialog(
                 Spacer(Modifier.height(8.dp))
                 SectionLabel(stringResource(R.string.cardio_intensity_label))
                 Spacer(Modifier.height(6.dp))
-                Intensity.entries.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { item ->
-                            SelectableSettingRow(
-                                title = stringResource(intensityLabel(item)),
-                                selected = intensity == item,
-                                onClick = { intensity = if (intensity == item) null else item },
-                                modifier = Modifier.weight(1f),
-                            )
+                SelectionDropdown(
+                    selected = intensity,
+                    options = listOf<Intensity?>(null) + Intensity.entries,
+                    onSelect = { intensity = it },
+                    optionLabel = { item ->
+                        if (item == null) {
+                            stringResource(R.string.cardio_intensity_none)
+                        } else {
+                            stringResource(intensityLabel(item))
                         }
-                    }
-                }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
