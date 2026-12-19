@@ -22,6 +22,7 @@ import eus.christian.myapplication.data.remote.PublicStats
 import eus.christian.myapplication.data.remote.SocialPost
 import eus.christian.myapplication.data.remote.SocialPostKind
 import eus.christian.myapplication.data.remote.SocialProfile
+import eus.christian.myapplication.data.remote.SocialReply
 import eus.christian.myapplication.domain.engine.ConsistencyEngine
 import eus.christian.myapplication.domain.engine.OccurrenceInput
 import eus.christian.myapplication.domain.model.PrType
@@ -75,6 +76,7 @@ data class SocialUiState(
     val info: String? = null,
     val feed: List<SocialPost> = emptyList(),
     val feedLoading: Boolean = false,
+    val profiles: List<SocialProfile> = emptyList(),
     val localPrs: List<LocalPrOption> = emptyList(),
     val shareablePlans: List<ShareRoutineOption> = emptyList(),
     val myStats: PublicStats? = null,
@@ -122,6 +124,7 @@ class SocialViewModel @Inject constructor(
                                 profile = null,
                                 busy = false,
                                 feed = emptyList(),
+                                profiles = emptyList(),
                             )
                         }
                     } else {
@@ -137,6 +140,12 @@ class SocialViewModel @Inject constructor(
                         }
                         loadFeed()
                         loadLocalOptions()
+                        viewModelScope.launch {
+                            runCatching { repository.loadProfiles(100) }
+                                .onSuccess { profiles ->
+                                    _state.update { state -> state.copy(profiles = profiles) }
+                                }
+                        }
                         launch { publicStatsSyncManager.syncIfPossible() }
                     }
                 }
@@ -540,6 +549,79 @@ class SocialViewModel @Inject constructor(
         }
     }
 
+    fun createReply(postId: String, body: String, parentReplyId: String? = null) {
+        val text = body.trim()
+        if (text.isEmpty()) return
+        if (text.length > 1000) {
+            _state.update { it.copy(error = "La respuesta es demasiado larga (máximo 1000 caracteres)") }
+            return
+        }
+        if (!_state.value.signedIn) return
+        _state.update { it.copy(busy = true, error = null, info = null) }
+        viewModelScope.launch {
+            runCatching { repository.createReply(postId, parentReplyId, text) }
+                .onSuccess { reply ->
+                    _state.update { state ->
+                        state.copy(
+                            busy = false,
+                            info = "Respuesta publicada",
+                            feed = state.feed.map { post ->
+                                if (post.id == postId) {
+                                    post.copy(replies = post.replies + reply)
+                                } else {
+                                    post
+                                }
+                            },
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(busy = false, error = error.message ?: "No se pudo publicar la respuesta")
+                    }
+                }
+        }
+    }
+
+    fun deleteReply(postId: String, reply: SocialReply) {
+        if (reply.authorId != _state.value.profile?.id) {
+            _state.update { it.copy(error = "Solo puedes eliminar tus propias respuestas") }
+            return
+        }
+        _state.update { it.copy(busy = true, error = null, info = null) }
+        viewModelScope.launch {
+            runCatching { repository.deleteReply(reply.id) }
+                .onSuccess {
+                    _state.update { state ->
+                        val removedIds = mutableSetOf(reply.id)
+                        var changed = true
+                        while (changed) {
+                            changed = false
+                            state.feed.firstOrNull { it.id == postId }?.replies.orEmpty().forEach { item ->
+                                if (item.parentReplyId in removedIds && removedIds.add(item.id)) changed = true
+                            }
+                        }
+                        state.copy(
+                            busy = false,
+                            info = "Respuesta eliminada",
+                            feed = state.feed.map { post ->
+                                if (post.id == postId) {
+                                    post.copy(replies = post.replies.filterNot { it.id in removedIds })
+                                } else {
+                                    post
+                                }
+                            },
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _state.update {
+                        it.copy(busy = false, error = error.message ?: "No se pudo eliminar la respuesta")
+                    }
+                }
+        }
+    }
+
     fun deletePost(post: SocialPost) {
         if (post.authorId != _state.value.profile?.id) {
             _state.update { it.copy(error = "Solo puedes eliminar tus propias publicaciones") }
@@ -567,7 +649,7 @@ class SocialViewModel @Inject constructor(
         _state.update { it.copy(busy = true, error = null, info = null) }
         viewModelScope.launch {
             runCatching { repository.deleteAccount() }
-                .onSuccess { _state.update { it.copy(busy = false, signedIn = false, profile = null, feed = emptyList()) } }
+                .onSuccess { _state.update { it.copy(busy = false, signedIn = false, profile = null, feed = emptyList(), profiles = emptyList()) } }
                 .onFailure { error -> _state.update { it.copy(busy = false, error = error.message ?: "No se pudo eliminar la cuenta") } }
         }
     }

@@ -5,6 +5,7 @@ import eus.christian.myapplication.data.remote.PublicStats
 import eus.christian.myapplication.data.remote.SocialPost
 import eus.christian.myapplication.data.remote.SocialPostKind
 import eus.christian.myapplication.data.remote.SocialProfile
+import eus.christian.myapplication.data.remote.SocialReply
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
@@ -19,6 +20,7 @@ interface SocialRepository {
     suspend fun signOut()
     suspend fun resetPassword(email: String)
     suspend fun loadProfile(): SocialProfile?
+    suspend fun loadProfiles(limit: Int = 100): List<SocialProfile>
     suspend fun updateProfile(username: String, displayName: String, bio: String?): SocialProfile?
     suspend fun uploadAvatar(bytes: ByteArray): SocialProfile?
     suspend fun updatePublicStats(stats: PublicStats): SocialProfile?
@@ -32,5 +34,7 @@ interface SocialRepository {
         imageBytes: ByteArray?,
     ): SocialPost
     suspend fun deletePost(postId: String, imagePath: String?)
+    suspend fun createReply(postId: String, parentReplyId: String?, body: String): SocialReply
+    suspend fun deleteReply(replyId: String)
     suspend fun deleteAccount()
 }

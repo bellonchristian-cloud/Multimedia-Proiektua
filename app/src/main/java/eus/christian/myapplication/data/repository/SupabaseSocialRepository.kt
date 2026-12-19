@@ -8,6 +8,8 @@ import eus.christian.myapplication.data.remote.SocialPostDto
 import eus.christian.myapplication.data.remote.SocialPostKind
 import eus.christian.myapplication.data.remote.SocialProfile
 import eus.christian.myapplication.data.remote.SocialProfileDto
+import eus.christian.myapplication.data.remote.SocialReply
+import eus.christian.myapplication.data.remote.SocialReplyDto
 import eus.christian.myapplication.domain.repository.SocialRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -126,6 +128,17 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
         return dto.toSocialProfile(supabase)
     }
 
+    private suspend fun loadProfileMap(supabase: SupabaseClient): Map<String, SocialProfile> =
+        supabase.postgrest.from("profiles").select()
+            .decodeList<SocialProfileDto>()
+            .associate { it.id to it.toSocialProfile(supabase) }
+
+    override suspend fun loadProfiles(limit: Int): List<SocialProfile> {
+        val supabase = client ?: return emptyList()
+        return runCatching { loadProfileMap(supabase).values.toList().take(limit) }
+            .getOrDefault(emptyList())
+    }
+
     private fun SocialProfileDto.toSocialProfile(supabase: SupabaseClient): SocialProfile {
         val url = avatarPath?.takeIf { it.isNotBlank() }?.let { path ->
             runCatching { supabase.storage.from("avatars").publicUrl(path) }.getOrNull()
@@ -203,9 +216,16 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
             }
             .decodeList<SocialPostDto>()
         if (posts.isEmpty()) return emptyList()
-        val profiles = runCatching {
-            supabase.postgrest.from("profiles").select().decodeList<SocialProfileDto>()
-        }.getOrDefault(emptyList()).associate { it.id to it.toSocialProfile(supabase) }
+        val profiles = runCatching { loadProfileMap(supabase) }.getOrDefault(emptyMap())
+        val repliesByPost = runCatching {
+            supabase.postgrest.from("post_replies")
+                .select {
+                    order("created_at", Order.ASCENDING)
+                    limit(500)
+                }
+                .decodeList<SocialReplyDto>()
+                .groupBy { it.postId }
+        }.getOrDefault(emptyMap())
         return posts.map { dto ->
             val imageUrl = dto.imagePath?.takeIf { it.isNotBlank() }?.let { path ->
                 runCatching { supabase.storage.from("post_images").publicUrl(path) }.getOrNull()
@@ -221,6 +241,17 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
                 imagePath = dto.imagePath,
                 imageUrl = imageUrl,
                 createdAt = dto.createdAt,
+                replies = repliesByPost[dto.id].orEmpty().map { reply ->
+                    SocialReply(
+                        id = reply.id,
+                        postId = reply.postId,
+                        authorId = reply.authorId,
+                        author = profiles[reply.authorId],
+                        parentReplyId = reply.parentReplyId,
+                        body = reply.body,
+                        createdAt = reply.createdAt,
+                    )
+                },
             )
         }
     }
@@ -284,6 +315,44 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
         }
         if (!imagePath.isNullOrBlank()) {
             runCatching { supabase.storage.from("post_images").delete(imagePath) }
+        }
+    }
+
+    override suspend fun createReply(postId: String, parentReplyId: String?, body: String): SocialReply {
+        val supabase = requireClient()
+        val userId = supabase.auth.currentUserOrNull()?.id ?: error("Sin sesión")
+        val id = UUID.randomUUID().toString()
+        val now = Instant.now().toString()
+        val text = body.trim()
+        require(text.isNotEmpty() && text.length <= 1000) { "La respuesta debe tener entre 1 y 1000 caracteres" }
+        val dto = SocialReplyDto(
+            id = id,
+            postId = postId,
+            authorId = userId,
+            parentReplyId = parentReplyId,
+            body = text,
+            createdAt = now,
+        )
+        supabase.postgrest.from("post_replies").insert(dto)
+        return SocialReply(
+            id = id,
+            postId = postId,
+            authorId = userId,
+            author = loadProfile(),
+            parentReplyId = parentReplyId,
+            body = text,
+            createdAt = now,
+        )
+    }
+
+    override suspend fun deleteReply(replyId: String) {
+        val supabase = requireClient()
+        val userId = supabase.auth.currentUserOrNull()?.id ?: error("Sin sesión")
+        supabase.postgrest.from("post_replies").delete {
+            filter {
+                eq("id", replyId)
+                eq("author_id", userId)
+            }
         }
     }
 

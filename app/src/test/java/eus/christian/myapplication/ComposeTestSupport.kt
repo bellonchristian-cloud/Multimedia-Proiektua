@@ -9,6 +9,7 @@ import eus.christian.myapplication.data.remote.PublicStats
 import eus.christian.myapplication.data.remote.SocialPost
 import eus.christian.myapplication.data.remote.SocialPostKind
 import eus.christian.myapplication.data.remote.SocialProfile
+import eus.christian.myapplication.data.remote.SocialReply
 import eus.christian.myapplication.domain.repository.SocialRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -59,6 +60,7 @@ class NoopSocialRepository : SocialRepository {
     override suspend fun signOut() = Unit
     override suspend fun resetPassword(email: String) = Unit
     override suspend fun loadProfile(): SocialProfile? = null
+    override suspend fun loadProfiles(limit: Int): List<SocialProfile> = emptyList()
     override suspend fun updateProfile(username: String, displayName: String, bio: String?): SocialProfile? = null
     override suspend fun uploadAvatar(bytes: ByteArray): SocialProfile? = null
     override suspend fun updatePublicStats(stats: PublicStats): SocialProfile? = null
@@ -73,6 +75,9 @@ class NoopSocialRepository : SocialRepository {
     ): SocialPost = error("No disponible en pruebas")
 
     override suspend fun deletePost(postId: String, imagePath: String?) = Unit
+    override suspend fun createReply(postId: String, parentReplyId: String?, body: String): SocialReply =
+        error("No disponible en pruebas")
+    override suspend fun deleteReply(replyId: String) = Unit
     override suspend fun deleteAccount() = Unit
 }
 

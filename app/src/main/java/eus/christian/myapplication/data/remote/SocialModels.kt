@@ -48,6 +48,26 @@ data class SocialPostDto(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+@Serializable
+data class SocialReplyDto(
+    val id: String,
+    @SerialName("post_id") val postId: String,
+    @SerialName("author_id") val authorId: String,
+    @SerialName("parent_reply_id") val parentReplyId: String? = null,
+    val body: String,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+data class SocialReply(
+    val id: String,
+    val postId: String,
+    val authorId: String,
+    val author: SocialProfile?,
+    val parentReplyId: String? = null,
+    val body: String,
+    val createdAt: String?,
+)
+
 data class SocialPost(
     val id: String,
     val authorId: String,
@@ -59,4 +79,5 @@ data class SocialPost(
     val imagePath: String? = null,
     val imageUrl: String?,
     val createdAt: String?,
+    val replies: List<SocialReply> = emptyList(),
 )

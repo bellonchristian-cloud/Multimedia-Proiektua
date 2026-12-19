@@ -415,6 +415,8 @@
     <string name="workout_rir_failure">0 (hutsa)</string>
 
     <string name="history_sessions_section">Saioen historia</string>
+    <string name="progress_sessions_list_title">Saioen historia</string>
+    <string name="calendar_month_sessions">Hilabete honetako saioak</string>
     <string name="history_sessions_empty">Oraindik ez dago saio osaturik.</string>
     <string name="history_day_exercises">ARIKETAK</string>
     <string name="history_day_sets">SERIEK</string>
@@ -610,9 +612,15 @@
     <string name="social_compose_routine">Errutina</string>
     <string name="social_compose_photo">Argazkia</string>
     <string name="social_compose_stats">Estatistikak</string>
-    <string name="social_feed_title">Komunitatearen jarioa</string>
+    <string name="social_feed_title">Komunitatearen bloga</string>
     <string name="social_feed_refresh">Freskatu</string>
-    <string name="social_feed_empty">Oraindik ez dago argitalpenik. Izan zaitez lehena!</string>
+    <string name="social_feed_empty">Oraindik ez dago argitalpenik blogean. Izan zaitez lehena!</string>
+    <string name="social_blog_placeholder">Idatzi zerbait… erabili @erabiltzailea aipatzeko</string>
+    <string name="social_reply">Erantzun</string>
+    <string name="social_reply_placeholder">Idatzi erantzun bat…</string>
+    <string name="social_remove_reply">Erantzuna ezabatu</string>
+    <string name="social_reply_to">@%1$s erabiltzaileari erantzuten</string>
+    <string name="social_replies_title">Erantzunak</string>
     <string name="social_publish">Argitaratu</string>
     <string name="social_post_title_label">Izenburua (aukerakoa)</string>
     <string name="social_post_body_label">Zelan doa zure entrenamendua?</string>

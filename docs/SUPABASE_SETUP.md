@@ -37,7 +37,15 @@ Ejecuta también [`supabase/migrations/20261219010000_feed.sql`](../supabase/mig
 - Crea el bucket `post_images` (lectura pública, 1 MB máximo, solo `image/webp`) con escritura/borrado restringidos a `{auth.uid()}/`.
 - Las fotos de publicaciones se comprimen en el dispositivo a **máximo 720p (1280×720 o 720×1280) en WebP calidad 75** antes de subirse; los avatares a 256 px WebP.
 
-Sin estas migraciones, el registro crea el usuario en Auth pero fallará la carga de perfil y el feed.
+### Respuestas del blog (tercera migración)
+
+Ejecuta también [`supabase/migrations/20261219020000_blog_replies.sql`](../supabase/migrations/20261219020000_blog_replies.sql):
+
+- Crea `public.post_replies` (`id`, `post_id`, `author_id`, `parent_reply_id`, `body`, `created_at`) con borrado en cascada al eliminar el post, el autor o la respuesta padre.
+- RLS: lectura para usuarios autenticados y alta/borrado solo del autor de cada respuesta.
+- Las menciones `@usuario` se resuelven en la app contra los perfiles cargados; no requieren tabla adicional.
+
+Sin estas migraciones, el registro crea el usuario en Auth pero fallará la carga de perfil y el feed (las respuestas se degradan a lista vacía si falta la tercera migración).
 
 ## 3. Autenticación
 

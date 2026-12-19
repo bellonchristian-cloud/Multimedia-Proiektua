@@ -669,17 +669,16 @@ private fun CheckinDialog(
                                 tint = colors.textSecondary,
                             )
                         }
-                        TextButton(
-                            onClick = { onToggleGroupAdjusted(section.id, !groupEntry.adjusted) },
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (groupEntry.adjusted) {
-                                        R.string.recovery_checkin_accurate
-                                    } else {
-                                        R.string.recovery_checkin_not_accurate
-                                    },
-                                ),
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CheckinChoiceChip(
+                                text = stringResource(R.string.recovery_checkin_accurate),
+                                selected = !groupEntry.adjusted,
+                                onClick = { onToggleGroupAdjusted(section.id, false) },
+                            )
+                            CheckinChoiceChip(
+                                text = stringResource(R.string.recovery_checkin_not_accurate),
+                                selected = groupEntry.adjusted,
+                                onClick = { onToggleGroupAdjusted(section.id, true) },
                             )
                         }
                     }
@@ -728,6 +727,30 @@ private fun CheckinDialog(
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CheckinChoiceChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(100.dp))
+            .background(if (selected) colors.accent else colors.bgRaised2)
+            .feedbackClick(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) colors.onEmber else colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 private fun CheckinAdjustmentControls(
     direction: CheckinDirection,
@@ -820,12 +843,25 @@ private fun CheckinMuscleEntry(
                     color = if (effectiveAdjusted) colors.accent else colors.textSecondary,
                 )
             }
-            TextButton(onClick = { onToggleAdjusted(!entry.adjusted) }) {
+            if (groupEntry.adjusted) {
                 Text(
-                    stringResource(
-                        if (entry.adjusted) R.string.recovery_checkin_accurate else R.string.recovery_checkin_not_accurate,
-                    ),
+                    text = stringResource(R.string.recovery_checkin_not_accurate),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
                 )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CheckinChoiceChip(
+                        text = stringResource(R.string.recovery_checkin_accurate),
+                        selected = !entry.adjusted,
+                        onClick = { onToggleAdjusted(false) },
+                    )
+                    CheckinChoiceChip(
+                        text = stringResource(R.string.recovery_checkin_not_accurate),
+                        selected = entry.adjusted,
+                        onClick = { onToggleAdjusted(true) },
+                    )
+                }
             }
         }
         if (entry.adjusted) {

@@ -143,13 +143,20 @@ fun MetricCard(
     modifier: Modifier = Modifier,
     unit: String? = null,
     supporting: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = LocalExtendedColors.current
+    val clickModifier = if (onClick != null) {
+        Modifier.feedbackClick(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier
+    }
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .background(colors.bgRaised)
             .border(1.dp, colors.border, MaterialTheme.shapes.large)
+            .then(clickModifier)
             .padding(18.dp),
     ) {
         SectionLabel(label)

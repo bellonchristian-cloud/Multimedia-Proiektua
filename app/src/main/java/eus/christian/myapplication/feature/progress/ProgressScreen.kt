@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,11 +34,14 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.AlertDialog
 import eus.christian.myapplication.core.designsystem.components.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +53,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -58,6 +67,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalConfiguration
+import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.components.EmberCard
@@ -81,7 +91,10 @@ import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.feature.plans.cardioTypeLabel
 import eus.christian.myapplication.feature.plans.intensityLabel
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -91,6 +104,7 @@ import kotlin.math.roundToInt
 fun ProgressScreen(
     onOpenPlans: () -> Unit,
     onOpenWorkout: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
     viewModel: ProgressViewModel = hiltViewModel(),
 ) {
     val colors = LocalExtendedColors.current
@@ -110,6 +124,7 @@ fun ProgressScreen(
             viewModel = viewModel,
             onOpenWorkout = onOpenWorkout,
             onOpenPlans = onOpenPlans,
+            onOpenCalendar = onOpenCalendar,
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -216,6 +231,7 @@ fun ProgressDashboard(
     viewModel: ProgressViewModel = hiltViewModel(),
     onOpenWorkout: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
 ) {
     val colors = LocalExtendedColors.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -225,6 +241,8 @@ fun ProgressDashboard(
     var showCalculator by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
+    var showSessionsList by remember { mutableStateOf(false) }
+    var showPrsList by remember { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
@@ -240,16 +258,19 @@ fun ProgressDashboard(
             MetricCard(
                 label = stringResource(R.string.progress_sessions),
                 value = state.totalSessions.toString(),
+                onClick = { showSessionsList = true },
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
                 label = stringResource(R.string.progress_prs),
                 value = state.prs.size.toString(),
+                onClick = { showPrsList = true },
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
                 label = stringResource(R.string.progress_streak),
                 value = state.streak.toString(),
+                onClick = onOpenCalendar,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -521,6 +542,24 @@ fun ProgressDashboard(
             },
         )
     }
+    if (showSessionsList) {
+        SessionsListSheet(
+            sessions = state.sessions,
+            locale = locale,
+            onOpenDay = { date ->
+                showSessionsList = false
+                viewModel.openHistoryDay(date)
+            },
+            onDismiss = { showSessionsList = false },
+        )
+    }
+    if (showPrsList) {
+        PrsListSheet(
+            prs = state.prs,
+            locale = locale,
+            onDismiss = { showPrsList = false },
+        )
+    }
     HistoryDayHost(
         state = state,
         locale = locale,
@@ -591,8 +630,33 @@ fun ConsistencyCard(
     val weekdays = remember(locale) {
         (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale).uppercase(locale) }
     }
+    val monthSessions = remember(state.sessions, selectedMonth) {
+        state.sessions
+            .filter { YearMonth.from(it.localDate) == selectedMonth }
+            .sortedByDescending { it.startedAt ?: it.createdAt }
+    }
+    val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val gestureModifier = Modifier.pointerInput(selectedMonth, state.calendarCanGoNext) {
+        var total = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { total = 0f },
+            onHorizontalDrag = { change, dragAmount ->
+                change.consume()
+                total += dragAmount
+            },
+            onDragEnd = {
+                if (total > swipeThreshold) {
+                    onShiftMonth(-1)
+                } else if (total < -swipeThreshold && state.calendarCanGoNext) {
+                    onShiftMonth(1)
+                }
+                total = 0f
+            },
+            onDragCancel = { total = 0f },
+        )
+    }
 
-    EmberCard(modifier = Modifier.fillMaxWidth()) {
+    EmberCard(modifier = Modifier.fillMaxWidth().then(gestureModifier)) {
         Column {
             SectionLabel(stringResource(R.string.consistency_title))
             Spacer(Modifier.height(8.dp))
@@ -733,6 +797,241 @@ fun ConsistencyCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
+            }
+            if (monthSessions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                SectionLabel(stringResource(R.string.calendar_month_sessions))
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    monthSessions.forEach { session ->
+                        val minutes = session.startedAt?.let { start ->
+                            session.finishedAt?.let { end ->
+                                Duration.between(start, end).toMinutes().coerceAtLeast(0).toInt()
+                            }
+                        } ?: 0
+                        val metaParts = buildList {
+                            if (minutes > 0) add("${minutes}m")
+                            add(session.localDate.format(DateTimeFormatter.ofPattern("d MMM", locale)))
+                        }.joinToString(" · ")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.bgRaised2)
+                                .feedbackClick { onDayClick(session.localDate) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.width(36.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = session.localDate.dayOfWeek
+                                        .getDisplayName(TextStyle.SHORT, locale)
+                                        .take(3)
+                                        .uppercase(locale),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent,
+                                )
+                                Text(
+                                    text = session.localDate.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = session.sessionName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = metaParts,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = stringResource(R.string.home_view_day),
+                                tint = colors.textTertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SessionsListSheet(
+    sessions: List<WorkoutSessionEntity>,
+    locale: Locale,
+    onOpenDay: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.bgRaised,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.progress_sessions_list_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (sessions.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.history_sessions_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sessions.forEach { session ->
+                        val minutes = session.startedAt?.let { start ->
+                            session.finishedAt?.let { end ->
+                                Duration.between(start, end).toMinutes().coerceAtLeast(0).toInt()
+                            }
+                        } ?: 0
+                        val dateLabel = session.localDate
+                            .format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.bgRaised2)
+                                .feedbackClick { onOpenDay(session.localDate) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = session.sessionName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val meta = buildList {
+                                    add(dateLabel)
+                                    if (minutes > 0) add("${minutes} min")
+                                    if (session.isLight) add(stringResource(R.string.workout_light_session))
+                                }.joinToString(" · ")
+                                Text(
+                                    text = meta,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = stringResource(R.string.home_view_day),
+                                tint = colors.textTertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PrsListSheet(
+    prs: List<PrUi>,
+    locale: Locale,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.bgRaised,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.prs_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (prs.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.prs_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    prs.forEach { pr ->
+                        val date = pr.achievedAt
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+                        val valueLabel = when (pr.type) {
+                            PrType.MAX_E1RM -> "${pr.value.roundToInt()} kg"
+                            PrType.MAX_WEIGHT -> "${pr.weightKg.roundToInt()} kg"
+                            PrType.MAX_REPS -> "${pr.reps} reps"
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.bgRaised2)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = pr.exerciseName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${stringResource(prTypeLabel(pr.type))} · " +
+                                        "${pr.weightKg} kg × ${pr.reps} · $date",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Text(
+                                text = valueLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

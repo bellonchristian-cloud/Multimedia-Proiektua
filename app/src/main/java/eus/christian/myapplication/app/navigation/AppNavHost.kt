@@ -151,6 +151,13 @@ fun AppNavHost(
                 ProgressScreen(
                     onOpenPlans = { navController.navigate(Routes.PLANS) },
                     onOpenWorkout = { navController.navigate(Routes.WORKOUT) },
+                    onOpenCalendar = {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
             composable(Routes.PLANS) {

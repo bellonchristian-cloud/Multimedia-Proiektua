@@ -250,7 +250,7 @@ class ProgressViewModel @Inject constructor(
                         ?: id,
                 )
             }
-            val prUis = rawPrs.take(20).map { pr ->
+            val prUis = rawPrs.map { pr ->
                 PrUi(
                     exerciseName = exerciseName(pr.exerciseId),
                     type = pr.type,

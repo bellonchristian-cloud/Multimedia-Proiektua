@@ -415,6 +415,8 @@
     <string name="workout_rir_failure">0 (fallo)</string>
 
     <string name="history_sessions_section">Historial de sesiones</string>
+    <string name="progress_sessions_list_title">Historial de sesiones</string>
+    <string name="calendar_month_sessions">Sesiones de este mes</string>
     <string name="history_sessions_empty">Aún no hay sesiones completadas.</string>
     <string name="history_day_exercises">EJERCICIOS</string>
     <string name="history_day_sets">SERIES</string>
@@ -610,9 +612,15 @@
     <string name="social_compose_routine">Rutina</string>
     <string name="social_compose_photo">Foto</string>
     <string name="social_compose_stats">Estadísticas</string>
-    <string name="social_feed_title">Feed de la comunidad</string>
+    <string name="social_feed_title">Blog de la comunidad</string>
     <string name="social_feed_refresh">Actualizar</string>
-    <string name="social_feed_empty">Aún no hay publicaciones. ¡Sé el primero!</string>
+    <string name="social_feed_empty">Aún no hay publicaciones en el blog. ¡Sé el primero!</string>
+    <string name="social_blog_placeholder">Escribe algo… usa @usuario para mencionar</string>
+    <string name="social_reply">Responder</string>
+    <string name="social_reply_placeholder">Escribe una respuesta…</string>
+    <string name="social_remove_reply">Eliminar respuesta</string>
+    <string name="social_reply_to">Respondiendo a @%1$s</string>
+    <string name="social_replies_title">Respuestas</string>
     <string name="social_publish">Publicar</string>
     <string name="social_post_title_label">Título (opcional)</string>
     <string name="social_post_body_label">¿Cómo va tu entrenamiento?</string>
