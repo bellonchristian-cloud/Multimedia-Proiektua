@@ -42,13 +42,14 @@ import eus.christian.myapplication.feature.onboarding.OnboardingScreen
 import eus.christian.myapplication.feature.plans.PlanDetailScreen
 import eus.christian.myapplication.feature.plans.PlansScreen
 import eus.christian.myapplication.feature.plans.SessionEditorScreen
+import eus.christian.myapplication.feature.progress.ProgressScreen
 import eus.christian.myapplication.feature.recovery.RecoveryScreen
 import eus.christian.myapplication.feature.settings.ComponentGalleryScreen
 import eus.christian.myapplication.feature.settings.SettingsScreen
 import eus.christian.myapplication.feature.social.SocialScreen
 import eus.christian.myapplication.feature.workout.WorkoutScreen
 
-private val topLevelRoutes = setOf(Routes.HOME, Routes.PLANS, Routes.RECOVERY, Routes.PROGRESS)
+private val topLevelRoutes = setOf(Routes.HOME, Routes.PERFORMANCE, Routes.RECOVERY, Routes.PROGRESS)
 
 @Composable
 fun AppNavHost(
@@ -146,8 +147,17 @@ fun AppNavHost(
                     onOpenWorkout = { navController.navigate(Routes.WORKOUT) },
                 )
             }
+            composable(Routes.PERFORMANCE) {
+                ProgressScreen(
+                    onOpenPlans = { navController.navigate(Routes.PLANS) },
+                    onOpenWorkout = { navController.navigate(Routes.WORKOUT) },
+                )
+            }
             composable(Routes.PLANS) {
-                PlansScreen(onOpenPlan = { planId -> navController.navigate(Routes.planDetail(planId)) })
+                PlansScreen(
+                    onOpenPlan = { planId -> navController.navigate(Routes.planDetail(planId)) },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Routes.PLAN_DETAIL) {
                 PlanDetailScreen(

@@ -4,6 +4,7 @@ object Routes {
     const val HOME = "home"
     const val PLANS = "plans"
     const val RECOVERY = "recovery"
+    const val PERFORMANCE = "performance"
     const val PROGRESS = "progress"
     const val WORKOUT = "workout"
     const val LIBRARY = "library"

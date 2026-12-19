@@ -37,6 +37,7 @@ import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.model.ScheduleType
+import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.feature.common.ConfirmDialog
 import eus.christian.myapplication.feature.common.ScrollableAlertDialog
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
@@ -44,6 +45,7 @@ import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 @Composable
 fun PlansScreen(
     onOpenPlan: (String) -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: PlansViewModel = hiltViewModel(),
 ) {
     val colors = LocalExtendedColors.current
@@ -57,24 +59,18 @@ fun PlansScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.plans_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            CircularIconButton(
-                icon = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.plans_new),
-                onClick = { showCreate = true },
-                filled = true,
-            )
-        }
+        BackHeader(
+            title = stringResource(R.string.plans_title),
+            onBack = onBack,
+            trailing = {
+                CircularIconButton(
+                    icon = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.plans_new),
+                    onClick = { showCreate = true },
+                    filled = true,
+                )
+            },
+        )
         Spacer(Modifier.height(18.dp))
 
         val visiblePlans = plans.filter { it.archivedAt == null }

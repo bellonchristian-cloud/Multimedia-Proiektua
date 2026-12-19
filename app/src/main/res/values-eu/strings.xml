@@ -5,6 +5,7 @@
     <string name="nav_plans">Planak</string>
     <string name="nav_train">Entrenatu</string>
     <string name="nav_recovery">Berreskurapena</string>
+    <string name="nav_performance">Errendimendua</string>
     <string name="nav_progress">Ariketak</string>
 
     <string name="common_retry">Saiatu berriro</string>
@@ -38,7 +39,7 @@
     <string name="recovery_placeholder_title">Muskulu-mapa 2. fasean</string>
     <string name="recovery_placeholder_body">Muskulu-mapa, denboran zeharreko berreskurapena eta eguneroko egokitutako check-in-a 2. fasean garatuko dira.</string>
 
-    <string name="progress_title">Aurrerapena</string>
+    <string name="progress_title">Errendimendua</string>
     <string name="progress_section">Estatistikak</string>
     <string name="progress_placeholder_title">Aurrerapena 3. fasean</string>
     <string name="progress_placeholder_body">PRak, indar-mailak, koherentzia, pausoak eta lorpenak 3. fasean etorriko dira.</string>

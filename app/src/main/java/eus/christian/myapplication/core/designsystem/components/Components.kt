@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +81,7 @@ fun PillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
 ) {
     val colors = LocalExtendedColors.current
     val feedback = rememberFeedback()
@@ -97,7 +99,7 @@ fun PillButton(
             disabledContainerColor = colors.mutedFill,
             disabledContentColor = colors.textTertiary,
         ),
-        contentPadding = ButtonDefaults.ContentPadding,
+        contentPadding = contentPadding,
     ) {
         if (leadingIcon != null) {
             Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -41,7 +41,7 @@ private data class NavItem(
 
 private val items = listOf(
     NavItem(Routes.HOME, R.string.nav_home, Icons.Outlined.Home),
-    NavItem(Routes.PLANS, R.string.nav_plans, Icons.Outlined.Assignment),
+    NavItem(Routes.PERFORMANCE, R.string.nav_performance, Icons.Outlined.BarChart),
     NavItem(Routes.RECOVERY, R.string.nav_recovery, Icons.Outlined.Healing),
     NavItem(Routes.PROGRESS, R.string.nav_progress, Icons.Outlined.FitnessCenter),
 )

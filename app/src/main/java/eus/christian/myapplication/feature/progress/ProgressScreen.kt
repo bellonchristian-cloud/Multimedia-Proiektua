@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -85,11 +87,40 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@Composable
+fun ProgressScreen(
+    onOpenPlans: () -> Unit,
+    onOpenWorkout: () -> Unit = {},
+    viewModel: ProgressViewModel = hiltViewModel(),
+) {
+    val colors = LocalExtendedColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.progress_title),
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.textPrimary,
+        )
+        Spacer(Modifier.height(16.dp))
+        ProgressDashboard(
+            viewModel = viewModel,
+            onOpenWorkout = onOpenWorkout,
+            onOpenPlans = onOpenPlans,
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressDashboard(
     viewModel: ProgressViewModel = hiltViewModel(),
     onOpenWorkout: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
 ) {
     val colors = LocalExtendedColors.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -145,12 +176,25 @@ fun ProgressDashboard(
         }
 
         Spacer(Modifier.height(12.dp))
-        PillButton(
-            text = stringResource(R.string.tools_open),
-            onClick = { showTools = true },
-            leadingIcon = Icons.Outlined.Build,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PillButton(
+                text = stringResource(R.string.tools_open),
+                onClick = { showTools = true },
+                leadingIcon = Icons.Outlined.Build,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.weight(1f),
+            )
+            PillButton(
+                text = stringResource(R.string.plans_title),
+                onClick = onOpenPlans,
+                leadingIcon = Icons.Outlined.Assignment,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.weight(1f),
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
         ConsistencyCard(
@@ -400,39 +444,6 @@ fun ProgressDashboard(
         }
 
         Spacer(Modifier.height(18.dp))
-        SectionLabel(stringResource(R.string.history_sessions_section))
-        Spacer(Modifier.height(8.dp))
-        if (state.sessions.isEmpty()) {
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.history_sessions_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                state.sessions.take(10).forEach { session ->
-                    EmberCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { viewModel.openHistoryDay(session.localDate) },
-                        padding = 16.dp,
-                    ) {
-                        Column {
-                            SectionLabel(session.localDate.toString())
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = session.sessionName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
         SectionLabel(stringResource(R.string.history_cardio_section))
         Spacer(Modifier.height(8.dp))
         if (state.cardioLogs.isEmpty()) {
@@ -508,22 +519,12 @@ fun ProgressDashboard(
             },
         )
     }
-    state.historyDay?.let { day ->
-        HistoryDaySheet(
-            day = day,
-            canRepeat = state.historyDayCanRepeat,
-            locale = locale,
-            onDismiss = viewModel::closeHistoryDay,
-            onSaveExercise = { exerciseId, edits, onDone ->
-                viewModel.saveHistoryExercise(exerciseId, edits, onDone)
-            },
-            onAddSet = viewModel::addHistorySet,
-            onDeleteSet = viewModel::deleteHistorySet,
-            onRemoveExercise = viewModel::removeHistoryExercise,
-            onDeleteSession = viewModel::deleteHistorySession,
-            onRepeat = { sessionId -> viewModel.repeatHistorySession(sessionId, onOpenWorkout) },
-        )
-    }
+    HistoryDayHost(
+        state = state,
+        locale = locale,
+        viewModel = viewModel,
+        onOpenWorkout = onOpenWorkout,
+    )
 }
 
 @Composable

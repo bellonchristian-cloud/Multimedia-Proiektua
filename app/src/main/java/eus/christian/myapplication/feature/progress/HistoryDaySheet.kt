@@ -777,3 +777,28 @@ private fun formatWeight(value: Double): String =
     } else {
         String.format(Locale.ROOT, "%.1f", value).trimEnd('0').trimEnd('.')
     }
+
+@Composable
+fun HistoryDayHost(
+    state: ProgressUiState,
+    locale: Locale,
+    viewModel: ProgressViewModel,
+    onOpenWorkout: () -> Unit,
+) {
+    state.historyDay?.let { day ->
+        HistoryDaySheet(
+            day = day,
+            canRepeat = state.historyDayCanRepeat,
+            locale = locale,
+            onDismiss = viewModel::closeHistoryDay,
+            onSaveExercise = { exerciseId, edits, onDone ->
+                viewModel.saveHistoryExercise(exerciseId, edits, onDone)
+            },
+            onAddSet = viewModel::addHistorySet,
+            onDeleteSet = viewModel::deleteHistorySet,
+            onRemoveExercise = viewModel::removeHistoryExercise,
+            onDeleteSession = viewModel::deleteHistorySession,
+            onRepeat = { sessionId -> viewModel.repeatHistorySession(sessionId, onOpenWorkout) },
+        )
+    }
+}

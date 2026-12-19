@@ -5,6 +5,7 @@
     <string name="nav_plans">Planes</string>
     <string name="nav_train">Entrenar</string>
     <string name="nav_recovery">Recuperación</string>
+    <string name="nav_performance">Rendimiento</string>
     <string name="nav_progress">Ejercicios</string>
 
     <string name="common_retry">Reintentar</string>
@@ -38,7 +39,7 @@
     <string name="recovery_placeholder_title">Mapa muscular en la Fase 2</string>
     <string name="recovery_placeholder_body">El mapa de músculos, la recuperación por tiempo y el check-in diario adaptativo se implementarán en la Fase 2.</string>
 
-    <string name="progress_title">Progreso</string>
+    <string name="progress_title">Rendimiento</string>
     <string name="progress_section">Estadísticas</string>
     <string name="progress_placeholder_title">Progreso en la Fase 3</string>
     <string name="progress_placeholder_body">PRs, niveles de fuerza, consistencia, pasos y logros llegarán en la Fase 3.</string>

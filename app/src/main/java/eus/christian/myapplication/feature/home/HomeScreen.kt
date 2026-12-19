@@ -56,7 +56,7 @@ import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.SkipReason
 import eus.christian.myapplication.domain.model.StepType
-import eus.christian.myapplication.feature.progress.ProgressDashboard
+import eus.christian.myapplication.feature.progress.HistoryDayHost
 import eus.christian.myapplication.feature.progress.ProgressViewModel
 import eus.christian.myapplication.feature.workout.CardioLogDialog
 import java.time.LocalDate
@@ -79,7 +79,10 @@ fun HomeScreen(
     var showSkipDialog by remember { mutableStateOf<ScheduledOccurrenceEntity?>(null) }
     var showCardioDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { todayViewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        todayViewModel.refresh()
+        progressViewModel.refresh()
+    }
 
     val date = todayState.today.takeIf { !it.isEqual(LocalDate.MIN) } ?: LocalDate.now()
     val configuration = LocalConfiguration.current
@@ -158,10 +161,6 @@ fun HomeScreen(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        SectionLabel(stringResource(R.string.progress_title))
-        Spacer(Modifier.height(10.dp))
-        ProgressDashboard(progressViewModel, onOpenWorkout = onOpenWorkout)
         Spacer(Modifier.height(16.dp))
     }
 
@@ -183,6 +182,12 @@ fun HomeScreen(
             },
         )
     }
+    HistoryDayHost(
+        state = progressState,
+        locale = locale,
+        viewModel = progressViewModel,
+        onOpenWorkout = onOpenWorkout,
+    )
 }
 
 @Composable
