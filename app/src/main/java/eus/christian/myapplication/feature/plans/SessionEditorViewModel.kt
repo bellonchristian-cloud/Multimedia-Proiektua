@@ -1,0 +1,212 @@
+package eus.christian.myapplication.feature.plans
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import eus.christian.myapplication.core.database.dao.ExerciseDao
+import eus.christian.myapplication.core.database.dao.ExerciseDisplayRow
+import eus.christian.myapplication.core.database.entity.CardioTemplateEntity
+import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
+import eus.christian.myapplication.core.database.entity.PlanSessionEntity
+import eus.christian.myapplication.core.database.entity.PlanSetEntity
+import eus.christian.myapplication.core.util.ExerciseNameFormatter
+import eus.christian.myapplication.core.util.TextNormalizer
+import eus.christian.myapplication.domain.model.CardioType
+import eus.christian.myapplication.domain.model.Intensity
+import eus.christian.myapplication.domain.repository.PlanRepository
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class PlanExerciseUi(
+    val exercise: PlanExerciseEntity,
+    val name: String,
+    val sets: List<PlanSetEntity>,
+)
+
+data class SessionEditorUiState(
+    val loading: Boolean = true,
+    val session: PlanSessionEntity? = null,
+    val exercises: List<PlanExerciseUi> = emptyList(),
+    val cardioTemplates: List<CardioTemplateEntity> = emptyList(),
+)
+
+data class ExercisePickerState(
+    val visible: Boolean = false,
+    val query: String = "",
+    val rows: List<ExerciseDisplayRow> = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class SessionEditorViewModel @Inject constructor(
+    private val planRepository: PlanRepository,
+    private val exerciseDao: ExerciseDao,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
+    val sessionId: String = savedStateHandle.get<String>("sessionId").orEmpty()
+    private val refresh = MutableStateFlow(0)
+
+    val state: StateFlow<SessionEditorUiState> = refresh.mapLatest { load() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionEditorUiState())
+
+    private val _picker = MutableStateFlow(ExercisePickerState())
+    val picker: StateFlow<ExercisePickerState> = _picker.asStateFlow()
+
+    private suspend fun load(): SessionEditorUiState {
+        val session = planRepository.getSession(sessionId) ?: return SessionEditorUiState(loading = false)
+        val exercises = planRepository.getPlanExercises(sessionId).map { planExercise ->
+            val exercise = exerciseDao.getById(planExercise.exerciseId)
+            val translated = exerciseDao.getTranslations(planExercise.exerciseId)
+                .firstOrNull { it.lang == "es" }?.name
+            PlanExerciseUi(
+                exercise = planExercise,
+                name = ExerciseNameFormatter.withoutVariant(
+                    translated ?: exercise?.nameOriginal ?: planExercise.exerciseId,
+                ),
+                sets = planRepository.getPlanSets(planExercise.id),
+            )
+        }
+        return SessionEditorUiState(
+            loading = false,
+            session = session,
+            exercises = exercises,
+            cardioTemplates = planRepository.getCardioTemplates(sessionId),
+        )
+    }
+
+    private fun reload() {
+        refresh.value++
+    }
+
+    fun updateSessionName(name: String) {
+        val session = state.value.session ?: return
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            planRepository.updateSession(session.copy(name = name.trim()))
+            reload()
+        }
+    }
+
+    fun openPicker() {
+        _picker.value = ExercisePickerState(visible = true)
+        searchPicker("")
+    }
+
+    fun closePicker() {
+        _picker.value = ExercisePickerState()
+    }
+
+    fun searchPicker(query: String) {
+        _picker.value = _picker.value.copy(query = query)
+        viewModelScope.launch {
+            val normalized = TextNormalizer.normalize(query)
+            val rows = if (normalized.isBlank()) {
+                exerciseDao.getDisplayPage("es", limit = 60, offset = 0)
+            } else {
+                exerciseDao.search(normalized, "es", limit = 60)
+            }
+            _picker.value = _picker.value.copy(rows = rows)
+        }
+    }
+
+    fun pickExercise(exerciseId: String) {
+        viewModelScope.launch {
+            planRepository.addExerciseToSession(sessionId, exerciseId)
+            _picker.value = ExercisePickerState()
+            reload()
+        }
+    }
+
+    fun removeExercise(planExerciseId: String) {
+        viewModelScope.launch {
+            planRepository.removePlanExercise(planExerciseId)
+            reload()
+        }
+    }
+
+    fun updateExercise(planExercise: PlanExerciseEntity) {
+        viewModelScope.launch {
+            planRepository.updatePlanExercise(planExercise)
+            reload()
+        }
+    }
+
+    fun updateExerciseRest(planExercise: PlanExerciseEntity, restSec: Int) {
+        viewModelScope.launch {
+            planRepository.updatePlanExercise(planExercise.copy(restSec = restSec.coerceIn(0, 1800)))
+            reload()
+        }
+    }
+
+    fun updateExerciseTargetRir(planExercise: PlanExerciseEntity, rir: Int?) {
+        viewModelScope.launch {
+            planRepository.updatePlanExercise(planExercise.copy(targetRir = rir?.coerceIn(0, 10)))
+            reload()
+        }
+    }
+
+    fun addSet(
+        planExerciseId: String,
+        repMin: Int = 8,
+        repMax: Int = 12,
+        targetWeightKg: Double? = null,
+        targetRir: Int? = null,
+        isWarmup: Boolean = false,
+        isPerSide: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            planRepository.addSet(
+                planExerciseId = planExerciseId,
+                repMin = repMin,
+                repMax = repMax,
+                targetWeightKg = targetWeightKg,
+                targetRir = targetRir,
+                isWarmup = isWarmup,
+                isPerSide = isPerSide,
+            )
+            reload()
+        }
+    }
+
+    fun updateSet(set: PlanSetEntity) {
+        viewModelScope.launch {
+            planRepository.updateSet(set)
+            reload()
+        }
+    }
+
+    fun deleteSet(setId: String) {
+        viewModelScope.launch {
+            planRepository.deleteSet(setId)
+            reload()
+        }
+    }
+
+    fun addCardioTemplate(type: CardioType, durationMin: Int?, distanceKm: Double?, intensity: Intensity?) {
+        viewModelScope.launch {
+            planRepository.addCardioTemplate(
+                sessionId = sessionId,
+                type = type,
+                distanceKm = distanceKm,
+                durationSec = durationMin?.let { it.coerceAtLeast(1) * 60 },
+                intensity = intensity,
+            )
+            reload()
+        }
+    }
+
+    fun deleteCardioTemplate(id: String) {
+        viewModelScope.launch {
+            planRepository.deleteCardioTemplate(id)
+            reload()
+        }
+    }
+}

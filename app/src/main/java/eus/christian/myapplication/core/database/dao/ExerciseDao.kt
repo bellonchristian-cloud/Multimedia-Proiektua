@@ -1,0 +1,85 @@
+package eus.christian.myapplication.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity
+
+data class ExerciseDisplayRow(
+    @Embedded val exercise: ExerciseEntity,
+    val displayName: String?,
+    val primaryMuscleId: String? = null,
+)
+
+data class ExerciseBasic(
+    val id: String,
+    val nameOriginal: String,
+)
+
+@Dao
+interface ExerciseDao {
+    @Query("SELECT COUNT(*) FROM exercises")
+    suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM exercise_translations WHERE lang = :lang")
+    suspend fun translationCount(lang: String): Int
+
+    @Query("SELECT COUNT(*) FROM exercise_muscles")
+    suspend fun muscleMappingCount(): Int
+
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    suspend fun getById(id: String): ExerciseEntity?
+
+    @Query("SELECT id, nameOriginal FROM exercises")
+    suspend fun getAllBasic(): List<ExerciseBasic>
+
+    @Query(
+        """
+        SELECT e.*, t.name AS displayName,
+               (SELECT em.muscleId FROM exercise_muscles em
+                WHERE em.exerciseId = e.id AND em.role = 'PRIMARY'
+                ORDER BY em.muscleId LIMIT 1) AS primaryMuscleId
+        FROM exercises e
+        LEFT JOIN exercise_translations t ON t.exerciseId = e.id AND t.lang = :lang
+        ORDER BY COALESCE(t.name, e.nameOriginal)
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getDisplayPage(lang: String, limit: Int, offset: Int): List<ExerciseDisplayRow>
+
+    @Query(
+        """
+        SELECT e.*, t.name AS displayName,
+               (SELECT em.muscleId FROM exercise_muscles em
+                WHERE em.exerciseId = e.id AND em.role = 'PRIMARY'
+                ORDER BY em.muscleId LIMIT 1) AS primaryMuscleId
+        FROM exercises e
+        LEFT JOIN exercise_translations t ON t.exerciseId = e.id AND t.lang = :lang
+        WHERE :query = ''
+           OR e.nameOriginal LIKE '%' || :query || '%' COLLATE NOCASE
+           OR t.searchName LIKE '%' || :query || '%'
+        ORDER BY COALESCE(t.name, e.nameOriginal)
+        LIMIT :limit
+        """,
+    )
+    suspend fun search(query: String, lang: String, limit: Int): List<ExerciseDisplayRow>
+
+    @Query("SELECT * FROM exercise_translations WHERE exerciseId = :exerciseId")
+    suspend fun getTranslations(exerciseId: String): List<ExerciseTranslationEntity>
+
+    @Query("SELECT * FROM exercise_muscles WHERE exerciseId = :exerciseId")
+    suspend fun getMuscles(exerciseId: String): List<ExerciseMuscleEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(exercises: List<ExerciseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTranslations(translations: List<ExerciseTranslationEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMuscles(muscles: List<ExerciseMuscleEntity>)
+}

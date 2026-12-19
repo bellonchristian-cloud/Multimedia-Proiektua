@@ -1,0 +1,877 @@
+package eus.christian.myapplication.feature.progress
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material3.AlertDialog
+import eus.christian.myapplication.core.designsystem.components.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import eus.christian.myapplication.core.designsystem.components.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalConfiguration
+import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.R
+import eus.christian.myapplication.core.designsystem.components.EmberCard
+import eus.christian.myapplication.core.designsystem.components.MetricCard
+import eus.christian.myapplication.core.designsystem.components.PillButton
+import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.components.SelectableSettingRow
+import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.domain.engine.AchievementEngine
+import eus.christian.myapplication.domain.engine.CalendarDayMark
+import eus.christian.myapplication.domain.model.CyclePhase
+import eus.christian.myapplication.domain.model.CycleState
+import eus.christian.myapplication.domain.engine.E1RmFormula
+import eus.christian.myapplication.domain.engine.LiftPattern
+import eus.christian.myapplication.domain.engine.PeriodConsistency
+import eus.christian.myapplication.domain.engine.PrCalculator
+import eus.christian.myapplication.domain.engine.PredictionConfidence
+import eus.christian.myapplication.domain.engine.StrengthLevel
+import eus.christian.myapplication.domain.model.PrType
+import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.feature.plans.cardioTypeLabel
+import eus.christian.myapplication.feature.plans.intensityLabel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProgressDashboard(viewModel: ProgressViewModel = hiltViewModel()) {
+    val colors = LocalExtendedColors.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val lang = contentLanguage(configuration.locales[0].language)
+    var showCalculator by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    var showTools by remember { mutableStateOf(false) }
+    var showStepGoals by remember { mutableStateOf(false) }
+    var stepPermissionError by remember { mutableStateOf(false) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val activityGranted = result[Manifest.permission.ACTIVITY_RECOGNITION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (activityGranted) {
+            viewModel.startStepsTracking()
+            stepPermissionError = false
+        } else {
+            stepPermissionError = true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        state.cycleState?.takeIf { it.active }?.let { cycle ->
+            CycleStatusCard(cycle)
+            Spacer(Modifier.height(14.dp))
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            MetricCard(
+                label = stringResource(R.string.progress_sessions),
+                value = state.totalSessions.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            MetricCard(
+                label = stringResource(R.string.progress_prs),
+                value = state.prs.size.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            MetricCard(
+                label = stringResource(R.string.progress_streak),
+                value = state.streak.toString(),
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+        PillButton(
+            text = stringResource(R.string.tools_open),
+            onClick = { showTools = true },
+            leadingIcon = Icons.Outlined.Build,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(16.dp))
+        ConsistencyCard(state)
+        Spacer(Modifier.height(16.dp))
+        ProgressionCard(state)
+        Spacer(Modifier.height(16.dp))
+
+        if (state.muscleVolumes.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.progress_muscle_volume_title))
+            Spacer(Modifier.height(8.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.progress_muscle_volume_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textTertiary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    state.muscleVolumes.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = viewModel.muscleLabel(item.muscleId, lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "${item.volumeKg.roundToInt()} kg",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        SectionLabel(stringResource(R.string.prs_title))
+        Spacer(Modifier.height(8.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                if (state.prs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.prs_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    state.prs.take(6).forEach { pr ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(pr.exerciseName, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    text = "${stringResource(prTypeLabel(pr.type))} · ${pr.weightKg} kg × ${pr.reps}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            Text(
+                                text = if (pr.type == PrType.MAX_E1RM) "${pr.value.roundToInt()} kg" else pr.value.roundToInt().toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(stringResource(R.string.strength_title))
+        Spacer(Modifier.height(8.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                if (!state.hasProfile) {
+                    Text(
+                        text = stringResource(R.string.strength_not_set),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    state.strengthLevels.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(patternLabel(item.pattern)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = item.level?.let { stringResource(strengthLevelLabel(it)) }
+                                    ?: stringResource(R.string.strength_none),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.accent,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(stringResource(R.string.steps_title))
+        Spacer(Modifier.height(8.dp))
+        val today = LocalDate.now()
+        val todaySteps = state.stepDays.firstOrNull { it.localDate == today }?.steps ?: 0
+        val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val weekSteps = state.stepDays.filter { !it.localDate.isBefore(weekStart) && !it.localDate.isAfter(today) }.sumOf { it.steps }
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    MetricCard(
+                        label = stringResource(R.string.steps_today_label),
+                        value = todaySteps.toString(),
+                        supporting = stringResource(R.string.steps_goal_supporting, state.stepDailyGoal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    MetricCard(
+                        label = stringResource(R.string.steps_week_label),
+                        value = weekSteps.toString(),
+                        supporting = stringResource(R.string.steps_goal_supporting, state.stepWeeklyGoal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { showStepGoals = true }) {
+                    Text(stringResource(R.string.steps_edit_goals))
+                }
+                Spacer(Modifier.height(4.dp))
+                if (state.stepsTrackingEnabled) {
+                    PillButton(
+                        text = stringResource(R.string.steps_disable),
+                        onClick = { viewModel.stopStepsTracking() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    PillButton(
+                        text = stringResource(R.string.steps_enable),
+                        onClick = {
+                            val permissions = mutableListOf(Manifest.permission.ACTIVITY_RECOGNITION)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            permissionLauncher.launch(permissions.toTypedArray())
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (stepPermissionError) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.steps_permission_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.danger,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}")
+        Spacer(Modifier.height(8.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AchievementEngine.allIds.forEach { id ->
+                    val unlocked = id in state.unlockedAchievements
+                    Text(
+                        text = stringResource(achievementTitle(id)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (unlocked) colors.onEmber else colors.textTertiary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (unlocked) colors.accent else colors.mutedFill)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.history_sessions_section))
+        Spacer(Modifier.height(8.dp))
+        if (state.sessions.isEmpty()) {
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.history_sessions_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                state.sessions.take(10).forEach { session ->
+                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                        Column {
+                            SectionLabel(session.localDate.toString())
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = session.sessionName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.history_cardio_section))
+        Spacer(Modifier.height(8.dp))
+        if (state.cardioLogs.isEmpty()) {
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.history_cardio_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.cardioLogs.take(10).forEach { log ->
+                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        Column {
+                            SectionLabel(log.localDate.toString())
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(cardioTypeLabel(log.type)),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary,
+                            )
+                            val details = buildList {
+                                add("${log.durationSec / 60} min")
+                                log.distanceKm?.let { add("$it km") }
+                                add(stringResource(intensityLabel(log.intensity)))
+                            }.joinToString(" · ")
+                            Text(details, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (showCalculator) {
+        OneRepMaxCalculatorDialog(onDismiss = { showCalculator = false })
+    }
+    if (showProfile) {
+        StrengthProfileDialog(
+            initialSex = state.sex,
+            initialWeight = state.bodyWeightKg,
+            onDismiss = { showProfile = false },
+            onConfirm = { sex, weight ->
+                viewModel.saveProfile(sex, weight)
+                showProfile = false
+            },
+        )
+    }
+    if (showTools) {
+        ToolsDialog(
+            hasProfile = state.hasProfile,
+            onDismiss = { showTools = false },
+            onOpenCalculator = {
+                showTools = false
+                showCalculator = true
+            },
+            onOpenStrengthProfile = {
+                showTools = false
+                showProfile = true
+            },
+        )
+    }
+    if (showStepGoals) {
+        StepGoalsDialog(
+            initialDaily = state.stepDailyGoal,
+            initialWeekly = state.stepWeeklyGoal,
+            onDismiss = { showStepGoals = false },
+            onSave = { daily, weekly ->
+                viewModel.setStepGoals(daily, weekly)
+                showStepGoals = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun CycleStatusCard(cycle: CycleState) {
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SectionLabel(stringResource(R.string.cycle_status_title))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(cyclePhaseLabel(cycle.phase)),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(2.dp))
+            val detail = when {
+                cycle.pregnancyWeek != null -> stringResource(R.string.cycle_status_pregnancy, cycle.pregnancyWeek)
+                cycle.cycleDay != null -> stringResource(
+                    R.string.cycle_status_day,
+                    cycle.cycleDay,
+                    cycle.daysUntilPeriod ?: 0,
+                )
+                else -> ""
+            }
+            if (detail.isNotEmpty()) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.cycle_status_adjustment),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+private fun cyclePhaseLabel(phase: CyclePhase?): Int = when (phase) {
+    CyclePhase.MENSTRUAL -> R.string.cycle_phase_menstrual
+    CyclePhase.FOLLICULAR -> R.string.cycle_phase_follicular
+    CyclePhase.OVULATION -> R.string.cycle_phase_ovulation
+    CyclePhase.LUTEAL -> R.string.cycle_phase_luteal
+    CyclePhase.PREGNANCY_FIRST -> R.string.cycle_phase_pregnancy_first
+    CyclePhase.PREGNANCY_SECOND -> R.string.cycle_phase_pregnancy_second
+    CyclePhase.PREGNANCY_THIRD -> R.string.cycle_phase_pregnancy_third
+    null -> R.string.cycle_phase_unknown
+}
+
+@Composable
+private fun ConsistencyCard(state: ProgressUiState) {
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SectionLabel(stringResource(R.string.consistency_title))
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = stringResource(R.string.consistency_week, adherenceText(state.weekly)),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(R.string.consistency_month, adherenceText(state.monthly)),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(
+                    R.string.consistency_counts,
+                    state.weekly?.completed ?: 0,
+                    state.weekly?.justified ?: 0,
+                    state.weekly?.unjustified ?: 0,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            val month = state.currentMonth
+            val firstWeekdayOffset = month.atDay(1).dayOfWeek.value - 1
+            val cells: List<LocalDate?> = List(firstWeekdayOffset) { null } +
+                (1..month.lengthOfMonth()).map { month.atDay(it) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                cells.chunked(7).forEach { week ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                        week.forEach { date ->
+                            if (date == null) {
+                                Spacer(Modifier.size(34.dp))
+                            } else {
+                                val mark = state.calendarMarks[date]
+                                val color = when (mark) {
+                                    CalendarDayMark.COMPLETED -> colors.sage
+                                    CalendarDayMark.JUSTIFIED -> colors.info
+                                    CalendarDayMark.UNJUSTIFIED -> colors.danger
+                                    CalendarDayMark.REST -> colors.mutedFill
+                                    CalendarDayMark.PLANNED -> colors.warn
+                                    else -> colors.heatEmpty
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(color),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = date.dayOfMonth.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (mark == CalendarDayMark.COMPLETED) colors.onEmber else colors.textSecondary,
+                                    )
+                                }
+                            }
+                        }
+                        repeat(7 - week.size) { Spacer(Modifier.size(34.dp)) }
+                    }
+                }
+            }
+            if (state.monthly != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.consistency_month_summary, state.monthly.completed, state.monthly.plannedElapsed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressionCard(state: ProgressUiState) {
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SectionLabel(stringResource(R.string.progression_title))
+            Spacer(Modifier.height(8.dp))
+            if (state.suggestions.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.progression_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
+                state.suggestions.forEach { item ->
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        Text(item.exerciseName, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        val weightText = item.weightKg?.let { "${it} kg" } ?: "—"
+                        Text(
+                            text = stringResource(R.string.progression_line, weightText, item.repsMin, item.repsMax),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        val details = buildList {
+                            add(stringResource(confidenceLabel(item.confidence)))
+                            if (!item.hasHistory) add(stringResource(R.string.progression_no_history))
+                            if (item.lightWarning) add(stringResource(R.string.progression_warning_light))
+                            else if (item.recoveryWarning) add(stringResource(R.string.progression_warning_recovery))
+                            if (item.cycleWarning) add(stringResource(R.string.progression_warning_cycle))
+                        }.joinToString(" · ")
+                        Text(details, style = MaterialTheme.typography.bodySmall, color = colors.accent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun adherenceText(period: PeriodConsistency?): String {
+    val pct = period?.adherencePercent ?: return "—"
+    return "${pct.roundToInt()} %"
+}
+
+@Composable
+private fun ToolsDialog(
+    hasProfile: Boolean,
+    onDismiss: () -> Unit,
+    onOpenCalculator: () -> Unit,
+    onOpenStrengthProfile: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tools_title)) },
+        text = {
+            Column {
+                SelectableSettingRow(
+                    title = stringResource(R.string.tools_1rm_title),
+                    subtitle = stringResource(R.string.tools_1rm_subtitle),
+                    selected = false,
+                    onClick = onOpenCalculator,
+                )
+                SelectableSettingRow(
+                    title = stringResource(R.string.tools_strength_title),
+                    subtitle = stringResource(
+                        if (hasProfile) R.string.tools_strength_subtitle else R.string.tools_strength_subtitle_unset,
+                    ),
+                    selected = false,
+                    onClick = onOpenStrengthProfile,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
+    )
+}
+
+@Composable
+private fun StepGoalsDialog(
+    initialDaily: Int,
+    initialWeekly: Int,
+    onDismiss: () -> Unit,
+    onSave: (Int, Int) -> Unit,
+) {
+    var daily by remember { mutableStateOf(initialDaily.toString()) }
+    var weekly by remember { mutableStateOf(initialWeekly.toString()) }
+    val dailyValue = daily.toIntOrNull()
+    val weeklyValue = weekly.toIntOrNull()
+    val valid = dailyValue != null && weeklyValue != null &&
+        dailyValue in 1_000..100_000 && weeklyValue in 5_000..500_000 && weeklyValue >= dailyValue
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.steps_goals_dialog_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = daily,
+                    onValueChange = { daily = it.filter(Char::isDigit).take(6) },
+                    label = { Text(stringResource(R.string.steps_goal_daily_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = weekly,
+                    onValueChange = { weekly = it.filter(Char::isDigit).take(7) },
+                    label = { Text(stringResource(R.string.steps_goal_weekly_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (valid) onSave(dailyValue!!, weeklyValue!!) },
+                enabled = valid,
+            ) { Text(stringResource(R.string.common_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun OneRepMaxCalculatorDialog(onDismiss: () -> Unit) {
+    val colors = LocalExtendedColors.current
+    var weight by remember { mutableStateOf("") }
+    var reps by remember { mutableStateOf("") }
+    var rir by remember { mutableStateOf("") }
+    var formula by remember { mutableStateOf(E1RmFormula.EPLEY) }
+    val result = PrCalculator.estimatedOneRepMax(
+        weightKg = weight.replace(',', '.').toDoubleOrNull(),
+        reps = reps.toIntOrNull(),
+        rir = rir.toIntOrNull(),
+        formula = formula,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pr_calculator_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
+                    label = { Text(stringResource(R.string.pr_weight_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = reps,
+                    onValueChange = { reps = it.filter(Char::isDigit) },
+                    label = { Text(stringResource(R.string.pr_reps_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = rir,
+                    onValueChange = { rir = it.filter(Char::isDigit) },
+                    label = { Text(stringResource(R.string.pr_rir_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                SectionLabel(stringResource(R.string.pr_formula_label))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = formula == E1RmFormula.EPLEY,
+                        onClick = { formula = E1RmFormula.EPLEY },
+                        label = { Text(stringResource(R.string.pr_formula_epley)) },
+                    )
+                    FilterChip(
+                        selected = formula == E1RmFormula.BRZYCKI,
+                        onClick = { formula = E1RmFormula.BRZYCKI },
+                        label = { Text(stringResource(R.string.pr_formula_brzycki)) },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = result?.let { stringResource(R.string.pr_result, "%.1f".format(Locale.ROOT, it)) }
+                        ?: stringResource(R.string.pr_result_invalid),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (result != null) colors.accent else colors.textSecondary,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+        },
+    )
+}
+
+@Composable
+private fun StrengthProfileDialog(
+    initialSex: Sex,
+    initialWeight: Double?,
+    onDismiss: () -> Unit,
+    onConfirm: (Sex, Double) -> Unit,
+) {
+    var sex by remember { mutableStateOf(initialSex) }
+    var weight by remember { mutableStateOf(initialWeight?.toString().orEmpty()) }
+    val weightValue = weight.replace(',', '.').toDoubleOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.strength_config)) },
+        text = {
+            Column {
+                SectionLabel(stringResource(R.string.sex_label))
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = sex == Sex.MALE,
+                        onClick = { sex = Sex.MALE },
+                        label = { Text(stringResource(R.string.sex_male)) },
+                    )
+                    FilterChip(
+                        selected = sex == Sex.FEMALE,
+                        onClick = { sex = Sex.FEMALE },
+                        label = { Text(stringResource(R.string.sex_female)) },
+                    )
+                    FilterChip(
+                        selected = sex == Sex.UNSPECIFIED,
+                        onClick = { sex = Sex.UNSPECIFIED },
+                        label = { Text(stringResource(R.string.sex_unspecified)) },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
+                    label = { Text(stringResource(R.string.bodyweight_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (weightValue != null && weightValue > 0) onConfirm(sex, weightValue) },
+                enabled = weightValue != null && weightValue > 0,
+            ) { Text(stringResource(R.string.common_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+private fun prTypeLabel(type: PrType): Int = when (type) {
+    PrType.MAX_WEIGHT -> R.string.pr_type_weight
+    PrType.MAX_E1RM -> R.string.pr_type_e1rm
+    PrType.MAX_REPS -> R.string.pr_type_reps
+}
+
+private fun confidenceLabel(confidence: PredictionConfidence): Int = when (confidence) {
+    PredictionConfidence.HIGH -> R.string.progression_confidence_high
+    PredictionConfidence.MEDIUM -> R.string.progression_confidence_medium
+    PredictionConfidence.LOW -> R.string.progression_confidence_low
+}
+
+private fun patternLabel(pattern: LiftPattern): Int = when (pattern) {
+    LiftPattern.BENCH_PRESS -> R.string.pattern_bench
+    LiftPattern.SQUAT -> R.string.pattern_squat
+    LiftPattern.DEADLIFT -> R.string.pattern_deadlift
+    LiftPattern.OVERHEAD_PRESS -> R.string.pattern_ohp
+    LiftPattern.PULL_UP -> R.string.pattern_pullup
+}
+
+private fun strengthLevelLabel(level: StrengthLevel): Int = when (level) {
+    StrengthLevel.BEGINNER -> R.string.strength_level_beginner
+    StrengthLevel.NOVICE -> R.string.strength_level_novice
+    StrengthLevel.INTERMEDIATE -> R.string.strength_level_intermediate
+    StrengthLevel.ADVANCED -> R.string.strength_level_advanced
+    StrengthLevel.ELITE -> R.string.strength_level_elite
+}
+
+private fun achievementTitle(id: String): Int = when (id) {
+    AchievementEngine.FIRST_PLAN -> R.string.achievement_first_plan
+    AchievementEngine.FIRST_WORKOUT -> R.string.achievement_first_workout
+    AchievementEngine.WORKOUTS_10 -> R.string.achievement_workouts_10
+    AchievementEngine.WORKOUTS_50 -> R.string.achievement_workouts_50
+    AchievementEngine.WORKOUTS_100 -> R.string.achievement_workouts_100
+    AchievementEngine.STREAK_3 -> R.string.achievement_streak_3
+    AchievementEngine.STREAK_12 -> R.string.achievement_streak_12
+    AchievementEngine.PERFECT_WEEK -> R.string.achievement_perfect_week
+    AchievementEngine.CONSISTENT_MONTH -> R.string.achievement_consistent_month
+    AchievementEngine.FIRST_PR -> R.string.achievement_first_pr
+    AchievementEngine.PR_10 -> R.string.achievement_pr_10
+    AchievementEngine.VOLUME_10T -> R.string.achievement_volume_10t
+    AchievementEngine.VOLUME_100T -> R.string.achievement_volume_100t
+    AchievementEngine.FIRST_CHECKIN -> R.string.achievement_first_checkin
+    AchievementEngine.CHECKIN_7 -> R.string.achievement_checkin_7
+    AchievementEngine.CHECKIN_30 -> R.string.achievement_checkin_30
+    AchievementEngine.STEPS_10K -> R.string.achievement_steps_10k
+    AchievementEngine.STEPS_WEEK_70K -> R.string.achievement_steps_week_70k
+    AchievementEngine.FIRST_CARDIO -> R.string.achievement_first_cardio
+    AchievementEngine.CARDIO_50KM -> R.string.achievement_cardio_50km
+    else -> R.string.achievements_title
+}

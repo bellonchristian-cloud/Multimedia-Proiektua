@@ -1,0 +1,241 @@
+package eus.christian.myapplication.app.navigation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import eus.christian.myapplication.app.MainViewModel
+import eus.christian.myapplication.core.designsystem.components.CircularIconButton
+import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.feature.common.AppTopActionsHandler
+import eus.christian.myapplication.feature.common.LocalAppTopActions
+import eus.christian.myapplication.feature.exercises.ExerciseDetailScreen
+import eus.christian.myapplication.feature.exercises.LibraryScreen
+import eus.christian.myapplication.feature.home.HomeScreen
+import eus.christian.myapplication.feature.licenses.LicensesScreen
+import eus.christian.myapplication.feature.onboarding.OnboardingScreen
+import eus.christian.myapplication.feature.plans.PlanDetailScreen
+import eus.christian.myapplication.feature.plans.PlansScreen
+import eus.christian.myapplication.feature.plans.SessionEditorScreen
+import eus.christian.myapplication.feature.recovery.RecoveryScreen
+import eus.christian.myapplication.feature.settings.ComponentGalleryScreen
+import eus.christian.myapplication.feature.settings.SettingsScreen
+import eus.christian.myapplication.feature.social.SocialScreen
+import eus.christian.myapplication.feature.workout.WorkoutScreen
+
+private val topLevelRoutes = setOf(Routes.HOME, Routes.PLANS, Routes.RECOVERY, Routes.PROGRESS)
+
+@Composable
+fun AppNavHost(mainViewModel: MainViewModel) {
+    val navController = rememberNavController()
+    val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
+    val language by mainViewModel.language.collectAsStateWithLifecycle()
+    val soundEnabled by mainViewModel.soundEnabled.collectAsStateWithLifecycle()
+    val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
+    val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
+    val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
+    val catalogState by mainViewModel.catalogState.collectAsStateWithLifecycle()
+    val onboardingDone by mainViewModel.onboardingDone.collectAsStateWithLifecycle()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
+    val colors = LocalExtendedColors.current
+
+    val onboardingState = onboardingDone
+    if (onboardingState == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.pageBg),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = colors.accent)
+        }
+        return
+    }
+    if (!onboardingState) {
+        OnboardingScreen()
+        return
+    }
+
+    val topActions = remember(navController) {
+        AppTopActionsHandler(
+            onOpenSocial = {
+                navController.navigate(Routes.SOCIAL) { launchSingleTop = true }
+            },
+            onOpenSettings = {
+                navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+            },
+        )
+    }
+
+    CompositionLocalProvider(LocalAppTopActions provides topActions) {
+    Scaffold(
+        containerColor = colors.pageBg,
+        contentColor = colors.textPrimary,
+        topBar = {
+            AppTopBar(
+                onOpenSocial = topActions.onOpenSocial,
+                onOpenSettings = topActions.onOpenSettings,
+            )
+        },
+        bottomBar = {
+            if (currentRoute in topLevelRoutes) {
+                FloatingBottomBar(
+                    selectedRoute = currentRoute,
+                    onSelect = { route ->
+                        navController.navigate(route) {
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onTrain = { navController.navigate(Routes.WORKOUT) },
+                )
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            composable(Routes.HOME) {
+                HomeScreen(
+                    onOpenLibrary = { navController.navigate(Routes.PROGRESS) },
+                    onOpenPlans = { navController.navigate(Routes.PLANS) },
+                    onOpenWorkout = { navController.navigate(Routes.WORKOUT) },
+                )
+            }
+            composable(Routes.PLANS) {
+                PlansScreen(onOpenPlan = { planId -> navController.navigate(Routes.planDetail(planId)) })
+            }
+            composable(Routes.PLAN_DETAIL) {
+                PlanDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSession = { sessionId -> navController.navigate(Routes.sessionEditor(sessionId)) },
+                )
+            }
+            composable(Routes.SESSION_EDITOR) {
+                SessionEditorScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.RECOVERY) { RecoveryScreen() }
+            composable(Routes.PROGRESS) {
+                LibraryScreen(
+                    onBack = null,
+                    onOpenExercise = { exerciseId -> navController.navigate(Routes.exerciseDetail(exerciseId)) },
+                )
+            }
+            composable(Routes.WORKOUT) {
+                WorkoutScreen(
+                    onBack = { navController.popBackStack() },
+                    onDone = { navController.popBackStack(Routes.HOME, inclusive = false) },
+                )
+            }
+            composable(Routes.LIBRARY) {
+                LibraryScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenExercise = { exerciseId -> navController.navigate(Routes.exerciseDetail(exerciseId)) },
+                )
+            }
+            composable(Routes.EXERCISE_DETAIL) {
+                ExerciseDetailScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    themeMode = themeMode,
+                    language = language,
+                    soundEnabled = soundEnabled,
+                    hapticsEnabled = hapticsEnabled,
+                    checkinReminderEnabled = checkinReminderEnabled,
+                    workoutNotificationsEnabled = workoutNotificationsEnabled,
+                    catalogState = catalogState,
+                    onThemeModeChange = mainViewModel::setThemeMode,
+                    onLanguageChange = mainViewModel::setLanguage,
+                    onSoundEnabledChange = mainViewModel::setSoundEnabled,
+                    onHapticsEnabledChange = mainViewModel::setHapticsEnabled,
+                    onCheckinReminderEnabledChange = mainViewModel::setCheckinReminderEnabled,
+                    onWorkoutNotificationsEnabledChange = mainViewModel::setWorkoutNotificationsEnabled,
+                    onBack = { navController.popBackStack() },
+                    onSocial = { navController.navigate(Routes.SOCIAL) },
+                    onLicenses = { navController.navigate(Routes.LICENSES) },
+                    onGallery = { navController.navigate(Routes.GALLERY) },
+                )
+            }
+            composable(Routes.LICENSES) {
+                LicensesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.GALLERY) {
+                ComponentGalleryScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.SOCIAL) {
+                SocialScreen(onBack = { navController.popBackStack() })
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun AppTopBar(
+    onOpenSocial: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.pageBg)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(eus.christian.myapplication.R.string.app_name),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularIconButton(
+                icon = Icons.Outlined.People,
+                contentDescription = stringResource(eus.christian.myapplication.R.string.social_title),
+                onClick = onOpenSocial,
+            )
+            CircularIconButton(
+                icon = Icons.Outlined.Settings,
+                contentDescription = stringResource(eus.christian.myapplication.R.string.common_settings),
+                onClick = onOpenSettings,
+            )
+        }
+    }
+}

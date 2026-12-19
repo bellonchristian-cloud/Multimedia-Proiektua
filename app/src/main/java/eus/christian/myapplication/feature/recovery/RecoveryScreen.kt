@@ -1,0 +1,821 @@
+package eus.christian.myapplication.feature.recovery
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import eus.christian.myapplication.core.designsystem.components.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import eus.christian.myapplication.core.designsystem.components.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eus.christian.myapplication.R
+import eus.christian.myapplication.core.designsystem.components.EmberCard
+import eus.christian.myapplication.core.designsystem.components.PillButton
+import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.domain.engine.RecoveryEngine
+import eus.christian.myapplication.domain.model.CheckinDirection
+import eus.christian.myapplication.domain.model.CheckinReason
+import eus.christian.myapplication.domain.model.MuscleRecovery
+import eus.christian.myapplication.domain.model.RecoveryStatus
+import eus.christian.myapplication.service.CheckinReminderScheduler
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
+    val colors = LocalExtendedColors.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val configuration = LocalConfiguration.current
+    val lang = contentLanguage(configuration.locales[0].language)
+    val locale = Locale.forLanguageTag(lang)
+    val context = LocalContext.current
+    var notificationsGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsGranted = granted
+        if (granted) CheckinReminderScheduler.schedule(context)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+
+    if (state.loading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = colors.accent)
+        }
+        return
+    }
+    val overview = state.overview
+    val selected = state.selectedMuscleId?.let { overview?.muscles?.get(it) }
+    var expandedGroups by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(state.selectedMuscleId) {
+        val groupId = state.selectedMuscleId?.let { muscleSectionByMuscle[it] }
+        if (groupId != null && groupId !in expandedGroups) {
+            expandedGroups = expandedGroups + groupId
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.recovery_title),
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.textPrimary,
+        )
+        Spacer(Modifier.height(14.dp))
+
+        EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
+            Column {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = state.side == "front",
+                        onClick = { viewModel.selectSide("front") },
+                        label = { Text(stringResource(R.string.recovery_side_front)) },
+                    )
+                    FilterChip(
+                        selected = state.side == "back",
+                        onClick = { viewModel.selectSide("back") },
+                        label = { Text(stringResource(R.string.recovery_side_back)) },
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                val bodyAsset = state.bodyAsset
+                if (bodyAsset != null && overview != null) {
+                    val mapRatio = (bodyAsset.viewBox.width / bodyAsset.viewBox.height)
+                        .toFloat()
+                        .coerceIn(0.30f, 0.85f)
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val mapHeight = (maxWidth / mapRatio).coerceAtMost(680.dp)
+                        MuscleMapCanvas(
+                            asset = bodyAsset,
+                            recovery = overview.muscles,
+                            selectedMuscleId = state.selectedMuscleId,
+                            onMuscleClick = viewModel::selectMuscle,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(mapHeight),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                RecoveryGradientLegend()
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        if (selected != null) {
+            val label = viewModel.muscleLabel(selected.muscleId, lang)
+            val groupId = RecoveryEngine.groupIdFor(selected.muscleId)
+            val groupRecovery = overview?.let { current ->
+                groupId?.let { RecoveryEngine.groupRecovery(current.muscles, it) }
+            }
+            val showGroupBar = groupId != null && groupRecovery != null
+            val showPartBar = showGroupBar && selected.muscleId != groupId
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SectionLabel(stringResource(R.string.recovery_muscle_detail))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        showGroupBar && groupId != null && groupRecovery != null -> {
+                            RecoveryBarSummary(
+                                title = stringResource(R.string.recovery_group_bar, viewModel.muscleLabel(groupId, lang)),
+                                recovery = groupRecovery,
+                            )
+                            if (showPartBar) {
+                                Spacer(Modifier.height(10.dp))
+                                RecoveryBarSummary(
+                                    title = stringResource(R.string.recovery_part_bar, label),
+                                    recovery = selected,
+                                )
+                            }
+                        }
+                        else -> {
+                            RecoveryBarSummary(
+                                title = stringResource(R.string.recovery_general_bar),
+                                recovery = selected,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    selected.lastTrainedAt?.let { instant ->
+                        Spacer(Modifier.height(4.dp))
+                        val formatter = DateTimeFormatter.ofPattern("d MMM HH:mm", locale)
+                        val local = instant.atZone(ZoneId.systemDefault()).format(formatter)
+                        Text(
+                            text = stringResource(R.string.recovery_last_trained, local),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    PillButton(
+                        text = stringResource(R.string.recovery_checkin_for_muscle),
+                        onClick = viewModel::startCheckinForSelected,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        val allMuscleCount = viewModel.allMuscleIds.size
+        val checkinDoneToday = overview != null && overview.checkedToday.size >= allMuscleCount
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel(stringResource(R.string.recovery_checkin_title))
+                Spacer(Modifier.height(6.dp))
+                if (checkinDoneToday) {
+                    Text(
+                        text = stringResource(R.string.recovery_checkin_done_today),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.recovery_checkin_body_all),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    PillButton(
+                        text = stringResource(R.string.recovery_checkin_start),
+                        onClick = viewModel::startCheckin,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (!notificationsGranted) {
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            notificationsGranted = true
+                            CheckinReminderScheduler.schedule(context)
+                        }
+                    }) {
+                        Text(stringResource(R.string.recovery_enable_reminder))
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.recovery_all_muscles))
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            muscleListSections.forEach { section ->
+                val expanded = section.id in expandedGroups
+                EmberCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .feedbackClick {
+                            expandedGroups = if (expanded) {
+                                expandedGroups - section.id
+                            } else {
+                                expandedGroups + section.id
+                            }
+                        },
+                    padding = 12.dp,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(section.titleRes),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(
+                                if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                            ),
+                            tint = colors.textSecondary,
+                        )
+                    }
+                }
+                if (expanded) {
+                    Column(
+                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        section.muscleIds.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { id ->
+                                    MuscleListRow(
+                                        label = viewModel.muscleLabel(id, lang),
+                                        recovery = overview?.muscles?.get(id),
+                                        selected = state.selectedMuscleId == id,
+                                        onClick = { viewModel.selectMuscle(id) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.recovery_history_title))
+        Spacer(Modifier.height(8.dp))
+        val history = overview?.recentCheckins.orEmpty()
+        if (history.isEmpty()) {
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.recovery_history_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                history.forEach { item ->
+                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        Column {
+                            SectionLabel("${item.localDate} · ${viewModel.muscleLabel(item.muscleId, lang)}")
+                            Spacer(Modifier.height(4.dp))
+                            val base = stringResource(R.string.recovery_history_predicted, item.predictedRecovery.roundToInt())
+                            val detail = if (item.isAccurate) {
+                                stringResource(R.string.recovery_history_accurate)
+                            } else {
+                                stringResource(
+                                    R.string.recovery_history_reason,
+                                    item.reasonCode?.let { stringResource(checkinReasonLabel(it)) } ?: stringResource(R.string.skip_reason_other),
+                                )
+                            }
+                            Text(
+                                text = "$base · $detail",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+
+    val dialog = state.checkin
+    if (dialog != null) {
+        CheckinDialog(
+            dialog = dialog,
+            saving = state.checkinSaving,
+            labelFor = { id -> viewModel.muscleLabel(id, lang) },
+            initialExpandedGroup = dialog.focusMuscleId
+                ?.let { muscleSectionByMuscle[it] }
+                ?: state.selectedMuscleId?.let { muscleSectionByMuscle[it] },
+            onToggleAdjusted = viewModel::setCheckinAdjusted,
+            onDirection = viewModel::setCheckinDirection,
+            onReason = viewModel::setCheckinReason,
+            onNote = viewModel::setCheckinNote,
+            onToggleGroupAdjusted = viewModel::setGroupAdjusted,
+            onGroupDirection = viewModel::setGroupDirection,
+            onGroupReason = viewModel::setGroupReason,
+            onGroupNote = viewModel::setGroupNote,
+            onConfirm = viewModel::confirmCheckin,
+            onDismiss = viewModel::dismissCheckin,
+        )
+    }
+}
+
+@Composable
+private fun MuscleListRow(
+    label: String,
+    recovery: MuscleRecovery?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalExtendedColors.current
+    val pct = recovery?.recoveryPercent?.roundToInt() ?: 100
+    Row(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(if (selected) colors.accentSoft else Color.Transparent)
+            .feedbackClick(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(recoveryColor(recovery, colors.danger, colors.warn, colors.sage, colors.mutedFill)),
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(
+            text = "$label · $pct%",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (selected) colors.textPrimary else colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RecoveryBarSummary(
+    title: String,
+    recovery: MuscleRecovery,
+) {
+    val colors = LocalExtendedColors.current
+    val percent = recovery.recoveryPercent.roundToInt()
+    val fraction = (recovery.recoveryPercent / 100.0).toFloat().coerceIn(0f, 1f)
+    val barColor = recoveryColor(recovery, colors.danger, colors.warn, colors.sage, colors.mutedFill)
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.recovery_percent, percent) + " · " + stringResource(recoveryStatusLabel(recovery.status)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(9.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(colors.bgRaised2),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(9.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(barColor),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecoveryGradientLegend() {
+    val colors = LocalExtendedColors.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(colors.danger, colors.warn, colors.sage),
+                    ),
+                ),
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.recovery_status_fatigued),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textTertiary,
+            )
+            Text(
+                text = stringResource(R.string.recovery_status_partial),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textTertiary,
+            )
+            Text(
+                text = stringResource(R.string.recovery_status_recovered),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textTertiary,
+            )
+        }
+    }
+}
+
+private fun recoveryStatusLabel(status: RecoveryStatus): Int = when (status) {
+    RecoveryStatus.RECOVERED -> R.string.recovery_status_recovered
+    RecoveryStatus.PARTIAL -> R.string.recovery_status_partial
+    RecoveryStatus.FATIGUED -> R.string.recovery_status_fatigued
+}
+
+private fun checkinReasonLabel(reason: CheckinReason): Int = when (reason) {
+    CheckinReason.SLEEP -> R.string.recovery_reason_sleep
+    CheckinReason.CALORIES -> R.string.recovery_reason_calories
+    CheckinReason.OTHER_EFFORT -> R.string.recovery_reason_other_effort
+    CheckinReason.STRESS -> R.string.recovery_reason_stress
+    CheckinReason.ILLNESS -> R.string.recovery_reason_illness
+    CheckinReason.NO_REASON -> R.string.recovery_reason_none
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CheckinDialog(
+    dialog: CheckinDialogState,
+    saving: Boolean,
+    labelFor: (String) -> String,
+    initialExpandedGroup: String?,
+    onToggleAdjusted: (String, Boolean) -> Unit,
+    onDirection: (String, CheckinDirection) -> Unit,
+    onReason: (String, CheckinReason) -> Unit,
+    onNote: (String, String) -> Unit,
+    onToggleGroupAdjusted: (String, Boolean) -> Unit,
+    onGroupDirection: (String, CheckinDirection) -> Unit,
+    onGroupReason: (String, CheckinReason) -> Unit,
+    onGroupNote: (String, String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val entriesById = remember(dialog.entries) {
+        dialog.entries.associateBy { it.muscle.muscleId }
+    }
+    val groupsById = remember(dialog.groups) {
+        dialog.groups.associateBy { it.groupId }
+    }
+    var expandedGroups by remember {
+        mutableStateOf(
+            buildSet {
+                initialExpandedGroup?.let { add(it) }
+                muscleListSections.forEach { section ->
+                    if (section.muscleIds.any { id ->
+                            entriesById[id]?.muscle?.recoveryPercent?.let { it < 100.0 } == true
+                        }
+                    ) {
+                        add(section.id)
+                    }
+                }
+            },
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.recovery_checkin_dialog_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.recovery_checkin_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(8.dp))
+                muscleListSections.forEach { section ->
+                    val expanded = section.id in expandedGroups
+                    val groupEntry = groupsById[section.id] ?: CheckinGroupState(section.id)
+                    val groupMuscles = section.muscleIds.mapNotNull { entriesById[it] }
+                    val groupBaseAvg = if (groupMuscles.isEmpty()) {
+                        100.0
+                    } else {
+                        groupMuscles.sumOf { it.muscle.recoveryPercent } / groupMuscles.size
+                    }
+                    val groupEffectiveAvg = if (groupEntry.adjusted) {
+                        adjustedRecovery(groupBaseAvg, groupEntry.direction)
+                    } else {
+                        groupBaseAvg
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(MaterialTheme.shapes.small)
+                                .feedbackClick {
+                                    expandedGroups = if (expanded) {
+                                        expandedGroups - section.id
+                                    } else {
+                                        expandedGroups + section.id
+                                    }
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        recoveryColorForPercent(
+                                            groupBaseAvg,
+                                            colors.danger,
+                                            colors.warn,
+                                            colors.sage,
+                                            colors.mutedFill,
+                                        ),
+                                    ),
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(section.titleRes),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                )
+                                val groupValue = if (groupEntry.adjusted) {
+                                    stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt()) + " → " +
+                                        stringResource(R.string.recovery_checkin_predicted, groupEffectiveAvg.roundToInt())
+                                } else {
+                                    stringResource(R.string.recovery_checkin_predicted, groupBaseAvg.roundToInt())
+                                }
+                                Text(
+                                    text = groupValue,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (groupEntry.adjusted) colors.accent else colors.textSecondary,
+                                )
+                            }
+                            Icon(
+                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = stringResource(
+                                    if (expanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                                ),
+                                tint = colors.textSecondary,
+                            )
+                        }
+                        TextButton(
+                            onClick = { onToggleGroupAdjusted(section.id, !groupEntry.adjusted) },
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (groupEntry.adjusted) {
+                                        R.string.recovery_checkin_accurate
+                                    } else {
+                                        R.string.recovery_checkin_not_accurate
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                    if (groupEntry.adjusted) {
+                        Column(modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)) {
+                            CheckinAdjustmentControls(
+                                direction = groupEntry.direction,
+                                reason = groupEntry.reason,
+                                note = groupEntry.note,
+                                onDirection = { onGroupDirection(section.id, it) },
+                                onReason = { onGroupReason(section.id, it) },
+                                onNote = { onGroupNote(section.id, it) },
+                            )
+                        }
+                    }
+                    if (expanded) {
+                        Column(modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) {
+                            section.muscleIds.forEach { id ->
+                                val entry = entriesById[id] ?: return@forEach
+                                CheckinMuscleEntry(
+                                    entry = entry,
+                                    label = labelFor(id),
+                                    groupEntry = groupEntry,
+                                    onToggleAdjusted = { adjusted -> onToggleAdjusted(id, adjusted) },
+                                    onDirection = { direction -> onDirection(id, direction) },
+                                    onReason = { reason -> onReason(id, reason) },
+                                    onNote = { note -> onNote(id, note) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !saving) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CheckinAdjustmentControls(
+    direction: CheckinDirection,
+    reason: CheckinReason,
+    note: String,
+    onDirection: (CheckinDirection) -> Unit,
+    onReason: (CheckinReason) -> Unit,
+    onNote: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = direction == CheckinDirection.LESS_RECOVERED,
+                onClick = { onDirection(CheckinDirection.LESS_RECOVERED) },
+                label = { Text(stringResource(R.string.recovery_checkin_less_recovered)) },
+            )
+            FilterChip(
+                selected = direction == CheckinDirection.MORE_RECOVERED,
+                onClick = { onDirection(CheckinDirection.MORE_RECOVERED) },
+                label = { Text(stringResource(R.string.recovery_checkin_more_recovered)) },
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CheckinReason.entries.forEach { item ->
+                FilterChip(
+                    selected = reason == item,
+                    onClick = { onReason(item) },
+                    label = { Text(stringResource(checkinReasonLabel(item))) },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = note,
+            onValueChange = onNote,
+            label = { Text(stringResource(R.string.skip_note_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CheckinMuscleEntry(
+    entry: CheckinEntryState,
+    label: String,
+    groupEntry: CheckinGroupState,
+    onToggleAdjusted: (Boolean) -> Unit,
+    onDirection: (CheckinDirection) -> Unit,
+    onReason: (CheckinReason) -> Unit,
+    onNote: (String) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    val predicted = entry.muscle.recoveryPercent.roundToInt()
+    val adjustedByGroup = !entry.adjusted && groupEntry.adjusted
+    val effectiveAdjusted = entry.adjusted || adjustedByGroup
+    val effectiveDirection = if (entry.adjusted) entry.direction else groupEntry.direction
+    val perceived = if (effectiveAdjusted) {
+        adjustedRecovery(entry.muscle.recoveryPercent, effectiveDirection).roundToInt()
+    } else {
+        predicted
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(recoveryColor(entry.muscle, colors.danger, colors.warn, colors.sage, colors.mutedFill)),
+            )
+            Spacer(Modifier.size(6.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                )
+                val valueText = if (effectiveAdjusted) {
+                    stringResource(R.string.recovery_checkin_predicted, predicted) + " → " +
+                        stringResource(R.string.recovery_checkin_predicted, perceived)
+                } else {
+                    stringResource(R.string.recovery_checkin_predicted, predicted)
+                }
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (effectiveAdjusted) colors.accent else colors.textSecondary,
+                )
+            }
+            TextButton(onClick = { onToggleAdjusted(!entry.adjusted) }) {
+                Text(
+                    stringResource(
+                        if (entry.adjusted) R.string.recovery_checkin_accurate else R.string.recovery_checkin_not_accurate,
+                    ),
+                )
+            }
+        }
+        if (entry.adjusted) {
+            Column(modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)) {
+                CheckinAdjustmentControls(
+                    direction = entry.direction,
+                    reason = entry.reason,
+                    note = entry.note,
+                    onDirection = onDirection,
+                    onReason = onReason,
+                    onNote = onNote,
+                )
+            }
+        }
+    }
+}

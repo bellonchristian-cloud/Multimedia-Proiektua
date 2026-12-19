@@ -1,0 +1,281 @@
+package eus.christian.myapplication.feature.recovery
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import eus.christian.myapplication.core.database.dao.ProfileDao
+import eus.christian.myapplication.core.media.MuscleBodyAsset
+import eus.christian.myapplication.core.media.MuscleMapAssets
+import eus.christian.myapplication.core.util.AppClock
+import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.domain.model.CheckinDirection
+import eus.christian.myapplication.domain.model.CheckinReason
+import eus.christian.myapplication.domain.model.CheckinSubmission
+import eus.christian.myapplication.domain.model.MuscleRecovery
+import eus.christian.myapplication.domain.model.RecoveryOverview
+import eus.christian.myapplication.domain.repository.RecoveryRepository
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+internal fun adjustedRecovery(base: Double, direction: CheckinDirection): Double = when (direction) {
+    CheckinDirection.LESS_RECOVERED -> (base - 20.0).coerceIn(0.0, 100.0)
+    CheckinDirection.MORE_RECOVERED -> (base + 20.0).coerceIn(0.0, 100.0)
+}
+
+data class CheckinEntryState(
+    val muscle: MuscleRecovery,
+    val adjusted: Boolean = false,
+    val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val reason: CheckinReason = CheckinReason.NO_REASON,
+    val note: String = "",
+) {
+    val perceivedRecovery: Double
+        get() = if (!adjusted) {
+            muscle.recoveryPercent
+        } else {
+            adjustedRecovery(muscle.recoveryPercent, direction)
+        }
+
+    val isAccurate: Boolean get() = !adjusted
+}
+
+data class CheckinGroupState(
+    val groupId: String,
+    val adjusted: Boolean = false,
+    val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val reason: CheckinReason = CheckinReason.NO_REASON,
+    val note: String = "",
+)
+
+data class CheckinDialogState(
+    val entries: List<CheckinEntryState> = emptyList(),
+    val groups: List<CheckinGroupState> = emptyList(),
+    val focusMuscleId: String? = null,
+)
+
+data class RecoveryUiState(
+    val loading: Boolean = true,
+    val overview: RecoveryOverview? = null,
+    val bodyAsset: MuscleBodyAsset? = null,
+    val gender: String = "male",
+    val side: String = "front",
+    val selectedMuscleId: String? = null,
+    val checkin: CheckinDialogState? = null,
+    val checkinSaving: Boolean = false,
+)
+
+@HiltViewModel
+class RecoveryViewModel @Inject constructor(
+    private val repository: RecoveryRepository,
+    private val muscleMapAssets: MuscleMapAssets,
+    private val taxonomy: Taxonomy,
+    private val profileDao: ProfileDao,
+    private val clock: AppClock,
+) : ViewModel() {
+    private val _state = MutableStateFlow(RecoveryUiState())
+    val state: StateFlow<RecoveryUiState> = _state.asStateFlow()
+
+    val allMuscleIds: List<String> get() = taxonomy.allMuscleIds
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            val now = clock.now()
+            val today = clock.today()
+            val overview = repository.getOverview(now, today)
+            val current = _state.value
+            val effectiveGender = if (profileDao.getProfile()?.sex == Sex.FEMALE) "female" else "male"
+            val asset = muscleMapAssets.load(effectiveGender, current.side)
+            _state.update {
+                it.copy(
+                    loading = false,
+                    overview = overview,
+                    gender = effectiveGender,
+                    bodyAsset = asset,
+                    selectedMuscleId = it.selectedMuscleId ?: overview.muscles.keys.firstOrNull(),
+                )
+            }
+        }
+    }
+
+    fun muscleLabel(muscleId: String, lang: String): String = taxonomy.muscleLabel(muscleId, lang)
+
+    fun selectSide(side: String) {
+        if (_state.value.side == side) return
+        _state.update { it.copy(side = side) }
+        loadAsset()
+    }
+
+    private fun loadAsset() {
+        viewModelScope.launch {
+            val current = _state.value
+            val asset = muscleMapAssets.load(current.gender, current.side)
+            _state.update { it.copy(bodyAsset = asset) }
+        }
+    }
+
+    fun selectMuscle(muscleId: String) {
+        if (muscleId in taxonomy.allMuscleIds) {
+            _state.update { it.copy(selectedMuscleId = muscleId) }
+        }
+    }
+
+    fun startCheckin() {
+        openCheckin(focusMuscleId = null)
+    }
+
+    fun startCheckinForSelected() {
+        openCheckin(focusMuscleId = _state.value.selectedMuscleId)
+    }
+
+    private fun openCheckin(focusMuscleId: String?) {
+        val overview = _state.value.overview ?: return
+        val entries = muscleListSections.flatMap { section ->
+            section.muscleIds.mapNotNull { id ->
+                overview.muscles[id]?.let { CheckinEntryState(it) }
+            }
+        }
+        if (entries.isEmpty()) return
+        val groups = muscleListSections.map { CheckinGroupState(groupId = it.id) }
+        _state.update {
+            it.copy(
+                checkin = CheckinDialogState(
+                    entries = entries,
+                    groups = groups,
+                    focusMuscleId = focusMuscleId,
+                ),
+            )
+        }
+    }
+
+    fun dismissCheckin() {
+        if (_state.value.checkinSaving) return
+        _state.update { it.copy(checkin = null) }
+    }
+
+    private fun updateEntry(muscleId: String, transform: (CheckinEntryState) -> CheckinEntryState) {
+        _state.update { state ->
+            val dialog = state.checkin ?: return@update state
+            state.copy(
+                checkin = dialog.copy(
+                    entries = dialog.entries.map { entry ->
+                        if (entry.muscle.muscleId == muscleId) transform(entry) else entry
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun updateGroup(groupId: String, transform: (CheckinGroupState) -> CheckinGroupState) {
+        _state.update { state ->
+            val dialog = state.checkin ?: return@update state
+            state.copy(
+                checkin = dialog.copy(
+                    groups = dialog.groups.map { group ->
+                        if (group.groupId == groupId) transform(group) else group
+                    },
+                ),
+            )
+        }
+    }
+
+    fun setGroupAdjusted(groupId: String, adjusted: Boolean) {
+        updateGroup(groupId) { group ->
+            if (adjusted) group.copy(adjusted = true) else CheckinGroupState(group.groupId)
+        }
+    }
+
+    fun setGroupDirection(groupId: String, direction: CheckinDirection) {
+        updateGroup(groupId) { it.copy(direction = direction) }
+    }
+
+    fun setGroupReason(groupId: String, reason: CheckinReason) {
+        updateGroup(groupId) { it.copy(reason = reason) }
+    }
+
+    fun setGroupNote(groupId: String, note: String) {
+        updateGroup(groupId) { it.copy(note = note) }
+    }
+
+    fun setCheckinAdjusted(muscleId: String, adjusted: Boolean) {
+        val dialog = _state.value.checkin
+        val group = dialog?.groups?.firstOrNull { it.groupId == muscleSectionByMuscle[muscleId] }
+        updateEntry(muscleId) { entry ->
+            if (adjusted) {
+                if (group?.adjusted == true && !entry.adjusted) {
+                    entry.copy(
+                        adjusted = true,
+                        direction = group.direction,
+                        reason = group.reason,
+                        note = group.note,
+                    )
+                } else {
+                    entry.copy(adjusted = true)
+                }
+            } else {
+                CheckinEntryState(entry.muscle)
+            }
+        }
+    }
+
+    fun setCheckinDirection(muscleId: String, direction: CheckinDirection) {
+        updateEntry(muscleId) { it.copy(direction = direction) }
+    }
+
+    fun setCheckinReason(muscleId: String, reason: CheckinReason) {
+        updateEntry(muscleId) { it.copy(reason = reason) }
+    }
+
+    fun setCheckinNote(muscleId: String, note: String) {
+        updateEntry(muscleId) { it.copy(note = note) }
+    }
+
+    fun confirmCheckin() {
+        val dialog = _state.value.checkin ?: return
+        if (_state.value.checkinSaving) return
+        _state.update { it.copy(checkinSaving = true) }
+        viewModelScope.launch {
+            val now = clock.now()
+            val today = clock.today()
+            val groupsById = dialog.groups.associateBy { it.groupId }
+            val submissions = dialog.entries.map { entry ->
+                val group = muscleSectionByMuscle[entry.muscle.muscleId]?.let { groupsById[it] }
+                val adjustedByGroup = !entry.adjusted && group?.adjusted == true
+                val adjusted = entry.adjusted || adjustedByGroup
+                val direction = if (entry.adjusted) entry.direction else group?.direction ?: entry.direction
+                val reason = if (entry.adjusted) entry.reason else group?.reason ?: entry.reason
+                val note = if (entry.adjusted) entry.note else group?.note ?: entry.note
+                val perceived = if (adjusted) {
+                    adjustedRecovery(entry.muscle.recoveryPercent, direction)
+                } else {
+                    entry.muscle.recoveryPercent
+                }
+                CheckinSubmission(
+                    muscleId = entry.muscle.muscleId,
+                    predictedRecovery = entry.muscle.recoveryPercent,
+                    perceivedRecovery = perceived,
+                    isAccurate = !adjusted,
+                    reason = if (adjusted) reason else null,
+                    note = if (adjusted) note else null,
+                )
+            }
+            runCatching { repository.submitCheckins(submissions, today, now) }
+            val overview = repository.getOverview(now, today)
+            _state.update {
+                it.copy(
+                    overview = overview,
+                    checkin = null,
+                    checkinSaving = false,
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,251 @@
+package eus.christian.myapplication.feature.exercises
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import eus.christian.myapplication.R
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.core.designsystem.components.EmberCard
+import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.core.util.ExerciseNameFormatter
+import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.feature.common.BackHeader
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+
+@Composable
+fun ExerciseDetailScreen(
+    onBack: () -> Unit,
+    viewModel: ExerciseDetailViewModel = hiltViewModel(),
+) {
+    val colors = LocalExtendedColors.current
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val configuration = LocalConfiguration.current
+    val lang = contentLanguage(configuration.locales[0].language)
+
+    if (state.loading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = colors.accent)
+        }
+        return
+    }
+    val exercise = state.exercise
+    if (exercise == null) {
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            BackHeader(title = stringResource(R.string.library_title), onBack = onBack)
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.library_empty), color = colors.textSecondary)
+        }
+        return
+    }
+    val translation = state.translations[lang] ?: state.translations["es"]
+    val displayName = ExerciseNameFormatter.withoutVariant(translation?.name ?: exercise.nameOriginal)
+    val originalName = ExerciseNameFormatter.withoutVariant(exercise.nameOriginal)
+    val mediaPath = exercise.gifAsset.ifBlank { exercise.imageAsset }
+    val categoryLabel = state.categoryLabels[lang] ?: state.categoryLabels["es"].orEmpty()
+    val equipmentLabel = state.equipmentLabels[lang] ?: state.equipmentLabels["es"].orEmpty()
+    val muscleLabels = state.muscleLabels[lang] ?: state.muscleLabels["es"].orEmpty()
+    val targetLabel = state.targetLabels[lang] ?: state.targetLabels["es"] ?: exercise.target
+    val primaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }
+    val secondaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.SECONDARY }
+    val stabilizerParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.STABILIZER }
+    val steps = remember(translation?.instructionStepsJson) {
+        val raw = translation?.instructionStepsJson?.takeIf { it.isNotBlank() && it != "[]" } ?: return@remember emptyList()
+        runCatching {
+            Json { ignoreUnknownKeys = true }.decodeFromString(ListSerializer(String.serializer()), raw)
+        }.getOrDefault(emptyList())
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+    ) {
+        BackHeader(title = displayName, onBack = onBack)
+        Spacer(Modifier.height(14.dp))
+        val mediaShape = RoundedCornerShape(24.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(mediaShape)
+                .background(Color.White)
+                .border(1.dp, colors.border, mediaShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (mediaPath.isNotBlank()) {
+                AsyncImage(
+                    model = "file:///android_asset/$mediaPath",
+                    contentDescription = displayName,
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.High,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel("$categoryLabel · $equipmentLabel")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textPrimary,
+                )
+                if (originalName != displayName) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = originalName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textTertiary,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.library_target_label, targetLabel),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                MuscleRoleSection(
+                    title = R.string.library_muscles_primary,
+                    parts = primaryParts,
+                    labels = muscleLabels,
+                    symbol = "●",
+                    color = colors.accent,
+                )
+                MuscleRoleSection(
+                    title = R.string.library_muscles_secondary,
+                    parts = secondaryParts,
+                    labels = muscleLabels,
+                    symbol = "○",
+                    color = colors.textSecondary,
+                )
+                MuscleRoleSection(
+                    title = R.string.library_muscles_stabilizer,
+                    parts = stabilizerParts,
+                    labels = muscleLabels,
+                    symbol = "◌",
+                    color = colors.textTertiary,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                val instructions = translation?.instructions?.takeIf { it.isNotBlank() }
+                    ?: state.translations["es"]?.instructions.orEmpty()
+                if (steps.isNotEmpty()) {
+                    SectionLabel(stringResource(R.string.library_steps_label))
+                    Spacer(Modifier.height(6.dp))
+                    steps.forEachIndexed { index, step ->
+                        Row(modifier = Modifier.padding(vertical = 2.dp)) {
+                            Text(
+                                text = "${index + 1}.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.accent,
+                                modifier = Modifier.padding(end = 6.dp),
+                            )
+                            Text(
+                                text = step,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                } else {
+                    SectionLabel(stringResource(R.string.library_instructions_label))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = instructions,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = exercise.attribution,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textTertiary,
+        )
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun MuscleRoleSection(
+    title: Int,
+    parts: List<ExerciseMusclePartUi>,
+    labels: Map<String, String>,
+    symbol: String,
+    color: Color,
+) {
+    if (parts.isEmpty()) return
+    val colors = LocalExtendedColors.current
+    Spacer(Modifier.height(8.dp))
+    SectionLabel(stringResource(title))
+    Spacer(Modifier.height(4.dp))
+    parts.forEach { part ->
+        val dominant = part.relativePercent >= 100
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "$symbol ", color = color)
+            Text(
+                text = labels[part.muscleId] ?: part.muscleId,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (dominant) colors.textPrimary else colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (dominant) {
+                    stringResource(R.string.exercise_muscle_dominant) + " · ${part.relativePercent}%"
+                } else {
+                    "${part.relativePercent}%"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (dominant) colors.accent else colors.textTertiary,
+            )
+        }
+    }
+}

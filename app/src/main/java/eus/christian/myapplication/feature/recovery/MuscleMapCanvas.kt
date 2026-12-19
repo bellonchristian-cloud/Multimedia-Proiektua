@@ -1,0 +1,476 @@
+package eus.christian.myapplication.feature.recovery
+
+import android.graphics.Path as AndroidPath
+import android.graphics.RectF
+import android.graphics.Region
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import eus.christian.myapplication.R
+import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.core.media.MuscleBodyAsset
+import eus.christian.myapplication.domain.engine.RecoveryEngine
+import eus.christian.myapplication.domain.model.MuscleRecovery
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.min
+
+private const val FAR_COORD = 10000f
+private val SEPARATOR_COLOR = Color(0xFF0A0A0A)
+private val piecesCache = ConcurrentHashMap<String, List<MusclePiece>>()
+
+private fun assetCacheKey(asset: MuscleBodyAsset): String {
+    val vb = asset.viewBox
+    return "${vb.originX}|${vb.originY}|${vb.width}|${vb.height}|${asset.parts.size}"
+}
+
+/** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
+private val HIDDEN_ON_MAP_SLUGS = setOf("hip-flexors", "serratus")
+
+/** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
+private val DERIVED_SUBGROUP_SLUGS = setOf(
+    "upper-chest", "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
+    "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
+)
+
+private data class PathInfo(
+    val path: Path,
+    val androidPath: AndroidPath,
+    val bounds: RectF,
+)
+
+private data class MusclePiece(
+    val slug: String,
+    val parentSlug: String,
+    val path: Path,
+    val region: Region?,
+)
+
+private data class SplitRegions(
+    val first: AndroidPath,
+    val second: AndroidPath,
+)
+
+private fun parsePathInfo(data: String): PathInfo? = runCatching {
+    val path = PathParser().parsePathString(data).toPath()
+    val androidPath = path.asAndroidPath()
+    val bounds = RectF()
+    androidPath.computeBounds(bounds, true)
+    if (bounds.width() <= 0f || bounds.height() <= 0f) null else PathInfo(path, androidPath, bounds)
+}.getOrNull()
+
+private fun buildRegion(path: Path): Region? = runCatching {
+    val androidPath = path.asAndroidPath()
+    val bounds = RectF()
+    androidPath.computeBounds(bounds, true)
+    if (bounds.width() <= 0f || bounds.height() <= 0f) return null
+    val clip = Region(
+        bounds.left.toInt() - 1,
+        bounds.top.toInt() - 1,
+        bounds.right.toInt() + 1,
+        bounds.bottom.toInt() + 1,
+    )
+    val region = Region()
+    region.setPath(androidPath, clip)
+    region
+}.getOrNull()
+
+private fun piece(slug: String, parentSlug: String, path: Path): MusclePiece =
+    MusclePiece(
+        slug = slug,
+        parentSlug = parentSlug,
+        path = path,
+        region = buildRegion(path),
+    )
+
+private fun intersectPath(source: AndroidPath, clip: AndroidPath): Path? = runCatching {
+    val result = AndroidPath()
+    if (result.op(source, clip, AndroidPath.Op.INTERSECT) && !result.isEmpty) {
+        result.asComposePath()
+    } else {
+        null
+    }
+}.getOrNull()
+
+private fun lineYAt(x: Float, xa: Float, ya: Float, xb: Float, yb: Float): Float =
+    ya + (yb - ya) * (x - xa) / (xb - xa)
+
+/** Divide una pieza con una curva casi horizontal: [first] = zona superior, [second] = zona inferior. */
+private fun horizontalSplit(
+    bounds: RectF,
+    centerX: Float,
+    outerFraction: Float,
+    innerFraction: Float,
+    bowFraction: Float,
+): SplitRegions {
+    val leftSide = bounds.centerX() < centerX
+    val outerX = if (leftSide) bounds.left else bounds.right
+    val innerX = if (leftSide) bounds.right else bounds.left
+    val outerY = bounds.top + outerFraction * bounds.height()
+    val innerY = bounds.top + innerFraction * bounds.height()
+    val pad = bounds.width() * 0.25f
+    val xa = bounds.left - pad
+    val xb = bounds.right + pad
+    val ya = lineYAt(xa, outerX, outerY, innerX, innerY)
+    val yb = lineYAt(xb, outerX, outerY, innerX, innerY)
+    val midX = (xa + xb) / 2f
+    val midY = (ya + yb) / 2f
+    val controlY = midY + 2f * bowFraction * bounds.height()
+
+    fun region(upper: Boolean): AndroidPath = AndroidPath().apply {
+        moveTo(xa, ya)
+        quadTo(midX, controlY, xb, yb)
+        val farY = if (upper) -FAR_COORD else FAR_COORD
+        lineTo(xb, farY)
+        lineTo(xa, farY)
+        close()
+    }
+    return SplitRegions(region(upper = true), region(upper = false))
+}
+
+/** Divide una pieza con una curva casi vertical: [first] = zona interior (hacia el centro del cuerpo), [second] = zona exterior. */
+private fun verticalSplit(
+    bounds: RectF,
+    centerX: Float,
+    topFraction: Float,
+    bottomFraction: Float,
+    bowFraction: Float,
+): SplitRegions {
+    val leftSide = bounds.centerX() < centerX
+    val topX = if (leftSide) {
+        bounds.left + topFraction * bounds.width()
+    } else {
+        bounds.right - topFraction * bounds.width()
+    }
+    val bottomX = if (leftSide) {
+        bounds.left + bottomFraction * bounds.width()
+    } else {
+        bounds.right - bottomFraction * bounds.width()
+    }
+    val pad = bounds.height() * 0.25f
+    val ya = bounds.top - pad
+    val yb = bounds.bottom + pad
+    val xa = topX + (bottomX - topX) * (ya - bounds.top) / bounds.height()
+    val xc = topX + (bottomX - topX) * (yb - bounds.top) / bounds.height()
+    val midY = (ya + yb) / 2f
+    val midX = (xa + xc) / 2f
+    val inwardSign = if (leftSide) 1f else -1f
+    val controlX = midX + inwardSign * 2f * bowFraction * bounds.width()
+
+    fun region(inner: Boolean): AndroidPath = AndroidPath().apply {
+        moveTo(xa, ya)
+        quadTo(controlX, midY, xc, yb)
+        val farX = if (inner == leftSide) FAR_COORD else -FAR_COORD
+        lineTo(farX, yb)
+        lineTo(farX, ya)
+        close()
+    }
+    return SplitRegions(region(inner = true), region(inner = false))
+}
+
+private fun addPlain(paths: List<String>, slug: String, pieces: MutableList<MusclePiece>) {
+    paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
+        pieces.add(piece(slug = slug, parentSlug = slug, path = info.path))
+    }
+}
+
+/** Abdomen: las filas ya separadas en el dibujo se usan tal cual; la pieza inferior es "lower-abs". */
+private fun addAbsSide(paths: List<String>, pieces: MutableList<MusclePiece>) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 2) {
+        infos.forEach { pieces.add(piece("abs", "abs", it.path)) }
+        return
+    }
+    val lower = infos.maxByOrNull { it.bounds.height() }
+    infos.forEach { info ->
+        val slug = if (info === lower) "lower-abs" else "upper-abs"
+        pieces.add(piece(slug = slug, parentSlug = "abs", path = info.path))
+    }
+}
+
+/** Cuádriceps: la pieza principal es el cuádriceps central; las dos tiras laterales ya dibujadas son interno/externo. */
+private fun addQuadricepsSide(paths: List<String>, centerX: Float, pieces: MutableList<MusclePiece>) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.size < 3) {
+        infos.forEach { pieces.add(piece("quadriceps", "quadriceps", it.path)) }
+        return
+    }
+    val main = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
+    val others = infos.filter { it !== main }.sortedBy { abs(it.bounds.centerX() - centerX) }
+    infos.forEach { info ->
+        val slug = when {
+            info === main -> "central-quad"
+            info === others.firstOrNull() -> "inner-quad"
+            else -> "outer-quad"
+        }
+        pieces.add(piece(slug = slug, parentSlug = "quadriceps", path = info.path))
+    }
+}
+
+/** Pecho: se parte el trazado real de cada pectoral con una línea curva; sin formas superpuestas. */
+private fun addChestSide(paths: List<String>, centerX: Float, pieces: MutableList<MusclePiece>) {
+    paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
+        val split = horizontalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            outerFraction = 0.34f,
+            innerFraction = 0.44f,
+            bowFraction = 0.03f,
+        )
+        val upper = intersectPath(info.androidPath, split.first)
+        val lower = intersectPath(info.androidPath, split.second)
+        if (upper != null) pieces.add(piece("upper-chest", "chest", upper))
+        if (lower != null) pieces.add(piece("lower-chest", "chest", lower))
+        if (upper == null && lower == null) pieces.add(piece("chest", "chest", info.path))
+    }
+}
+
+/** Hombros: si el dibujo ya separa piezas se usa la interior; si es una sola pieza se divide con línea negra. */
+private fun addDeltoidSide(
+    paths: List<String>,
+    centerX: Float,
+    isBack: Boolean,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.isEmpty()) return
+    val childSlug = if (isBack) "rear-deltoid" else "front-deltoid"
+    if (infos.size > 1) {
+        val inner = infos.minByOrNull { abs(it.bounds.centerX() - centerX) }
+        infos.forEach { info ->
+            val slug = if (info === inner) childSlug else "lateral-deltoid"
+            pieces.add(piece(slug, "deltoids", info.path))
+        }
+        return
+    }
+    val info = infos.first()
+    val split = verticalSplit(
+        bounds = info.bounds,
+        centerX = centerX,
+        topFraction = 0.50f,
+        bottomFraction = 0.40f,
+        bowFraction = 0.02f,
+    )
+    val inner = intersectPath(info.androidPath, split.first)
+    val outer = intersectPath(info.androidPath, split.second)
+    if (inner != null) pieces.add(piece(childSlug, "deltoids", inner))
+    if (outer != null) pieces.add(piece("lateral-deltoid", "deltoids", outer))
+    if (inner == null && outer == null) pieces.add(piece("deltoids", "deltoids", info.path))
+}
+
+/** Trapecio: en el dorso se divide en superior/inferior con línea negra; en el frente solo se ve la parte superior. */
+private fun addTrapeziusSide(
+    paths: List<String>,
+    centerX: Float,
+    isBack: Boolean,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    infos.forEach { info ->
+        if (!isBack) {
+            pieces.add(piece("upper-trapezius", "trapezius", info.path))
+            return@forEach
+        }
+        val split = horizontalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            outerFraction = 0.42f,
+            innerFraction = 0.58f,
+            bowFraction = 0.02f,
+        )
+        val upper = intersectPath(info.androidPath, split.first)
+        val lower = intersectPath(info.androidPath, split.second)
+        if (upper != null) pieces.add(piece("upper-trapezius", "trapezius", upper))
+        if (lower != null) pieces.add(piece("lower-trapezius", "trapezius", lower))
+        if (upper == null && lower == null) pieces.add(piece("trapezius", "trapezius", info.path))
+    }
+}
+
+private fun buildPieces(asset: MuscleBodyAsset): List<MusclePiece> {
+    val centerX = (asset.viewBox.originX + asset.viewBox.width / 2.0).toFloat()
+    val isBack = asset.viewBox.originX > 1.0
+    val pieces = mutableListOf<MusclePiece>()
+    asset.parts.forEach { part ->
+        if (part.slug in DERIVED_SUBGROUP_SLUGS || part.slug in HIDDEN_ON_MAP_SLUGS) return@forEach
+        when (part.slug) {
+            "abs" -> {
+                addAbsSide(part.left, pieces)
+                addAbsSide(part.right, pieces)
+                addPlain(part.common, "abs", pieces)
+            }
+            "quadriceps" -> {
+                addQuadricepsSide(part.left, centerX, pieces)
+                addQuadricepsSide(part.right, centerX, pieces)
+                addPlain(part.common, "quadriceps", pieces)
+            }
+            "chest" -> {
+                addChestSide(part.left, centerX, pieces)
+                addChestSide(part.right, centerX, pieces)
+                addPlain(part.common, "chest", pieces)
+            }
+            "deltoids" -> {
+                addDeltoidSide(part.left, centerX, isBack, pieces)
+                addDeltoidSide(part.right, centerX, isBack, pieces)
+                addPlain(part.common, "deltoids", pieces)
+            }
+            "trapezius" -> {
+                addPlain(part.common, "trapezius", pieces)
+                addTrapeziusSide(part.left, centerX, isBack, pieces)
+                addTrapeziusSide(part.right, centerX, isBack, pieces)
+            }
+            else -> {
+                addPlain(part.common, part.slug, pieces)
+                addPlain(part.left, part.slug, pieces)
+                addPlain(part.right, part.slug, pieces)
+            }
+        }
+    }
+    return pieces
+}
+
+@Composable
+fun MuscleMapCanvas(
+    asset: MuscleBodyAsset,
+    recovery: Map<String, MuscleRecovery>,
+    selectedMuscleId: String?,
+    onMuscleClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalExtendedColors.current
+    val mapDescription = stringResource(R.string.recovery_map_description)
+    val pieces = remember(asset) {
+        val key = assetCacheKey(asset)
+        piecesCache[key] ?: buildPieces(asset).also { piecesCache[key] = it }
+    }
+    val currentSelectedId by rememberUpdatedState(selectedMuscleId)
+    val highlightedPieces = remember(pieces, selectedMuscleId) {
+        selectedMuscleId?.let { selected ->
+            val ownPieces = pieces.filter { it.slug == selected }
+            ownPieces.ifEmpty { pieces.filter { it.parentSlug == selected } }
+        }.orEmpty()
+    }
+
+    fun colorFor(slug: String): Color {
+        val effectiveSlug = if (recovery.containsKey(slug)) {
+            slug
+        } else {
+            pieces.firstOrNull { it.slug == slug }?.parentSlug ?: slug
+        }
+        val state = recovery[effectiveSlug] ?: return if (slug == "hair") colors.bgRaised2 else colors.mutedFill
+        return recoveryColorForPercent(
+            state.recoveryPercent,
+            colors.danger,
+            colors.warn,
+            colors.sage,
+            colors.mutedFill,
+        )
+    }
+
+    val coloredPieces = remember(pieces, recovery, colors) {
+        pieces.map { it to colorFor(it.slug) }
+    }
+    val highlightFill = colors.ember.copy(alpha = 0.16f)
+    val highlightStrokeColor = colors.ember.copy(alpha = 0.95f)
+
+    Canvas(
+        modifier = modifier
+            .semantics { contentDescription = mapDescription }
+            .pointerInput(pieces, asset.viewBox) {
+                fun hitAt(tap: Offset): MusclePiece? {
+                    val vb = asset.viewBox
+                    val vbWidth = vb.width.toFloat()
+                    val vbHeight = vb.height.toFloat()
+                    val scale = min(size.width / vbWidth, size.height / vbHeight)
+                    val offsetX = (size.width - vbWidth * scale) / 2f
+                    val offsetY = (size.height - vbHeight * scale) / 2f
+                    val vx = ((tap.x - offsetX) / scale + vb.originX).toInt()
+                    val vy = ((tap.y - offsetY) / scale + vb.originY).toInt()
+                    return pieces.asReversed().firstOrNull { parsed ->
+                        parsed.region?.contains(vx, vy) == true
+                    }
+                }
+                var lastTapSlug: String? = null
+                var lastTapDownTime = 0L
+                var lastTapPreSelected: String? = null
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    val hit = hitAt(up.position) ?: return@awaitEachGesture
+                    if (hit.slug == "hair" || hit.slug == "head") return@awaitEachGesture
+                    up.consume()
+                    val timeout = viewConfiguration.doubleTapTimeoutMillis
+                    val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
+                    if (samePiece) {
+                        val preSelected = lastTapPreSelected
+                        lastTapSlug = null
+                        lastTapDownTime = 0L
+                        lastTapPreSelected = null
+                        val groupId = RecoveryEngine.groupIdFor(hit.slug)
+                        val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
+                        onMuscleClick(target)
+                    } else {
+                        lastTapSlug = hit.slug
+                        lastTapDownTime = down.uptimeMillis
+                        lastTapPreSelected = currentSelectedId
+                        onMuscleClick(hit.slug)
+                    }
+                }
+            },
+    ) {
+        val vb = asset.viewBox
+        val vbWidth = vb.width.toFloat()
+        val vbHeight = vb.height.toFloat()
+        val scaleValue = min(size.width / vbWidth, size.height / vbHeight)
+        val offsetX = (size.width - vbWidth * scaleValue) / 2f
+        val offsetY = (size.height - vbHeight * scaleValue) / 2f
+        translate(left = offsetX - vb.originX.toFloat() * scaleValue, top = offsetY - vb.originY.toFloat() * scaleValue) {
+            scale(scaleX = scaleValue, scaleY = scaleValue, pivot = Offset.Zero) {
+                val separatorStroke = Stroke(
+                    width = 1.1.dp.toPx() / scaleValue,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                val highlightStroke = Stroke(
+                    width = 1.9.dp.toPx() / scaleValue,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                coloredPieces.forEach { (parsed, color) ->
+                    drawPath(path = parsed.path, color = color)
+                }
+                // Líneas negras entre músculos y subpartes existentes (incluidas las curvas de división).
+                coloredPieces.forEach { (parsed, _) ->
+                    if (parsed.slug != "hair") {
+                        drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+                    }
+                }
+                highlightedPieces.forEach { parsed ->
+                    drawPath(path = parsed.path, color = highlightFill)
+                    drawPath(path = parsed.path, color = highlightStrokeColor, style = highlightStroke)
+                }
+            }
+        }
+    }
+}

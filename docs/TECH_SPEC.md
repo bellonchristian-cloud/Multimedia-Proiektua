@@ -1,0 +1,249 @@
+# Especificación técnica — App de entrenamiento
+
+> Documento de cierre del planteamiento (2026-12-18). Complementa a `docs/PLAN.md` y `docs/DOMAIN_SPEC.md`.
+> Las versiones exactas de librerías se fijan en `gradle/libs.versions.toml` en el primer paso de Fase 0 validando compatibilidad con AGP 9.5.3 / Kotlin 2.2.10 / compileSdk 37.
+
+## 1. Stack y decisiones técnicas cerradas
+
+| Área | Decisión |
+|---|---|
+| Lenguaje/UI | Kotlin 2.2.10, Jetpack Compose + Material 3, single Activity (`AppCompatActivity` para per-app locales) |
+| SDK | `minSdk 30`, `compileSdk`/`targetSdk 37`, Java 11 target; edge-to-edge obligatorio |
+| Navegación | **Navigation Compose** (no Navigation 3 en MVP), graph nested + bottom bar custom flotante |
+| DI | **Hilt + KSP** como baseline; si el build spike de Fase 0 falla por incompatibilidad, fallback documentado a Koin |
+| Persistencia | **Room + KSP** (UUID en texto, `LocalDate` ISO, `Instant` millis, converters de enums), **DataStore Preferences** |
+| Datos remotos | **Supabase-kt** (`auth-kt`, `postgrest-kt`, `storage-kt`) + **Ktor OkHttp**; aislado en feature `social`, opcional |
+| Serialización | `kotlinx.serialization` JSON (catálogo, export/import, configs) |
+| Imágenes | **Coil 3** (`coil-compose`, `coil-gif`) para GIF/WebP animado y miniaturas locales desde `assets/` |
+| Gráficas | **Canvas propio** en Compose (sparkline, anillo, heatmap, mapa muscular); sin Vico |
+| Locales | **AppCompat** + `AppCompatDelegate.setApplicationLocales` + `locales_config.xml` (es/eu, sistema + override) |
+| Background | `WorkManager` (recordatorios/rollover diario) + 2 servicios en primer plano (`StepCounterService`, `WorkoutTimerService`) |
+| Iconos | Material Icons Extended (Apache-2.0) + iconos vectoriales propios si faltan |
+| Tipografía | **Nunito** (SIL OFL), incluida en `res/font` con su licencia |
+| Testing | JUnit4, `kotlinx-coroutines-test`, Turbine, fakes; Room/Compose/UI instrumentados; Robolectric para tests JVM de DAOs/ViewModels si aporta |
+| Distribución | GitHub Releases (APK firmado) + opcional F-Droid; sin Play Store; **GPL-3.0** |
+
+No se usan: Health Connect, Google Play Services, Firebase, Vico, Navigation 3, Hilt alternatives en producción salvo fallback.
+
+## 2. Estructura de paquetes final
+
+```
+eus/christian/myapplication/
+  app/
+    App.kt, MainActivity.kt
+    navigation/ (AppNavHost, Routes, BottomBar)
+    di/ (DatabaseModule, RepositoryModule, ServiceModule, NetworkModule)
+  core/
+    designsystem/ (theme, colors, typography, shapes, components, charts)
+    database/ (AppDatabase, Converters, entities/, daos/)
+    datastore/ (AppPreferences)
+    media/ (CatalogInfo, MuscleMapAssets, CoilSetup)
+    notifications/ (NotificationChannels, ReminderScheduler)
+    util/ (AppClock, LocaleUtils, UnitConverter, TextNormalizer, DateRanges)
+  service/
+    StepCounterService.kt
+    WorkoutTimerService.kt
+    DailyRolloverWorker.kt
+    CheckinReminderWorker.kt
+  domain/
+    model/ (modelos y enums de dominio)
+    repository/ (interfaces)
+    engine/ (RecoveryEngine, ProgressionEngine, PrCalculator, RepPrediction,
+             StrengthLevelEngine, ConsistencyEngine, AchievementEngine,
+             ScheduleEngine, CheckinEngine, CardioRecoveryImpact)
+  data/
+    local/ (implementaciones Room, CatalogSeeder)
+    remote/ (SupabaseAuthDataSource, SupabaseProfileDataSource, SupabaseStorageDataSource)
+    repository/ (implementaciones)
+  feature/
+    onboarding/ home/ plans/ workout/ exercises/ recovery/
+    progress/ settings/ social/ licenses/
+```
+
+## 3. Esquema Room (v2)
+
+> **v2**: añade `isPerSide` a `plan_sets` y `session_sets` mediante `MIGRATION_1_2` (`ALTER TABLE ... ADD COLUMN isPerSide INTEGER NOT NULL DEFAULT 0`). Esquemas exportados en `app/schemas/`.
+
+Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); listas pequeñas como JSON `TEXT` vía converter; FKs con índices; `onDelete` indicado. Todo cambio futuro requiere migración y test.
+
+| Tabla | Columnas | FKs / índices |
+|---|---|---|
+| `UserProfile` | `id` PK, `displayName`, `sex` (MALE/FEMALE/UNSPECIFIED), `birthDate?`, `heightCm?`, `units` (METRIC/IMPERIAL), `socialEnabled`, `supabaseUserId?`, `createdAt`, `updatedAt` | fila única lógica |
+| `BodyWeightLog` | `id` PK, `measuredAt` Instant, `localDate` LocalDate, `weightKg`, `note?` | idx `localDate` |
+| `Exercise` | `id` PK (dataset), `nameOriginal`, `category`, `bodyPart`, `equipment`, `target`, `muscleGroup?`, `secondaryMusclesJson`, `isCardio`, `imageAsset`, `gifAsset`, `mediaId?`, `attribution`, `catalogVersion` | idx `category`, `bodyPart`, `equipment`, `isCardio` |
+| `ExerciseTranslation` | PK(`exerciseId`,`lang`), `name`, `searchName` (normalizado), `instructions`, `instructionStepsJson`, `source` | FK `exerciseId`→`Exercise` CASCADE; idx `exerciseId` |
+| `ExerciseMuscle` | PK(`exerciseId`,`muscleId`), `role` (PRIMARY/SECONDARY/STABILIZER), `coefficient` | FKs cascade/restrict; idx `muscleId` |
+| `Plan` | `id` PK, `name`, `description?`, `scheduleType` (FIXED_WEEKDAYS/CYCLIC_ROTATION), `isActive`, `archivedAt?`, `createdAt`, `updatedAt` | repo garantiza un solo `isActive` |
+| `PlanScheduleDay` | `id` PK, `planId`, `dayOfWeek` 1–7, `stepType` (WORKOUT/REST/CARDIO), `planSessionId?` | FK `planId` CASCADE, `planSessionId` CASCADE; unique(`planId`,`dayOfWeek`) |
+| `PlanCycleStep` | `id` PK, `planId`, `orderIndex`, `stepType`, `planSessionId?`, `label?` | FK `planId` CASCADE; unique(`planId`,`orderIndex`) |
+| `PlanCycleState` | `planId` PK, `nextStepIndex`, `nextDate`, `startedAt`, `updatedAt` | FK `planId` CASCADE |
+| `PlanSession` | `id` PK, `planId`, `name`, `orderIndex`, `type` (STRENGTH/CARDIO/MIXED), `notes?` | FK `planId` CASCADE |
+| `PlanExercise` | `id` PK, `planSessionId`, `exerciseId`, `orderIndex`, `restSec`, `targetRir?`, `progressionEnabled`, `progressionMode` (AUTO/MANUAL), `weightIncrementKg?` | FK `planSessionId` CASCADE, `exerciseId` RESTRICT |
+| `PlanSet` | `id` PK, `planExerciseId`, `setIndex`, `repMin`, `repMax`, `targetWeightKg?`, `targetRir?`, `isWarmup`, `isPerSide` (unilateral, default 0) | FK `planExerciseId` CASCADE |
+| `CardioTemplate` | `id` PK, `planSessionId`, `cardioType`, `targetDistanceKm?`, `targetDurationSec?`, `targetIntensity?`, `notes?` | FK `planSessionId` CASCADE |
+| `ScheduledOccurrence` | `id` PK, `planId`, `planSessionId?`, `stepType`, `plannedDate`, `status` (PLANNED/IN_PROGRESS/COMPLETED/SKIPPED_JUSTIFIED/SKIPPED_UNJUSTIFIED/RESCHEDULED/REST), `skipReason?`, `skipNote?`, `rescheduledToId?`, `rescheduledToDate?`, `createdAt`, `updatedAt` | FK `planId` RESTRICT, `planSessionId?` SET_NULL; idx(`planId`,`plannedDate`), `plannedDate`, `status` |
+| `WorkoutSession` | `id` PK, `occurrenceId?` unique, `planId?`, `planSessionId?`, `sessionName`, `startedAt?`, `finishedAt?`, `status` (IN_PROGRESS/COMPLETED/DISCARDED), `notes?`, `localDate`, `createdAt`, `updatedAt` | FKs `occurrenceId` SET_NULL, `planId` SET_NULL, `planSessionId` SET_NULL; idx `localDate` |
+| `SessionExercise` | `id` PK, `workoutSessionId`, `exerciseId`, `nameSnapshot`, `orderIndex`, `notes?` | FK session CASCADE, exercise RESTRICT |
+| `SessionSet` | `id` PK, `sessionExerciseId`, `setIndex`, `repMin`, `repMax`, `targetWeightKg?`, `targetRir?`, `isWarmup`, `isExtraAdded`, `isPerSide` (snapshot) | FK sessionExercise CASCADE |
+| `SetLog` | `id` PK, `sessionSetId` unique, `weightKg?`, `reps?`, `rir?`, `completed`, `completedAt?`, `notes?` | FK sessionSet CASCADE; idx `sessionSetId` |
+| `CardioLog` | `id` PK, `workoutSessionId?`, `performedAt`, `localDate`, `type`, `distanceKm?`, `durationSec`, `avgHeartRateBpm?`, `intensity`, `notes?` | FK session CASCADE; idx `localDate` |
+| `RecoveryCalibration` | `muscleId` PK, `halfLifeHours`, `stimulusScale`, `updatedAt`, `modelVersion` | — |
+| `CalibrationEvent` | `id` PK, `createdAt`, `muscleId`, `eventType` (INIT/CHECKIN_ACCURATE/CHECKIN_NO_REASON/CHECKIN_CONTEXT_REPEAT/MANUAL), `checkinId?`, `predictedRecovery?`, `perceivedRecovery?`, `halfLifeBefore?`, `halfLifeAfter?`, `stimulusScaleBefore?`, `stimulusScaleAfter?`, `note?` | idx `muscleId`, `createdAt` |
+| `DailyCheckin` | `id` PK, `localDate`, `muscleId`, `predictedRecovery`, `perceivedRecovery?`, `isAccurate`, `reasonCode?` (SLEEP/CALORIES/OTHER_EFFORT/STRESS/ILLNESS/NO_REASON), `note?`, `createdAt` | unique(`localDate`,`muscleId`); idx `localDate` |
+| `ContextLog` | `localDate` PK, `sleepAdequate?`, `caloriesAdequate?`, `extraEffort?`, `stress?`, `illness?`, `note?`, `createdAt`, `updatedAt` | compartido por día |
+| `PRRecord` | `id` PK, `exerciseId`, `type` (MAX_WEIGHT/MAX_E1RM/MAX_REPS), `value`, `weightKg`, `reps`, `rir?`, `estimated`, `achievedAt`, `localDate`, `workoutSessionId?`, `setLogId?` | FKs SET_NULL; idx(`exerciseId`,`type`,`achievedAt`) |
+| `StepDay` | `localDate` PK, `steps`, `source` (SENSOR), `updatedAt` | — |
+| `AchievementState` | `achievementId` PK, `unlockedAt?`, `seenAt?`, `progressJson?` | — |
+
+- Relación `ScheduledOccurrence` ↔ `WorkoutSession`: la sesión apunta a la ocurrencia (`occurrenceId` único); al actualizar estado se hace en transacción.
+- DAOs por agregado (`ExerciseDao`, `PlanDao`, `WorkoutDao`, `RecoveryDao`, `ProgressDao`, `StepsDao`, `AchievementDao`, `ProfileDao`), queries con `Flow` y transacciones en repositorios.
+- Migraciones: `exportSchema = true`, esquemas en `app/schemas/`, tests de migración; v1 inicial sin datos de usuario al instalar.
+
+## 4. Catálogo, assets y pipeline de importación
+
+### 4.1 Scripts
+- `tools/import_exercises.py`:
+  1. Lee `data/exercises.json` de un checkout/descarga del repo fijado a un commit (hash guardado en `catalogVersion`).
+  2. Valida 1.324 ejercicios, campos y ausencia de duplicados.
+  3. Aplica mapeo de músculos (`DOMAIN_SPEC §4.3`) a `ExerciseMuscle`; marca `isCardio` para los 29 de `cardiovascular system`; falla si un ejercicio de fuerza queda sin músculo primario.
+  4. Aplica traducciones es/eu de nombres, etiquetas e instrucciones/pasos desde `tools/translations/` (JSON por idioma); falla si falta alguna entrada (`--allow-fallback` solo para desarrollo).
+  5. Copia miniaturas a `app/src/main/assets/exercises/images/` y GIFs a `app/src/main/assets/exercises/videos/`; opcional `--webp`: convierte GIF→WebP animado y lo usa solo si reduce ≥ 20 % y decodifica correctamente (informe de tamaños).
+  6. Genera `app/src/main/assets/catalog/catalog.json` (versión, ejercicios, traducciones, músculos, atribución/licencias) y un resumen de tamaño; `catalogVersion` incrementa con cada importación.
+  7. Copia textos de licencia/atribución a `app/src/main/assets/licenses/`.
+- `tools/import_musclemap.py`: lee `src/data/*-paths.ts` y `src/core/muscles.ts` de MuscleMapJS (commit fijado), genera `app/src/main/assets/muscles/{male_front,male_back,female_front,female_back}.json` y `muscles.json` (36 ids, jerarquía, nombres es/eu) + créditos MIT.
+- `tools/muscle_roles.py`: reglas heurísticas por patrón de movimiento que distinguen estabilizadores de sinergistas secundarios (p. ej. deltoides anterior/tríceps como SECONDARY en press de banca, no STABILIZER) y se aplican en `import_exercises.py` e `import_gymgifsdb.py`.
+- `tools/refine_catalog_roles.py`: aplica esas reglas a un `catalog.json` ya generado sin reimportar medios y sube `catalogVersion` si hay cambios (se usó para pasar de la versión 6 a la 7).
+- `tools/translations/`: `taxonomy_es.json`, `taxonomy_eu.json`, `exercise_names_es.json`, `exercise_names_eu.json`, `exercise_names_es_base.json`, `exercise_instructions_eu.json` (es viene del dataset) con revisión; `tools/review_exercise_names.py` aplica overrides curados y naturalización conservando paréntesis/variantes; test/script de completitud.
+- `tools/import` se ejecuta manualmente en desarrollo y sus salidas se commitean al repo (F-Droid construye sin red).
+
+### 4.2 Seed
+- **Decisión**: seed transaccional desde `catalog.json` en primer arranque (no base Room pre-poblada para no acoplar esquema al script).
+- Pantalla de carga inicial la primera vez; inserción en una transacción (1324 ejercicios + traducciones + mapeos); flag `catalogVersion` en DataStore; actualizaciones futuras hacen upsert por ID de catálogo preservando datos de usuario (historial referencia IDs estables).
+- Las rutas de assets de imagen/GIF se guardan en `Exercise`; Coil carga `asset://`/`file:///android_asset/...` con placeholder de miniatura y GIF solo en detalle.
+
+### 4.3 Búsqueda y filtros
+- `searchName` normalizado (NFD sin diacríticos, minúsculas) por idioma; consulta Room `LIKE %q%` sobre nombre traducido + original; filtros por `bodyPart`, `equipment`, `muscleId` (join `ExerciseMuscle`), `isCardio`.
+- Debounce de 200 ms en UI; 1324 filas no requieren FTS.
+
+## 5. Mapa muscular (port de MuscleMapJS)
+
+- Parsear `assets/muscles/*.json` una vez con `kotlinx.serialization`; construir `Path` con `PathParser` de Compose; dibujar en `Canvas` con transformación de viewBox.
+- Modelos hombre/mujer, frente/dorso, 36 músculos con subgrupos; estilos y colores propios (tema de la app, sin copiar assets de GymMane).
+- Interacción: `pointerInput` + hit-test por path/bounding box, selección de músculo, tooltip/leyenda; estado de recuperación por músculo (color interpolado fatigado→parcial→recuperado + patrón/leyenda para accesibilidad daltónica).
+- **Accesibilidad**: además del Canvas, lista textual de músculos con % y botones; `contentDescription` resumen; área táctil mínima.
+- Selector de músculo para biblioteca: resalta músculos primarios (y secundarios con opacidad); leyenda de qué músculos trabaja el ejercicio.
+
+## 6. Servicios, permisos y notificaciones
+
+### 6.1 Manifest y permisos
+- `INTERNET`: solo Supabase (social opcional); documentado en privacidad.
+- `ACTIVITY_RECOGNITION`: pasos (runtime).
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_HEALTH`: `StepCounterService` (`android:foregroundServiceType="health"`).
+- `FOREGROUND_SERVICE_SPECIAL_USE`: `WorkoutTimerService` (`foregroundServiceType="specialUse"` con propiedad `PROPERTY_SPECIAL_USE_FGS_SUBTYPE = "workout session and rest timer"`; no requiere permiso de actividad física).
+- `POST_NOTIFICATIONS`: runtime Android 13+.
+- `VIBRATE`, `WAKE_LOCK` (normal): avisos y temporizador fiable durante descanso.
+- Sin `BOOT_COMPLETED`, sin alarmas exactas, sin ubicación/cámara/almacenamiento (foto vía Photo Picker).
+
+### 6.2 `StepCounterService`
+- Iniciado solo desde UI en primer plano al activar en onboarding/ajustes; `startForeground` inmediato con notificación del canal `steps_service` (importancia baja, persistente, acción "Desactivar").
+- Escucha `TYPE_STEP_COUNTER`; línea base persistida; actualiza `StepDay` (día local) y detecta reinicio/cambio de día; `START_STICKY`; al detener el usuario se para y se limpia.
+- Si el permiso se revoca/sensor ausente, notifica estado y detiene; al abrir la app informa; no inicia nada en background sin consentimiento.
+- Tras reinicio del dispositivo el servicio no arranca solo; se reanuda al abrir la app si está activado (aviso).
+
+### 6.3 `WorkoutTimerService`
+- Mientras haya sesión `IN_PROGRESS` o descanso: notificación persistente canal `workout_timer` con cronómetro/estado y acciones ±15 s, pausar/reanudar, finalizar/omitir descanso; `START_STICKY`; sincronizado con estado persistido.
+- Durante el descanso activo adquiere `PARTIAL_WAKE_LOCK` de corta duración y lo libera al pausar/terminar; al llegar a 0 usa canal/sonido de aviso + vibración (configurable en ajustes: sonido on/off, vibración on/off).
+- Estado en Room/DataStore: `restStartedAt`, `restEndsAt`, `pausedAt`, `restDurationSec`, `sessionStartedAt`; si el proceso se mata, al reabrir se recalcula por tiempo real y se restaura.
+- Si `POST_NOTIFICATIONS` denegado: aviso en UI y aviso en primer plano; la sesión sigue funcionando.
+
+### 6.4 Recordatorios y rollover
+- `DailyRolloverWorker` (WorkManager periódico + al abrir app): materializa ocurrencias y estados vencidos según `DOMAIN_SPEC §2.3`; idempotente.
+- `CheckinReminderWorker`: recordatorio local diario a la hora configurada (por defecto 20:00) si hay músculos fatigados o check-in pendiente; usa notificación canal `checkin_reminder`; WorkManager periódico con ventana flexible; hora editable en ajustes. Notificaciones de logros/avisos por canal `general`.
+
+## 7. Localización
+
+- `values/` = español (default/fallback), `values-eu/` = euskera; `res/xml/locales_config.xml` con `es` y `eu`; `android:localeConfig` en manifest.
+- Preferencia en DataStore (`system`/`es`/`eu`); aplicar con `AppCompatDelegate.setApplicationLocales` y recrear; al arrancar resolver `system` con locale del dispositivo.
+- `app_name`, textos, plurals, content descriptions y fechas traducidas; taxonomía y nombres/instrucciones de ejercicios desde assets (`ExerciseTranslation`).
+- Fallback runtime: `lang` → `es` → `nameOriginal`; tests de scan de recursos para claves faltantes es/eu.
+
+## 8. Supabase (social opcional)
+
+- **Proyecto**: creado en West EU (Ireland); credenciales en `local.properties` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) → BuildConfig (sin commit; ver `local.properties.example`); si faltan, la sección social se desactiva con mensaje. La contraseña de Postgres/`service_role` no se usa en la app (solo migraciones/Edge Function en servidor).
+- **Auth**: email + contraseña y Google OAuth por navegador (confirmación/recuperación y callback con deep link `eus.christian.myapplication://auth-callback`; password mínimo 8; sesión persistente con almacenamiento seguro de tokens de supabase-kt; sign-out limpia sesión local). Nombre visible en perfil. El proveedor Google se configura en Supabase (ver `SUPABASE_SETUP.md`).
+- **Tablas**:
+  - `profiles(id uuid PK references auth.users on delete cascade, username text unique (lower), display_name text not null, bio text, avatar_path text, created_at timestamptz, updated_at timestamptz)`.
+  - Trigger `handle_new_user` crea perfil al registrarse; validación username `^[a-zA-Z0-9_]{3,24}$`.
+- **RLS**: `profiles`: SELECT para `authenticated` (solo columnas públicas vía vista o tabla), INSERT/UPDATE/DELETE solo `id = auth.uid()`. Bucket `avatars` público en lectura; escritura/borrado solo en carpeta `{auth.uid()}/...` y límite 2 MB, tipos jpg/png/webp. `storage.objects` policies equivalentes.
+- **Foto**: Photo Picker → comprimir/redimensionar a 256×256 WebP → subir a `avatars/{uid}/avatar.webp`; caché local por URL/versión; si falla red, mantener foto actual y reintentar.
+- **Eliminación de cuenta**: Edge Function `delete-account` (Deno, verificada con JWT del usuario) borra avatar y `auth.admin.deleteUser`; la app ofrece borrado con confirmación y limpia datos sociales locales. Política de privacidad enlazada en ajustes y README.
+- **No online fuera de social**: ningún pedido de red en el resto de features.
+
+## 9. Navegación, pantallas y estados
+
+### 9.1 Estructura
+- `MainActivity` → `AppNavHost`: `OnboardingGraph` (si no completado) y `MainGraph`.
+- **Bottom bar flotante** con: Inicio, Planes, botón central "Entrenar" (inicia/continúa ocurrencia de hoy; deshabilitado si no hay plan/descanso), Recuperación, Progreso. Avatar/ajustes en top bar; biblioteca accesible desde Inicio/buscador y desde picker de ejercicios.
+- Rutas: `onboarding`, `main/{tab}`, `workout/{occurrenceId}` (pantalla completa sin bottom bar), `plan/{planId}`, `plan/{planId}/session/{sessionId}`, `exercise/picker`, `exercise/{exerciseId}`, `checkin`, `settings`, `licenses`, `social`, `export_import` (Fase 5).
+- Back: sesión activa pide confirmación (minimizar/descartar); predictive back soportado por Navigation.
+
+### 9.2 Flujos concretos
+- **Onboarding** (skippable en permisos/social): idioma detectado editable → perfil (nombre, sexo, peso, altura opcional, unidades) → crear/configurar plan (o "lo haré luego") → permisos (pasos con explicación de servicio, notificaciones) → privacidad/offline + social opcional. Marca `onboardingDone`.
+- **Inicio**: card de ocurrencia de hoy (planificada/en curso/completada/descanso/saltada) con acción principal; tira semanal/ciclo; resumen semanal (volumen, series, PRs, anillo de adherencia); mini recuperación; pasos; racha; acceso a biblioteca.
+- **Planes**: lista (activo/plantillas/archivados), crear plan (nombre, tipo fijo/cíclico), editor de días/ciclo con reordenación, editor de sesión (ejercicios ordenados, series con reps min/max, peso objetivo, RIR, descanso, progresión), plantillas cardio, activar/archivar, calendario de ocurrencias con acciones saltar/reprogramar.
+- **Entrenamiento**: cabecera (estado, cronómetro, pausar), barra segmentada, ejercicio actual con GIF/last/next, filas de series (peso/reps con steppers, selector RIR precargado editable, check), añadir serie, temporizador de descanso overlay/notificación, bloque cardio en sesión, finalizar sesión con resumen; auto-guardado y restauración.
+- **Biblioteca**: búsqueda, chips de filtros (grupo muscular, equipo, categoría, cardio), lista con miniatura, detalle con GIF animado, instrucciones es/eu, músculos implicados (mapa resaltado), equipo, atribución; picker multi-selección para añadir a sesión.
+- **Recuperación**: mapa front/back hombre/mujer con leyenda, toque en músculo → hoja con %, última carga, ejercicios que lo trabajan; botón check-in diario; historial de check-ins/calibración; aviso médico.
+- **Check-in**: hoja/carrusel con hasta 3 músculos fatigados; predicho %; "Cuadra"/"No cuadra"; motivos + nota; fecha/hora; opción "todo recuperado".
+- **Progreso**: tarjetas métricas + sparklines; PRs por ejercicio y calculadora 1RM manual; nivel de fuerza (por patrón y global); predicción de siguiente sesión; consistencia semanal/mensual (heatmap/calendario); pasos (hoy/semana/historial/estado servicio); logros (grid, desbloqueados/bloqueados); historial de sesiones.
+- **Ajustes**: perfil y peso corporal (historial), idioma (sistema/es/eu), tema (sistema/oscuro/claro/AMOLED), unidades kg/lb, notificaciones (check-in hora, sonido/vibración), pasos (activar/estado/permiso), plan activo, importación desde GymMane (.zip/JSON/CSV), cuenta social, privacidad, licencias/créditos, versión.
+- **Social**: activar; registro/login email+contraseña o Google; verificación/recuperación; perfil (usuario, nombre, bio, foto); cerrar sesión; eliminar cuenta.
+- **Licencias y créditos**: app GPL-3.0 + enlace al código fuente; dataset MIT; media © Gym visual con mención de inclusión; MuscleMapJS/MuscleMap MIT; Nunito OFL; librerías usadas.
+
+### 9.3 Estados y calidad
+- Componentes comunes: `LoadingState`, `EmptyState` (con acción), `ErrorState` (reintentar), `OfflineNotice` (solo social), skeletons en listas.
+- Todos los flujos funcionan offline salvo login/subida de foto; nunca bloquear la app por Supabase.
+- Accesibilidad: mínimo 48 dp táctil, `contentDescription` en iconos, contraste AA en ambos temas, TalkBack alternativo al mapa, escalado de fuente, no depender solo del color.
+- Edge-to-edge con `WindowInsets`/Scaffold; teclado/IME en editores; rotación/redimensionado restaura estado; pantallas grandes sin romper (contenido con ancho máximo razonable).
+
+## 10. Diseño visual (implementación)
+
+- Tema: `AppColors` + `ExtendedColors` (PLAN §5.4), `AppTypography` con Nunito (OFL) y `AppShapes`; modo por defecto **seguir sistema**, opciones oscuro/AMOLED/claro en ajustes.
+- Componentes base en Fase 0: `EmberCard`, `PillButton`, `CircularIconButton`, `SectionLabel`, `MetricCard`, `Sparkline`, `WeekStrip`, `FloatingBottomBar`, `FilterChipRow`, `SetRow`, `RestTimer`, `ConsistencyHeatmap`, `MuscleMapCanvas`, `AchievementBadge`.
+- Inspiración GymMane solo visual/UX; interoperabilidad de importación mediante mapa de IDs/nombres de ejercicios (sin copiar código ni arte; ver NOTICE y `licenses_gymmane_*`).
+
+## 11. Export/import y privacidad local
+
+- Formato JSON con `schemaVersion`, `exportedAt`, `appVersion` y tablas de usuario; importación con confirmación y transacción atómica (`DOMAIN_SPEC §13`).
+- Importador de GymMane (`GymManeImporter`): acepta el backup `.zip`/`gymmane.json` y el CSV de series; importa perfil (si faltan datos), pesos, pasos, planes/rutinas (fijas o rotación cíclica), sesiones históricas con series, logs y PRs; deduplica sesiones ya existentes y reporta ejercicios sin equivalencia.
+- `backup_rules.xml`/`data_extraction_rules.xml`: excluir Room DB, DataStore y tokens de Supabase del backup automático; exportación manual disponible. Sin analytics/crash reporting externos.
+- Política de privacidad en `docs/PRIVACY.md` (Fase 4/5) y pantalla in-app; enlaza también desde F-Droid metadata.
+
+## 12. Testing y CI
+
+### 12.1 Tests obligatorios
+- **Dominio (JVM)**: todos los motores de `DOMAIN_SPEC`: recuperación (decaimiento, RIR, reps, secundarios, contexto, calibración y límites), progresión (subida/mantenimiento/parcial/RIR ausente/peso corporal/asistido), PR/1RM (Epley/Brzycki, RIR nulo, >12 reps), predicción (cold start/confianza/recuperación), niveles (umbrales/sexo no especificado/sin peso), consistencia (justificados neutrales, denominador 0, reprogramadas, rachas), logros, calendario fijo/cíclico/rollover/skip/reschedule, cardio, pasos, normalización búsqueda, fallback i18n.
+- **Datos**: DAOs en memoria/instrumentados, transacciones de ocurrencia/sesión, migración v1, seed de catálogo (conteos 1324, traducciones completas, mapping válido), export/import round-trip.
+- **UI**: Compose tests de registrar serie (RIR opcional/prefill), skip con/sin justificación, reprogramar, check-in, crear plan fijo/cíclico, cambio idioma, estados vacíos/error.
+- **Servicios/dispositivo**: pruebas instrumentadas/manuales de `StepCounterService` (permiso, día, reinicio), `WorkoutTimerService` (segundo plano, muerte de proceso, notificación), cambio de tema/idioma, rendimiento mapa/listas, tamaño APK.
+- **CI**: GitHub Actions con JDK 17: `./gradlew testDebugUnitTest lintDebug assembleDebug` en push/PR; workflow separado opcional para instrumentados en emulador. Sin Play.
+
+### 12.2 Checklist de release
+- `./gradlew clean testDebugUnitTest lintDebug assembleRelease` sin errores; APK firmado; versión incrementada; tag `vX.Y.Z` y release notes en GitHub.
+- `LICENSE`, `NOTICE`, `README` con build reproducible, `assets/licenses` y pantalla de licencias revisada; metadatos F-Droid (descripción/imágenes/cambios) si se publica allí.
+- Pruebas manuales: offline completo, GIFs locales, mapa, servicios, Supabase con cuenta de prueba y borrado de cuenta.
+
+## 13. Fase 0 — tareas concretas de arranque
+
+1. Validar dependencias/versiones en catálogo e implementar build base (Kotlin serialization, KSP, Hilt/Room/Navigation/Coil/AppCompat/Supabase-kt/WorkManager) con `./gradlew testDebugUnitTest assembleDebug`.
+2. Crear `App`, `MainActivity` (`AppCompatActivity`, edge-to-edge), tema Material 3 con tokens y Nunito, navegación con destinos placeholder, i18n es/eu + selector de idioma y DataStore.
+3. Modelo Room v1 completo (entidades, converters, DAOs principales, schemas, seed desde catálogo), Hilt modules, `AppClock` inyectable.
+4. Pipeline de assets: `tools/import_exercises.py`, `tools/import_musclemap.py`, glosario/traducciones es/eu, generación de `catalog.json`, miniaturas, GIFs/WebP y assets de licencias; medir tamaño APK y tiempo de seed.
+5. Design system base y galería de componentes; pantalla de licencias/créditos; esqueleto de servicios/manifest/permisos y canales de notificación (sin lógica completa todavía).
+6. Tests base de dominio/DAO/CI; documentación `NOTICE`/README actualizada.
+7. **Aceptación Fase 0**: build debug/release sin errores, tests y lint en verde, idioma es/eu conmutable, catálogo carga offline desde assets y se siembra en Room, tamaño medido, navegación entre placeholders y servicios declarados en manifest.
+
+## 14. Estado de cierre del planteamiento
+
+- Producto, dominio, datos, assets, servicios, Supabase, UI, idiomas, pruebas, licencias y distribución están definidos en `PLAN.md`, `DOMAIN_SPEC.md` y `TECH_SPEC.md`.
+- Pendientes **no bloqueantes** de desarrollo: nombre visible final (antes de publicar), proyecto/credenciales Supabase (Fase 4), revisión editorial de instrucciones en euskera (los nombres es/eu ya están revisados), crear `PRIVACY.md`/metadatos F-Droid en fases finales.

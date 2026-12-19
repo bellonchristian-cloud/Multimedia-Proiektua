@@ -1,0 +1,106 @@
+package eus.christian.myapplication.feature.exercises
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import eus.christian.myapplication.core.database.dao.ExerciseDao
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity
+import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.domain.engine.ExerciseActivationContext
+import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.model.ExerciseRole
+import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class ExerciseMusclePartUi(
+    val muscleId: String,
+    val role: ExerciseRole,
+    val stimulus: Double,
+    val relativePercent: Int,
+)
+
+data class ExerciseDetailUiState(
+    val loading: Boolean = true,
+    val exercise: ExerciseEntity? = null,
+    val translations: Map<String, ExerciseTranslationEntity> = emptyMap(),
+    val muscles: List<ExerciseMuscleEntity> = emptyList(),
+    val muscleParts: List<ExerciseMusclePartUi> = emptyList(),
+    val categoryLabels: Map<String, String> = emptyMap(),
+    val equipmentLabels: Map<String, String> = emptyMap(),
+    val muscleLabels: Map<String, Map<String, String>> = emptyMap(),
+    val targetLabels: Map<String, String> = emptyMap(),
+)
+
+@HiltViewModel
+class ExerciseDetailViewModel @Inject constructor(
+    private val exerciseDao: ExerciseDao,
+    private val taxonomy: Taxonomy,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
+    private val exerciseId: String = savedStateHandle.get<String>("exerciseId").orEmpty()
+    private val _state = MutableStateFlow(ExerciseDetailUiState())
+    val state: StateFlow<ExerciseDetailUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val exercise = exerciseDao.getById(exerciseId)
+            if (exercise == null) {
+                _state.value = ExerciseDetailUiState(loading = false)
+                return@launch
+            }
+            val translations = exerciseDao.getTranslations(exerciseId).associateBy { it.lang }
+            val muscles = exerciseDao.getMuscles(exerciseId)
+            val activationContext = ExerciseActivationContext(
+                nameOriginal = exercise.nameOriginal,
+                target = exercise.target,
+                muscleGroup = exercise.muscleGroup,
+                equipment = exercise.equipment,
+                category = exercise.category,
+                bodyPart = exercise.bodyPart,
+            )
+            val activationParts = MuscleActivationEngine.parts(activationContext, muscles)
+            val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
+            val partUis = activationParts.map { part ->
+                ExerciseMusclePartUi(
+                    muscleId = part.muscleId,
+                    role = part.role,
+                    stimulus = part.stimulus,
+                    relativePercent = ((part.stimulus / maxStimulus) * 100.0)
+                        .roundToInt()
+                        .coerceIn(1, 100),
+                )
+            }
+            val langs = listOf("es", "eu")
+            val labelIds = (muscles.map { it.muscleId } + activationParts.map { it.muscleId }).distinct()
+            val muscleLabels = langs.associateWith { lang ->
+                labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
+            }
+            val primaryIds = muscles.filter { it.role == ExerciseRole.PRIMARY }.map { it.muscleId }
+            val targetLabels = langs.associateWith { lang ->
+                if (primaryIds.isNotEmpty()) {
+                    primaryIds.joinToString(", ") { muscleLabels[lang]?.get(it) ?: it }
+                } else {
+                    taxonomy.targetLabel(exercise.target, lang)
+                }
+            }
+            _state.value = ExerciseDetailUiState(
+                loading = false,
+                exercise = exercise,
+                translations = translations,
+                muscles = muscles,
+                muscleParts = partUis,
+                categoryLabels = langs.associateWith { taxonomy.categoryLabel(exercise.category, it) },
+                equipmentLabels = langs.associateWith { taxonomy.equipmentLabel(exercise.equipment, it) },
+                muscleLabels = muscleLabels,
+                targetLabels = targetLabels,
+            )
+        }
+    }
+}

@@ -1,0 +1,317 @@
+# Especificación de dominio — App de entrenamiento
+
+> Documento de cierre del planteamiento (2026-12-18). Complementa a `docs/PLAN.md`.
+> Todas las fórmulas, umbrales y tablas son **valores iniciales configurables y versionados**; los cambios se harán en archivos de configuración con tests, no dispersos por el código.
+
+## 1. Convenciones generales
+
+- **IDs**: UUID v4 en texto (generados en la app). Estables para export/import y futura sincronización.
+- **Fechas/hora**: `Instant` en UTC para timestamps (almacenado como millis), `LocalDate` (zona horaria del usuario en el momento del evento) para días, semanas, meses, ocurrencias y check-in. Una sesión que cruza medianoche pertenece a la fecha local de inicio. Cambios de zona horaria afectan solo a ocurrencias futuras.
+- **Unidades internas**: peso en kg (`Double`, redondeo 0,01), distancia en km, duración en segundos, altura en cm. La UI convierte a lb/mi si el usuario lo elige.
+- **Semana**: empieza en lunes (ISO-8601, días 1–7). Mes = mes natural local.
+- **Validaciones**: RIR 0–10 (nullable), reps 1–1000, peso 0–1000 kg, FC media 30–240 lpm, distancia 0–1000 km, duración 1–86 400 s, descanso 0–1800 s, incremento de peso ≥ 0.
+- **Redondeo de UI**: recuperación en % entero (0–100); 1RM/Predicción a 0,1 kg; volumen a 1 kg (o toneladas).
+
+## 2. Planes, calendario y ocurrencias
+
+### 2.1 Tipos de plan
+- Solo puede haber **un plan activo** a la vez; los demás son plantillas/archivados.
+- **FIXED_WEEKDAYS**: `PlanScheduleDay` asigna cada día de la semana (1–7) a `WORKOUT` (fuerza/cardio) o `REST`. Se repite semanalmente.
+- **CYCLIC_ROTATION**: `PlanCycleStep` define una secuencia ordenada de pasos `WORKOUT`/`REST`/`CARDIO`. Cada paso ocupa **un día local**; el ciclo avanza independientemente del día de la semana. `PlanCycleState` guarda `nextStepIndex` y `nextDate`.
+- Ejemplo cíclico: `[Empuje, Descanso, Tirón, Descanso, Pierna, Descanso]`.
+
+### 2.2 Estados de `ScheduledOccurrence`
+`PLANNED` → `IN_PROGRESS` → `COMPLETED`
+`PLANNED` → `SKIPPED_JUSTIFIED` | `SKIPPED_UNJUSTIFIED`
+`PLANNED` → `RESCHEDULED`
+Cualquier ocurrencia `REST` se marca `REST` (no es sesión).
+- Una ocurrencia `COMPLETED` queda ligada a un `WorkoutSession` (estado `COMPLETED`) con snapshot de sesión/ejercicios/series.
+- Una ocurrencia `IN_PROGRESS` bloquea el avance del ciclo hasta que la sesión se complete o se descarte; si cruza medianoche sigue siendo la ocurrencia de su fecha de inicio.
+
+### 2.3 Generación y rollover
+- Las ocurrencias de los días transcurridos se materializan al abrir la app o con el worker diario de WorkManager (`DailyRolloverWorker`).
+- **FIXED_WEEKDAYS**: se genera una ocurrencia por cada fecha local transcurrida desde la activación. Un `WORKOUT`/`CARDIO` pasado sin sesión se marca `SKIPPED_UNJUSTIFIED`; un `REST` se marca `REST`.
+- **CYCLIC_ROTATION**: para cada día transcurrido desde `PlanCycleState.nextDate`:
+  - Si el paso es `REST`: se materializa `REST` y avanza `nextStepIndex` y `nextDate += 1 día`.
+  - Si es `WORKOUT`/`CARDIO` y no hay sesión iniciada: se materializa `SKIPPED_UNJUSTIFIED`, avanza paso y `nextDate += 1 día`.
+  - Si hay sesión `IN_PROGRESS`: no avanza hasta que termine/descarte. Al completar/saltar, el siguiente paso se fecha en `max(hoy, occurrence.plannedDate + 1 día)`.
+- Al saltar manualmente una ocurrencia se avanza el ciclo igual que en el rollover; el siguiente paso nunca se agenda el mismo día (evita doble sesión diaria).
+- `DailyRolloverWorker` es idempotente y se ejecuta al abrir la app y una vez al día; no se usa para notificaciones exactas.
+
+### 2.4 Saltar y reprogramar
+- **Saltar**: disponible antes o después del día (mientras la ocurrencia esté `PLANNED`/vencida). Diálogo con dos opciones: "Saltar con justificación" (motivo obligatorio: `ILLNESS`, `FATIGUE`, `WORK_TRAVEL`, `LACK_OF_TIME`, `MOTIVATION`, `OTHER` + nota opcional) o "Saltar sin justificación". Guarda timestamp.
+- **Justificado** (`SKIPPED_JUSTIFIED`): neutral para consistencia y racha.
+- **Injustificado** (`SKIPPED_UNJUSTIFIED`): cuenta como no completado y rompe racha.
+- **Reprogramar**:
+  - Fijo: la ocurrencia original pasa a `RESCHEDULED` (neutral) y se crea una nueva ocurrencia `PLANNED` para la misma sesión en la fecha destino. Si en destino ya hay otra sesión, aviso de conflicto (se permite; el usuario decide).
+  - Cíclico: se pospone el paso actual: `nextStepIndex` no cambia, `nextDate = fechaDestino`, la ocurrencia actual se marca `RESCHEDULED` y los días intermedios se consideran pausa (no generan ocurrencias ni penalizan). Conserva el orden del ciclo.
+- No se puede reprogramar en el pasado ni a más de 90 días.
+
+### 2.5 Edición y borrado
+- Editar un plan afecta solo a ocurrencias futuras (`PLANNED`); las `IN_PROGRESS`/históricas tienen snapshot y no cambian.
+- Cambiar `scheduleType` exige confirmación (reinicia `PlanCycleState` o `PlanScheduleDay` y conserva historial).
+- No se borra un plan/sesión con historial: se archiva (`archivedAt`).
+
+## 3. Sesiones, series, RIR y cardio
+
+### 3.1 Series y RIR
+- Al iniciar una ocurrencia se crea `WorkoutSession` con `SessionExercise` y `SessionSet` (copia de `PlanExercise`/`PlanSet`). Añadir serie durante la sesión crea un `SessionSet` nuevo.
+- Cada `SessionSet` tiene una `SetLog` 1:1 con: `weightKg?`, `reps?`, `rir?`, `completed`, `completedAt?`.
+- **RIR opcional con sugerencia editable**: se precarga `PlanSet.targetRir` o, si el ejercicio ya tiene historial, el RIR de la última serie de trabajo; el usuario puede cambiarlo o dejarlo vacío. `null` se guarda como vacío y las reglas usan valores conservadores (ver 6–8).
+- Series de calentamiento (`isWarmup`): cuentan en la sesión pero se excluyen de PR, predicción y progresión; en recuperación aplican factor 0,2.
+- Series unilaterales (`isPerSide`, opción "Por lado" al crear/editar una serie): los valores introducidos (peso, reps, rango objetivo, RIR) se interpretan **por lado**; la UI muestra `L/R`/«por lado». Para volumen y estímulo de recuperación se aplica un factor de lado `2.0` (dos extremidades); los PR/predicción/progresión usan los valores por lado tal como se registran. El flag se guarda en `PlanSet` y se copia al snapshot `SessionSet` al iniciar la sesión; las series extra heredan el flag de la última serie.
+- Completar sesión: pasa a `COMPLETED` aunque falten series (sesión parcial: cuenta para historial/volumen, no para adherencia como completada en 10). "Descartar sesión" la elimina/abandona sin contar.
+
+### 3.2 Cardio
+- **Registro** `CardioLog` (suelto o dentro de sesión): `type`, `distanceKm?`, `durationSec`, `avgHeartRateBpm?`, `intensity`, `notes?`, fecha/hora.
+- **Tipos**: `RUNNING`, `WALKING`, `CYCLING`, `SWIMMING`, `ROWING`, `ELLIPTICAL`, `STAIR_STEPPER`, `HIIT`, `OTHER`.
+- **Intensidad**: `LOW`, `MODERATE`, `HIGH`, `MAX` (etiquetas: suave, moderada, alta, máxima).
+- **Frecuencia cardiaca media**: entrada manual opcional; no hay integración Bluetooth/Health Connect en el alcance inicial.
+- **Plantilla de cardio** dentro de un plan (`CardioTemplate`): tipo, distancia objetivo, duración objetivo, intensidad objetivo y notas. Una sesión `CARDIO` o `MIXED` puede tener plantillas de cardio además de ejercicios de fuerza.
+- En una sesión mixta se pueden registrar uno o varios `CardioLog` ligados a la sesión.
+- **Efectos**: cuenta para consistencia si está planificado en una ocurrencia; logros de cardio; no afecta PR/progresión de fuerza; impacto bajo en recuperación (sección 4.4).
+
+## 4. Recuperación muscular
+
+### 4.1 Estímulo por serie
+Para cada serie de trabajo completada:
+
+```
+estímulo_m = base * implicacion_m * rirFactor * repFactor * setFactor * sideFactor * stimulusScale_m
+```
+
+- `base = 5.0` puntos de fatiga.
+- `implicacion_m`: primario = `1.0`, secundario = `0.5` (si un músculo aparece en ambos, se usa el máximo).
+- `rirFactor` (RIR ausente → usar `rirObjetivo` de la serie; si también falta → `1.0`):
+
+| RIR | Factor |
+|---|---|
+| 0 | 1.35 |
+| 1 | 1.25 |
+| 2 | 1.15 |
+| 3 | 1.05 |
+| 4 | 1.00 |
+| ≥ 5 | 0.90 |
+
+- `repFactor = 1.0 + clamp(reps - 8, -4, 12) * 0.015` (reps 8 → 1.0; 4 → 0.94; 20 → 1.18).
+- `setFactor`: trabajo = `1.0`; calentamiento = `0.2`.
+- `sideFactor`: bilateral = `1.0`; serie por lado (`isPerSide`) = `2.0` (se ejecuta en ambas extremidades).
+- `stimulusScale_m` inicial = `1.0` (límites 0.6–1.5).
+
+### 4.2 Fatiga y recuperación
+- Fatiga acumulada con decaimiento exponencial por músculo:
+
+```
+fatiga_m(t) = Σ estímulo_i * exp(-(t - t_i) / τ_m),  τ_m = halfLifeHours_m / ln(2)
+recuperación_m(t) = 100 * (1 - min(1, fatiga_m(t) / 100))
+```
+
+- Capacidad = 100 puntos; usuario sin datos = 100 %. Se redondea a entero en UI.
+- **Vida media inicial por músculo** (horas, límites 24–120 al calibrar):
+
+| Grupo | Músculos | Half-life |
+|---|---|---|
+| Grande | chest, upper-back, quadriceps, hamstring, gluteal, lower-back | 72 h |
+| Medio | deltoids, biceps, triceps, trapezius, rhomboids, abs, obliques, serratus, forearm, rotator-cuff, hip-flexors | 48 h |
+| Pequeño | calves, tibialis, neck, adductors, feet, hands, knees, ankles, subgrupos | 36 h |
+
+- El estado se recalcula desde `SetLog` + `RecoveryCalibration` + `ContextLog`; se puede cachear el último valor por músculo. La cabeza (`head`) no tiene ejercicios en el catálogo y queda excluida de la taxonomía de recuperación; `neck` (cuello) se mantiene. Umbrales cualitativos: recuperación < 60 % = "fatigado"; 60–<99,5 % = "parcial" (un 90 % sigue siendo parcial, no recuperado); ≥ 99,5 % (se muestra 100 %) = "recuperado". El mapa, puntos y barras usan una escala de color continua fatigado → parcial → recuperado (`RecoveryVisuals`), con transición acelerada en la segunda mitad para que el verde pleno no aparezca antes de ~100 %.
+
+### 4.3 Mapa dataset → 36 músculos de MuscleMap
+
+Se construye en el pipeline de importación (`tools/import_exercises.py`) una tabla `ExerciseMuscle`:
+
+- **Target (primario, coef. 1.0)**, `muscle_group` (secundario, coef. 0.5) y `secondary_muscles` (estabilizador, coef. 0.25), usando este mapeo normalizado. Después `tools/muscle_roles.py` revisa los roles por patrón de movimiento y promueve a `SECONDARY` (coef. 0.5) sinergistas claros que el dataset dejaba como `STABILIZER` (p. ej., deltoides anterior y tríceps en press de banca/empujes, bíceps en tracciones, isquiotibiales en sentadillas/zancadas y cuádriceps en peso muerto). El músculo primario (`target`) no se modifica:
+
+| Clave dataset | Músculo(s) MuscleMap |
+|---|---|
+| abs, abdominals, core | abs |
+| lower abs | lower-abs |
+| obliques | obliques |
+| serratus anterior | serratus |
+| pectorals, chest | chest |
+| upper chest | upper-chest |
+| biceps | biceps |
+| triceps | triceps |
+| forearms, grip muscles, wrist extensors, wrist flexors, wrists | forearm |
+| delts, deltoids, shoulders | deltoids |
+| rear deltoids | rear-deltoid |
+| traps, trapezius | trapezius |
+| levator scapulae | upper-trapezius |
+| rhomboids | rhomboids |
+| lats, latissimus dorsi, upper back, back | upper-back |
+| spine, lower back | lower-back |
+| rotator cuff | rotator-cuff |
+| glutes, abductors | gluteal |
+| hamstrings | hamstring |
+| quads, quadriceps | quadriceps |
+| adductors, inner thighs, groin | adductors |
+| hip flexors | hip-flexors |
+| calves, soleus | calves |
+| shins | tibialis |
+| sternocleidomastoid, neck | neck |
+| ankles, ankle stabilizers | ankles |
+| feet | feet |
+| hands | hands |
+| cardiovascular system | (ninguno: `isCardio = true`) |
+
+- Los 29 ejercicios con `target = cardiovascular system` se marcan `isCardio`; no necesitan músculo primario. Test de completitud: todo ejercicio de fuerza tiene ≥ 1 primario; todos los valores del dataset están cubiertos por la tabla.
+- **Cardio** (`CardioLog`): impacto bajo configurable. Por defecto `cardioStimulus = 2.0 * intensityFactor` (LOW 0.5, MODERATE 1.0, HIGH 1.5, MAX 2.0), repartido según tipo en piernas/core (p. ej. running: quadriceps 0.35, calves 0.25, gluteal 0.20, hamstring 0.15, abs 0.05; cycling: quadriceps 0.40, gluteal 0.20, hamstring 0.15, calves 0.15, abs 0.10; natación/remo: reparto en upper-back/triceps/abs + piernas). Tabla en configuración versionada.
+
+### 4.4 Modificadores contextuales (híbrido)
+
+`ContextLog` diario (booleans/notas): `sleepAdequate`, `caloriesAdequate`, `extraEffort`, `stress`, `illness`, `note`.
+
+Multiplicadores por defecto sobre la **velocidad de decaimiento** durante 24 h desde el registro (se aplican al calcular la recuperación de ese día; no cambian datos históricos):
+
+| Contexto | Multiplicador |
+|---|---|
+| Falta de sueño | 0.75 |
+| Falta de calorías | 0.80 |
+| Otros esfuerzos físicos | 0.85 |
+| Estrés | 0.85 |
+| Enfermedad | 0.70 |
+
+Si se acumulan varios, se multiplican con suelo `0.50`. El multiplicador escala la velocidad de decaimiento: `τ_efectivo = τ_m / contexto` (un valor menor ralentiza la recuperación).
+
+### 4.5 Check-in diario y adaptación (política híbrida)
+
+1. **Selección**: músculos con recuperación < 90 % o entrenados en las últimas 72 h, ordenados de menor a mayor recuperación, máximo 3 tarjetas por día (más opción de ver todos). Si no hay ninguno, mensaje "todo recuperado" y check-in opcional.
+2. **Pregunta**: se muestra `%` predicho; usuario responde "Cuadra" o "No cuadra". Si no cuadra: motivo (`SLEEP`, `CALORIES`, `OTHER_EFFORT`, `STRESS`, `ILLNESS`, `NO_REASON`) + nota opcional; se registra `DailyCheckin` (único por fecha/músculo).
+3. **Reglas**:
+   - **Acierto**: sin cambio de parámetros; se guarda el check-in.
+   - **Motivo contextual**: se guarda `ContextLog` (compartido por día) y se aplica el modificador de 4.4. Si el mismo motivo aparece ≥ 3 veces en 14 días para un músculo, se ajusta su `halfLifeHours` un **3 %** en dirección a la queja (más fatiga → alargar) con límite 24–120 h, y se registra `CalibrationEvent(CHECKIN_CONTEXT_REPEAT)`; como máximo un ajuste de este tipo por músculo cada 7 días.
+   - **Sin motivo (`NO_REASON`)**: corrección directa acotada hacia la recuperación percibida (si el usuario no introduce valor percibido, se estima ±15 % opuesto al sentido del desacuerdo):
+     ```
+     error = clamp((predicha - percibida) / 100, -0.5, 0.5)
+     factor = 1 + error * 0.25            # paso máximo ±12,5 %
+     halfLifeHours = clamp(halfLifeHours * factor, 24, 120)
+     stimulusScale = clamp(stimulusScale * (1 + error * 0.10), 0.6, 1.5)
+     ```
+     Se registra `CalibrationEvent(CHECKIN_NO_REASON)` con valores antes/después.
+   - Si `|predicha - percibida| < 10` puntos no se aplica ajuste directo.
+4. **Recordatorio**: notificación local diaria a la hora configurada (por defecto 20:00), permiso `POST_NOTIFICATIONS`; si no hay permiso, banner en Inicio/Recuperación. Fase 2.
+
+## 5. Doble progresión ajustable
+
+### 5.1 Configuración por `PlanExercise`
+- `progressionEnabled` (default true), `progressionMode` (`AUTO`/`MANUAL`), `targetRir` (default 2), `weightIncrementKg?`, `restSec` (default 120).
+- Rangos por `PlanSet`: `repMin`, `repMax`, `targetWeightKg?`, `targetRir?`, `isWarmup`.
+- La progresión evalúa el rango de la **primera serie de trabajo** del ejercicio.
+- Incrementos por defecto según equipo (editables): barra/barra Z/barra olímpica/trap/smith 2,5 kg; mancuerna/kettlebell 2,0 kg; cable/máquina 2,5 kg; peso corporal 0 kg (progresa a reps; lastre editable 1,25–2,5 kg); asistido: reducir asistencia en 2,5–5 kg.
+
+### 5.2 Algoritmo
+1. Tomar la última sesión **completada** con ese ejercicio.
+2. Series de trabajo completadas: ignorar warmup y series no completadas/saltadas.
+3. Si la sesión fue parcial (faltan series planificadas) → mantener carga y objetivo; no subir peso.
+4. Si todas las series de trabajo completadas tienen `reps >= repMax`:
+   - Con `RIR ≤ targetRir` (o RIR ausente → tratar como `targetRir` neutro) → **subir peso** en `weightIncrementKg` (redondeado al incremento disponible) y reiniciar objetivo a `repMin`.
+   - Si `RIR < targetRir - 1` (mucho más difícil de lo esperado) → mantener carga y no forzar subida.
+   - Si `RIR > targetRir + 1` (sobró mucho) → permitir subir reps +2 o mantener; sigue siendo sugerencia editable.
+5. Si no todas alcanzan `repMax` → mantener carga y proponer `min(repMax, reps + 1)` para cada serie (o el mínimo común si varían).
+6. Ejercicios de peso corporal: si `weightIncrementKg = 0`, no inventar kg; mantener reps hasta `repMax` y sugerir al usuario cambiar lastre/objetivo. Asistidos: si progresa, reducir asistencia.
+7. Override manual por sesión/ejercicio siempre permitido; tras pausa > 14 días se sugiere mantener carga (no aumentar) hasta repetir rendimiento.
+
+## 6. PR y calculadora de 1RM
+
+- **Calculadora manual** en Progreso: inputs peso (kg), reps (1–1000), RIR (0–10 opcional), fórmula (`Epley` por defecto / `Brzycki`); salida 1RM estimado + aviso si reps > 12 o RIR ausente.
+- **Epley ajustado**: `1RM = peso * (1 + (reps + rir) / 30)`; 1 rep → `1RM = peso`; RIR ausente → `rir = 0` (conservador, indicado en UI).
+- **Brzycki** (alternativa configurable): `1RM = peso * 36 / (37 - reps)` (solo 1–12 reps).
+- Solo se calcula e1RM para **1–12 reps**; fuera de rango se muestra "estimación no fiable" y no se registra PR de e1RM (sí peso máximo/reps).
+- **PRs automáticos** (ignorar warmup, series no completadas y ejercicios de cardio):
+  - `MAX_WEIGHT`: mayor `weightKg` completado (guarda reps/RIR del logro).
+  - `MAX_E1RM`: mayor 1RM estimado.
+  - `MAX_REPS`: mayores reps completadas a un peso dado (clave ejercicio+peso redondeado a 0,01 kg).
+- Al editar/borrar una sesión se recalculan los PRs afectados; `PRRecord` conserva el logro histórico si no hay borrado.
+- Peso corporal/dominadas: para niveles de fuerza se usa carga total (peso corporal + lastre; en asistido peso corporal − asistencia).
+
+## 7. Predicción de siguiente sesión
+
+- Recomendación única (no mostrar otra contradictoria): carga sugerida = la de 5.2; repeticiones objetivo por serie:
+  - Si toca subir peso → `repMin` (rango `repMin..repMin+1`).
+  - Si no → `min(repMax, últimaReps + 1)`; rango ±1 acotado a `[repMin, repMax]`.
+  - Si la recuperación del músculo primario es < 60 % → mantener repeticiones de la última sesión (no sugerir +1) y mostrar aviso; < 40 % → sugerir sesión ligera/descanso.
+- **Confianza**: `ALTA` si ≥ 2 sesiones recientes completas del ejercicio con RIR en las últimas 4 semanas; `MEDIA` si 1 sesión o faltan RIR; `BAJA` si no hay historial (se usan objetivos del plan).
+- El usuario puede aceptar o editar la sugerencia antes de la sesión.
+
+## 8. Niveles de fuerza
+
+- **Niveles**: `BEGINNER` (Principiante), `NOVICE` (Novato), `INTERMEDIATE` (Intermedio), `ADVANCED` (Avanzado), `ELITE` (Élite).
+- Requiere sexo (`MALE`/`FEMALE`; `UNSPECIFIED` oculta estándares) y último registro de `BodyWeightLog`; si faltan, mostrar solo progreso personal.
+- Ejercicio patrón → ratio `1RM estimado / peso corporal`. Umbrales iniciales (inicio de cada nivel superior; ratio mínimo):
+
+| Patrón | Masculino (Novato/Intermedio/Avanzado/Élite) | Femenino (Novato/Intermedio/Avanzado/Élite) |
+|---|---|---|
+| Press banca | 0,75 / 1,00 / 1,50 / 2,00 | 0,40 / 0,60 / 0,90 / 1,25 |
+| Sentadilla | 0,75 / 1,00 / 1,50 / 2,25 | 0,50 / 0,75 / 1,15 / 1,60 |
+| Peso muerto | 1,00 / 1,25 / 1,75 / 2,50 | 0,65 / 0,90 / 1,30 / 1,75 |
+| Press militar | 0,45 / 0,60 / 0,80 / 1,00 | 0,30 / 0,40 / 0,55 / 0,70 |
+| Dominadas (carga total/peso corporal) | 1,00 / 1,10 / 1,25 / 1,45 | 1,00 / 1,08 / 1,20 / 1,35 |
+
+- Mapeo inicial de ejercicios patrón (IDs dataset): `0025` bench press, `0043` full squat, `0032` deadlift, `0091` seated overhead press, `0652` pull-up; `0289` dumbbell bench press puede mapearse a bench press. Ampliable por configuración versionada.
+- Fuente: umbrales orientativos inspirados en tablas públicas de estándares de fuerza por ratio corporal; se guardan con versión y aviso de que son orientativos, no consejo médico.
+- Se muestra nivel por ejercicio patrón y un resumen global (p. ej. mediana de niveles disponibles).
+
+## 9. Consistencia, rachas y logros
+
+### 9.1 Fórmulas
+- **Semanal/mensual**: periodo local (semana lunes-domingo / mes natural).
+  - `planificadasTranscurridas`: ocurrencias `WORKOUT`/`CARDIO` con `plannedDate <= hoy` en el periodo, excluyendo `RESCHEDULED`.
+  - `completadas`: ocurrencias `COMPLETED` en su fecha (las reprogramadas cuentan en su nueva fecha).
+  - `justificadas`: `SKIPPED_JUSTIFIED` (neutrales).
+  - `adherencia = completadas / (planificadasTranscurridas - justificadas)`; si denominador = 0 → "sin datos" (no 0 %).
+  - `injustificadas` (incluye vencidas `SKIPPED_UNJUSTIFIED`) se muestran aparte y cuentan como no completadas.
+- **Racha**: número de ocurrencias planificadas consecutivas (ignorando `REST`) completadas o justificadas, terminando en la última ocurrencia transcurrida; una injustificada/omitida la rompe. Las futuras no cuentan.
+- Sin plan activo o sin ocurrencias transcurridas → sin datos.
+
+### 9.2 Catálogo inicial de logros
+Definiciones declarativas en código/assets con claves i18n (`achievement_<id>_title/desc`), icono y evento; idempotentes; no se revocan salvo reset manual.
+
+| ID | Condición |
+|---|---|
+| `first_plan` | Crear/activar el primer plan |
+| `first_workout` | Primera sesión completada |
+| `workouts_10` / `workouts_50` / `workouts_100` | 10 / 50 / 100 sesiones completadas |
+| `streak_3` / `streak_12` | Racha de 3 / 12 ocurrencias |
+| `perfect_week` | Semana con ≥ 2 planificadas y adherencia 100 % |
+| `consistent_month` | Mes con ≥ 4 planificadas y adherencia ≥ 80 % |
+| `first_pr` | Primer PR registrado |
+| `pr_10` | 10 PRs registrados |
+| `volume_10t` / `volume_100t` | 10 000 / 100 000 kg de volumen total |
+| `first_checkin` / `checkin_7` / `checkin_30` | 1 / 7 / 30 check-ins diarios |
+| `steps_10k` | ≥ 10 000 pasos en un día |
+| `steps_week_70k` | ≥ 70 000 pasos en una semana local |
+| `first_cardio` | Primer `CardioLog` |
+| `cardio_50km` | 50 km acumulados de cardio |
+
+## 10. Pasos (servicio en primer plano)
+
+- `StepCounterService` (FGS tipo `health`, notificación persistente): escucha `TYPE_STEP_COUNTER`, guarda línea base y actualiza `StepDay` del día local. `StepDay` es acumulativo diario; al cambiar de día se guarda el total y se reinicia contador base.
+- Detecta reinicio del dispositivo (valor del sensor < último valor o reinicio de línea base) sin perder el día iniciado.
+- Usuario activa/desactiva el servicio explícitamente en onboarding/ajustes (nunca se inicia sin consentimiento); permisos `ACTIVITY_RECOGNITION`, `FOREGROUND_SERVICE_HEALTH`, `POST_NOTIFICATIONS`. Si se deniega, se explica y se ofrece conteo solo con app abierta o desactivar.
+- No hay `BOOT_COMPLETED`: tras reiniciar, el servicio se inicia al abrir la app si el usuario lo tenía activado (se muestra aviso).
+- Sin sensor: mensaje explicativo y logros de pasos no disponibles; no bloquea nada.
+- La UI muestra pasos de hoy, semana, último día y estado del servicio/última actualización.
+
+## 11. Temporizador de descanso y sesión activa
+
+- `WorkoutTimerService` (FGS, notificación persistente con acciones −15 s, +15 s, pausar/reanudar y finalizar): activo mientras hay sesión `IN_PROGRESS` o descanso en curso.
+- Al completar una serie con descanso configurado, inicia automáticamente la cuenta atrás (se puede pausar/omitir/ajustar); al llegar a 0 suena/vibra (canal de notificación de alarma/aviso) y actualiza notificación.
+- Estado exacto persistido (`restStartedAt`, `restEndsAt`, `pausedAt`, `restDurationSec`) para restaurar tras muerte de proceso/rotación; el estado se recalcula por tiempo real.
+- Si se deniega `POST_NOTIFICATIONS`: la sesión funciona, pero el temporizador solo avisa con la app en primer plano; aviso claro en UI.
+- Guardar borrador de sesión en Room en cada cambio; al reabrir la app se restaura la sesión y el descanso.
+
+## 12. Idioma, traducciones y búsqueda
+
+- **Locales soportados**: `es` (por defecto/fallback), `eu`. Detección: preferencia guardada en DataStore (`system`/`es`/`eu`) > locale del sistema (si es `eu` o `es`) > `es`.
+- **Cambio en app**: `AppCompatDelegate.setApplicationLocales` (backport per-app locales) + recrear actividad/Compose.
+- **Texto de UI**: recursos Android `values/` (español por defecto), `values-eu/` (euskera); plurals/géneros revisados; fechas/números con locale.
+- **Catálogo**: nombres, etiquetas de taxonomía e instrucciones/pasos en `ExerciseTranslation` (`es`/`eu`) con original inglés; pipeline garantiza los 1.324 ejercicios en ambos idiomas.
+- **Fallback runtime**: locale actual → `es` → original inglés (solo si faltara una traducción).
+- **Búsqueda**: normaliza minúsculas y diacríticos (`Normalizer.NFD`, eliminar marcas) sobre nombre traducido + original + etiquetas; filtros por grupo muscular/equipo/categoría; 1324 elementos permiten consulta SQL ligera (no se requiere FTS).
+
+## 13. Export/import y datos de usuario
+
+- **Export** (Fase 5): archivo `.json` (o `.zip` con JSON) con `schemaVersion`, `exportedAt`, `appVersion` y todas las tablas de usuario (perfil, peso corporal, planes, ocurrencias, sesiones, series, cardio, calibraciones/eventos, check-ins/contexto, PRs, pasos, logros, ajustes). No exporta catálogo base ni tokens de Supabase.
+- **Import**: validar versión/esquema, mostrar resumen, confirmar reemplazo o fusión (por defecto reemplazar datos de usuario), transacción atómica; nunca sobrescribir sin confirmación. Errores con mensaje claro.
+- **Backup del sistema**: desactivar copia automática de datos sensibles/tokens en `backup_rules.xml`/`data_extraction_rules.xml` (decisión de privacidad); el usuario puede exportar manualmente.

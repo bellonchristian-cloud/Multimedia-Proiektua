@@ -1,0 +1,112 @@
+package eus.christian.myapplication
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import eus.christian.myapplication.core.database.AppDatabase
+import eus.christian.myapplication.core.database.CatalogSeedResult
+import eus.christian.myapplication.core.database.CatalogSeeder
+import eus.christian.myapplication.core.database.entity.PlanEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
+import eus.christian.myapplication.domain.model.ExerciseRole
+import eus.christian.myapplication.domain.model.ScheduleType
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CatalogSeederTest {
+    private lateinit var context: Context
+    private lateinit var database: AppDatabase
+    private lateinit var preferences: AppPreferences
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        preferences = AppPreferences(context)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun seedsBundledCatalogAndCanQuery() = runBlocking {
+        val seeder = CatalogSeeder(context, database, preferences)
+        val result = seeder.ensureSeeded()
+
+        assertTrue("Seed failed: $result", result is CatalogSeedResult.Ready)
+        val ready = result as CatalogSeedResult.Ready
+        assertEquals(1324, ready.exerciseCount)
+        assertEquals(1324, database.exerciseDao().count())
+        assertTrue(ready.translationCount >= 1324)
+        assertTrue(ready.muscleMappingCount >= 1324)
+
+        val page = database.exerciseDao().getDisplayPage(lang = "es", limit = 10, offset = 0)
+        assertEquals(10, page.size)
+
+        val results = database.exerciseDao().search(query = "bench press", lang = "es", limit = 20)
+        assertTrue(results.isNotEmpty())
+
+        // Segunda llamada: idempotente, no vuelve a sembrar.
+        val second = seeder.ensureSeeded()
+        assertTrue(second is CatalogSeedResult.Ready)
+        assertEquals(1324, (second as CatalogSeedResult.Ready).exerciseCount)
+
+        // Roles revisados: en press de banca y variantes, deltoides y tríceps
+        // son sinergistas (SECONDARY), no estabilizadores residuales.
+        val bench = database.exerciseDao().getMuscles("0025").associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY, bench.getValue("chest").role)
+        assertEquals(ExerciseRole.SECONDARY, bench.getValue("triceps").role)
+        assertEquals(ExerciseRole.SECONDARY, bench.getValue("deltoids").role)
+
+        val incline = database.exerciseDao().getMuscles("0047").associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("triceps").role)
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("deltoids").role)
+
+        val closeGrip = database.exerciseDao().getMuscles("0030").associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY, closeGrip.getValue("triceps").role)
+        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("deltoids").role)
+
+        // Peso muerto: incluye cuádriceps como sinergista y core/antebrazo como estabilizadores.
+        val deadlift = database.exerciseDao().getMuscles("0032").associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("quadriceps").role)
+        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("abs").role)
+        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("forearm").role)
+
+        // "Cabeza" se excluye de la recuperación (no hay ejercicios); el cuello se mantiene.
+        val allMuscleIds = eus.christian.myapplication.core.util.Taxonomy(context).allMuscleIds
+        assertTrue("head" !in allMuscleIds)
+        assertTrue("neck" in allMuscleIds)
+    }
+
+    @Test
+    fun persistsPlanAndCascadeChildren() = runBlocking {
+        val now = Instant.parse("2026-12-18T20:00:00Z")
+        val planDao = database.planDao()
+        planDao.upsertPlan(
+            PlanEntity(
+                id = "plan-1",
+                name = "Push Pull Legs",
+                scheduleType = ScheduleType.FIXED_WEEKDAYS,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        assertEquals(1, planDao.count())
+        planDao.deletePlan("plan-1")
+        assertEquals(0, planDao.count())
+    }
+}

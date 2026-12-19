@@ -1,47 +1,101 @@
 package eus.christian.myapplication
 
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import eus.christian.myapplication.ui.theme.MyApplicationTheme
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import dagger.Lazy
+import dagger.hilt.android.AndroidEntryPoint
+import eus.christian.myapplication.app.MainViewModel
+import eus.christian.myapplication.app.navigation.AppNavHost
+import eus.christian.myapplication.core.designsystem.feedback.LocalHapticFeedbackEnabled
+import eus.christian.myapplication.core.designsystem.feedback.LocalSoundFeedbackEnabled
+import eus.christian.myapplication.core.designsystem.theme.AppTheme
+import eus.christian.myapplication.core.util.applyAppLanguage
+import eus.christian.myapplication.data.PublicStatsSyncManager
+import eus.christian.myapplication.domain.repository.SocialRepository
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+@AndroidEntryPoint
+class MainActivity : AppCompatActivity() {
+    @Inject
+    lateinit var socialRepository: Lazy<SocialRepository>
+
+    @Inject
+    lateinit var publicStatsSyncManager: Lazy<PublicStatsSyncManager>
+
+    private var statsNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleAuthDeepLink(intent)
+        setupPublicStatsSync()
         enableEdgeToEdge()
         setContent {
-            MyApplicationTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            val viewModel: MainViewModel = hiltViewModel()
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val language by viewModel.language.collectAsStateWithLifecycle()
+            val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
+            val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+
+            LaunchedEffect(language) {
+                if (language.tag != null) {
+                    applyAppLanguage(language)
+                }
+            }
+
+            AppTheme(themeMode = themeMode) {
+                CompositionLocalProvider(
+                    LocalSoundFeedbackEnabled provides soundEnabled,
+                    LocalHapticFeedbackEnabled provides hapticsEnabled,
+                ) {
+                    AppNavHost(mainViewModel = viewModel)
                 }
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthDeepLink(intent)
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MyApplicationTheme {
-        Greeting("Android")
+    private fun setupPublicStatsSync() {
+        lifecycleScope.launch { publicStatsSyncManager.get().syncIfPossible() }
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                lifecycleScope.launch { publicStatsSyncManager.get().syncIfPossible() }
+            }
+        }
+        statsNetworkCallback = callback
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+    }
+
+    override fun onDestroy() {
+        statsNetworkCallback?.let { callback ->
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private fun handleAuthDeepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "eus.christian.myapplication" && data.host == "auth-callback") {
+            runCatching { socialRepository.get().handleDeeplink(intent) }
+        }
     }
 }

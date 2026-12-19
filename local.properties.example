@@ -1,0 +1,11 @@
+## Copia este archivo a local.properties y rellena tus valores.
+## local.properties está ignorado por Git; no subas claves reales al repositorio.
+
+# Ruta al SDK de Android (ajusta a tu entorno)
+# sdk.dir=/home/usuario/Android/Sdk
+
+# Supabase (opcional; si faltan, la parte social queda desactivada)
+SUPABASE_URL=https://<project-id>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+
+# NUNCA incluyas aquí la service_role key ni la contraseña de la base de datos.

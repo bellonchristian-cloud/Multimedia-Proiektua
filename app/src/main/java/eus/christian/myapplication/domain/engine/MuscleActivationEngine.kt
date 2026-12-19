@@ -1,0 +1,354 @@
+package eus.christian.myapplication.domain.engine
+
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.core.util.TextNormalizer
+import eus.christian.myapplication.domain.model.ExerciseRole
+
+data class ExerciseActivationContext(
+    val nameOriginal: String,
+    val target: String = "",
+    val muscleGroup: String? = null,
+    val equipment: String = "",
+    val category: String = "",
+    val bodyPart: String = "",
+)
+
+data class MusclePartActivation(
+    val muscleId: String,
+    val coarseMuscleId: String,
+    val role: ExerciseRole,
+    val stimulus: Double,
+)
+
+data class MuscleStimulus(
+    val muscleId: String,
+    val implication: Double,
+)
+
+/**
+ * Distribuye el estímulo de un ejercicio entre las partes de cada grupo muscular.
+ *
+ * - El estímulo total de cada músculo se reparte entre sus partes (suma = 1).
+ * - Los músculos secundarios y estabilizadores reciben menos estímulo que un ejercicio
+ *   que los trabaja como primarios (p. ej. tríceps en press de banca vs. extensión de tríceps).
+ * - Los patrones (inclinado, declinado, elevación lateral, extensión de piernas, etc.)
+ *   desplazan la dominancia hacia una parte concreta.
+ */
+object MuscleActivationEngine {
+    val SUBPART_GROUPS: Map<String, List<String>> = mapOf(
+        "chest" to listOf("upper-chest", "lower-chest"),
+        "abs" to listOf("upper-abs", "lower-abs"),
+        "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
+        "deltoids" to listOf("front-deltoid", "lateral-deltoid", "rear-deltoid"),
+        "trapezius" to listOf("upper-trapezius", "lower-trapezius"),
+    )
+
+    val SUBPART_PARENT: Map<String, String> = SUBPART_GROUPS.flatMap { (parent, parts) ->
+        parts.map { it to parent }
+    }.toMap()
+
+    private const val SECONDARY_SCALE = 0.7
+    private const val STABILIZER_SCALE = 0.5
+
+    private fun normalize(value: String): String = TextNormalizer.normalize(value)
+
+    private fun containsAny(text: String, vararg tokens: String): Boolean =
+        tokens.any { text.contains(it) }
+
+    private fun baseStimulus(role: ExerciseRole, coefficient: Double): Double {
+        val safeCoefficient = coefficient.coerceIn(0.0, 1.0)
+        val roleScale = when (role) {
+            ExerciseRole.PRIMARY -> 1.0
+            ExerciseRole.SECONDARY -> SECONDARY_SCALE
+            ExerciseRole.STABILIZER -> STABILIZER_SCALE
+        }
+        return safeCoefficient * roleScale
+    }
+
+    private fun isSquatPattern(name: String): Boolean =
+        !containsAny(name, "calf", "calves", "stretch") &&
+            containsAny(name, "squat", "lunge", "leg press", "step up", "split squat", "pistol")
+
+    private fun isDeadliftPattern(name: String): Boolean =
+        containsAny(name, "deadlift", "romanian", "rdl")
+
+    private fun isStiffLegDeadlift(name: String): Boolean =
+        containsAny(name, "stiff leg", "straight leg", "romanian", "single leg", "rdl")
+
+    private fun isHingePattern(name: String): Boolean =
+        isDeadliftPattern(name) || containsAny(name, "hip thrust", "glute bridge", "good morning")
+
+    private fun patternMultiplier(
+        context: ExerciseActivationContext,
+        coarseMuscleId: String,
+        role: ExerciseRole,
+    ): Double {
+        val name = normalize(context.nameOriginal)
+        return when (coarseMuscleId) {
+            "deltoids" -> when {
+                containsAny(name, "incline", "inclined", "inclinad") -> 1.2
+                containsAny(name, "decline", "declined", "declinad") -> 0.65
+                containsAny(name, "bench press", "chest press", "push up", "pushup") -> 0.85
+                else -> 1.0
+            }
+            "triceps" -> when {
+                containsAny(name, "bench press", "chest press") -> 0.9
+                containsAny(name, "push up", "pushup") -> 0.85
+                else -> 1.0
+            }
+            "quadriceps" -> when {
+                role == ExerciseRole.SECONDARY && isSquatPattern(name) -> 2.0
+                role == ExerciseRole.SECONDARY && isDeadliftPattern(name) && !isStiffLegDeadlift(name) -> 1.8
+                else -> 1.0
+            }
+            "gluteal" -> when {
+                role == ExerciseRole.SECONDARY && (isSquatPattern(name) || isHingePattern(name)) -> 1.8
+                else -> 1.0
+            }
+            "hamstring" -> when {
+                role == ExerciseRole.SECONDARY && isSquatPattern(name) -> 1.4
+                role == ExerciseRole.SECONDARY && isHingePattern(name) -> 1.8
+                else -> 1.0
+            }
+            else -> 1.0
+        }
+    }
+
+    private fun distribution(context: ExerciseActivationContext, coarseMuscleId: String): Map<String, Double> {
+        val parts = SUBPART_GROUPS[coarseMuscleId] ?: return mapOf(coarseMuscleId to 1.0)
+        val name = normalize(context.nameOriginal)
+        return when (coarseMuscleId) {
+            "chest" -> chestDistribution(name)
+            "deltoids" -> deltoidDistribution(name)
+            "quadriceps" -> quadricepsDistribution(name)
+            "abs" -> absDistribution(name)
+            "trapezius" -> trapeziusDistribution(name)
+            else -> parts.associateWith { 1.0 / parts.size }
+        }
+    }
+
+    private fun chestDistribution(name: String): Map<String, Double> {
+        val upperShare = when {
+            containsAny(name, "upper chest", "upper-chest") -> 0.78
+            containsAny(name, "incline", "inclined", "inclinad") -> 0.72
+            containsAny(name, "decline", "declined", "declinad") -> 0.22
+            containsAny(name, "dip") -> 0.32
+            containsAny(name, "fly", "apertura", "crossover", "cross over") -> 0.42
+            containsAny(name, "push up", "pushup") -> 0.38
+            else -> 0.32
+        }.coerceIn(0.15, 0.85)
+        return mapOf(
+            "upper-chest" to upperShare,
+            "lower-chest" to 1.0 - upperShare,
+        )
+    }
+
+    private fun deltoidDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(name, "rear", "face pull", "posterior") ||
+                containsAny(name, "reverse fly", "reverse pec", "reverse row") ||
+                (name.contains("reverse") && !containsAny(name, "bench", "press", "grip", "incline", "decline")) ->
+                Triple(0.10, 0.15, 0.75)
+            containsAny(name, "lateral raise", "side raise", "side delt") -> Triple(0.10, 0.80, 0.10)
+            containsAny(name, "front raise") -> Triple(0.75, 0.20, 0.05)
+            containsAny(name, "upright row") -> Triple(0.30, 0.55, 0.15)
+            containsAny(
+                name, "overhead", "military press", "shoulder press", "push press", "arnold",
+                "behind head", "behind neck", "bradford", "handstand", "pike",
+            ) -> Triple(0.45, 0.47, 0.08)
+            containsAny(name, "row", "pulldown", "pull up", "pullup", "chin up") ->
+                Triple(0.15, 0.25, 0.60)
+            containsAny(
+                name, "bench", "chest press", "push up", "pushup", "dip", "floor press",
+                "hammer press", "reverse grip press", "wide grip press",
+            ) || (containsAny(name, "incline", "decline") && containsAny(name, "press", "push", "fly")) ->
+                Triple(0.70, 0.22, 0.08)
+            containsAny(name, "fly", "crossover", "cross over", "pec deck") -> Triple(0.65, 0.25, 0.10)
+            else -> Triple(0.45, 0.35, 0.20)
+        }
+        return mapOf(
+            "front-deltoid" to weights.first,
+            "lateral-deltoid" to weights.second,
+            "rear-deltoid" to weights.third,
+        )
+    }
+
+    private fun quadricepsDistribution(name: String): Map<String, Double> {
+        val weights = when {
+            containsAny(name, "leg extension", "extension de piernas") ->
+                Triple(0.40, 0.35, 0.25)
+            containsAny(name, "narrow", "close stance", "estrech") ->
+                Triple(0.38, 0.20, 0.42)
+            containsAny(name, "sumo", "wide stance", "ancho") ->
+                Triple(0.38, 0.38, 0.24)
+            containsAny(name, "sissy", "hack", "front squat", "split squat", "lunge", "pistol") ->
+                Triple(0.40, 0.32, 0.28)
+            else -> Triple(0.40, 0.25, 0.35)
+        }
+        return mapOf(
+            "central-quad" to weights.first,
+            "inner-quad" to weights.second,
+            "outer-quad" to weights.third,
+        )
+    }
+
+    private fun absDistribution(name: String): Map<String, Double> {
+        val upperShare = when {
+            containsAny(name, "leg raise", "knee raise", "reverse crunch", "v up", "v-up", "toes to bar", "hip raise", "hanging", "flutter", "scissor", "bicycle") -> 0.38
+            containsAny(name, "crunch", "sit up", "sit-up", "curl up", "curl-up") -> 0.65
+            containsAny(name, "plank", "rollout", "ab wheel", "hollow", "dead bug") -> 0.50
+            else -> 0.55
+        }
+        return mapOf(
+            "upper-abs" to upperShare,
+            "lower-abs" to 1.0 - upperShare,
+        )
+    }
+
+    private fun trapeziusDistribution(name: String): Map<String, Double> {
+        val upperShare = when {
+            containsAny(name, "shrug") -> 0.80
+            containsAny(name, "row", "pulldown", "pull up", "pull-up", "lat") -> 0.40
+            containsAny(name, "overhead", "press", "raise") -> 0.60
+            else -> 0.50
+        }
+        return mapOf(
+            "upper-trapezius" to upperShare,
+            "lower-trapezius" to 1.0 - upperShare,
+        )
+    }
+
+    /** Partes musculares (hojas) con su estímulo efectivo para el ejercicio. */
+    fun parts(
+        context: ExerciseActivationContext,
+        muscles: List<ExerciseMuscleEntity>,
+    ): List<MusclePartActivation> {
+        val byId = muscles.associateBy { it.muscleId }
+        val presentGroups = byId.keys.filter { it in SUBPART_GROUPS }.toSet()
+        val result = mutableListOf<MusclePartActivation>()
+        byId.values.forEach { muscle ->
+            val id = muscle.muscleId
+            when {
+                id in SUBPART_GROUPS -> {
+                    val base = baseStimulus(muscle.role, muscle.coefficient) *
+                        patternMultiplier(context, id, muscle.role)
+                    if (base <= 0.0) return@forEach
+                    distribution(context, id).forEach { (partId, share) ->
+                        result.add(
+                            MusclePartActivation(
+                                muscleId = partId,
+                                coarseMuscleId = id,
+                                role = muscle.role,
+                                stimulus = base * share,
+                            ),
+                        )
+                    }
+                }
+                id in SUBPART_PARENT -> {
+                    val parent = SUBPART_PARENT.getValue(id)
+                    if (parent in presentGroups) return@forEach
+                    val base = baseStimulus(muscle.role, muscle.coefficient) *
+                        patternMultiplier(context, parent, muscle.role)
+                    if (base > 0.0) {
+                        result.add(
+                            MusclePartActivation(
+                                muscleId = id,
+                                coarseMuscleId = parent,
+                                role = muscle.role,
+                                stimulus = base,
+                            ),
+                        )
+                    }
+                }
+                else -> {
+                    val base = baseStimulus(muscle.role, muscle.coefficient) *
+                        patternMultiplier(context, id, muscle.role)
+                    if (base > 0.0) {
+                        result.add(
+                            MusclePartActivation(
+                                muscleId = id,
+                                coarseMuscleId = id,
+                                role = muscle.role,
+                                stimulus = base,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        return result
+            .groupBy { it.muscleId }
+            .map { (id, items) ->
+                val first = items.maxBy { it.stimulus }
+                first.copy(
+                    stimulus = items.sumOf { it.stimulus },
+                    role = items.maxBy { rolePriority(it.role) }.role,
+                )
+            }
+            .sortedByDescending { it.stimulus }
+    }
+
+    private fun rolePriority(role: ExerciseRole): Int = when (role) {
+        ExerciseRole.PRIMARY -> 3
+        ExerciseRole.SECONDARY -> 2
+        ExerciseRole.STABILIZER -> 1
+    }
+
+    /**
+     * Estímulos que consume el motor de recuperación: incluye las partes y, para los grupos
+     * con subpartes, una entrada del grupo completo para el estado agregado.
+     */
+    fun recoveryStimuli(
+        context: ExerciseActivationContext,
+        muscles: List<ExerciseMuscleEntity>,
+    ): List<MuscleStimulus> {
+        val activations = parts(context, muscles)
+        if (activations.isEmpty()) return emptyList()
+        val result = linkedMapOf<String, Double>()
+        activations.groupBy { it.coarseMuscleId }.forEach { (coarseId, items) ->
+            if (coarseId in SUBPART_GROUPS) {
+                result[coarseId] = (result[coarseId] ?: 0.0) + items.sumOf { it.stimulus }
+            }
+            items.forEach { part ->
+                result[part.muscleId] = (result[part.muscleId] ?: 0.0) + part.stimulus
+            }
+        }
+        return result.map { (muscleId, implication) -> MuscleStimulus(muscleId, implication) }
+    }
+
+    /** Participación de cada parte muscular en el volumen de un ejercicio (suma de estímulos). */
+    fun volumeShares(
+        context: ExerciseActivationContext,
+        muscles: List<ExerciseMuscleEntity>,
+    ): Map<String, Double> =
+        parts(context, muscles).associate { it.muscleId to it.stimulus }
+}
+
+/** Agrega volumen efectivo por parte muscular a partir de las series completadas. */
+object MuscleVolumeEngine {
+    data class VolumeSet(
+        val exerciseId: String,
+        val weightKg: Double?,
+        val reps: Int?,
+        val isPerSide: Boolean,
+    )
+
+    fun aggregate(
+        sets: List<VolumeSet>,
+        sharesByExercise: Map<String, Map<String, Double>>,
+    ): Map<String, Double> {
+        val result = mutableMapOf<String, Double>()
+        sets.forEach { set ->
+            val weight = set.weightKg ?: return@forEach
+            val reps = set.reps ?: return@forEach
+            if (weight <= 0.0 || reps <= 0) return@forEach
+            val volume = weight * reps * if (set.isPerSide) 2.0 else 1.0
+            sharesByExercise[set.exerciseId].orEmpty().forEach { (partId, share) ->
+                if (share > 0.0) {
+                    result[partId] = (result[partId] ?: 0.0) + volume * share
+                }
+            }
+        }
+        return result
+    }
+}

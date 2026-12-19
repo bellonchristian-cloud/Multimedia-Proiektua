@@ -1,0 +1,214 @@
+package eus.christian.myapplication
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import eus.christian.myapplication.core.database.AppDatabase
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.core.database.entity.SessionExerciseEntity
+import eus.christian.myapplication.core.database.entity.SessionSetEntity
+import eus.christian.myapplication.core.database.entity.SetLogEntity
+import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
+import eus.christian.myapplication.domain.model.ExerciseRole
+import eus.christian.myapplication.domain.model.SessionStatus
+import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.data.repository.RecoveryRepositoryImpl
+import eus.christian.myapplication.domain.model.CalibrationEventType
+import eus.christian.myapplication.domain.model.CheckinReason
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RecoveryFlowTest {
+    private lateinit var database: AppDatabase
+    private lateinit var repository: RecoveryRepositoryImpl
+    private val today = LocalDate.of(2026, 12, 18)
+    private val now = Instant.parse("2026-12-18T12:00:00Z")
+
+    @Before
+    fun setUp() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = RecoveryRepositoryImpl(
+            database,
+            database.recoveryDao(),
+            database.workoutDao(),
+            database.exerciseDao(),
+            Taxonomy(context),
+            database.profileDao(),
+            AppPreferences(context),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun overviewReturnsAllMusclesAndEligibleList() = runBlocking {
+        val overview = repository.getOverview(now, today)
+        assertEquals(38, overview.muscles.size)
+        assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
+    }
+
+    @Test
+    fun noReasonCheckinUpdatesCalibrationAndStoresEvent() = runBlocking {
+        repository.submitCheckin(
+            muscleId = "chest",
+            predictedRecovery = 80.0,
+            perceivedRecovery = 50.0,
+            isAccurate = false,
+            reason = CheckinReason.NO_REASON,
+            note = "me siento cansado",
+            today = today,
+            now = now,
+        )
+        val checkin = database.recoveryDao().getCheckin(today, "chest")
+        assertNotNull(checkin)
+        assertFalse(checkin!!.isAccurate)
+        assertEquals(CheckinReason.NO_REASON, checkin.reasonCode)
+
+        val calibration = database.recoveryDao().getCalibration("chest")
+        assertNotNull(calibration)
+        assertEquals(72.0 * 1.075, calibration!!.halfLifeHours, 0.001)
+        assertEquals(1.03, calibration.stimulusScale, 0.001)
+
+        val events = database.recoveryDao().getCalibrationEvents("chest")
+        assertEquals(CalibrationEventType.CHECKIN_NO_REASON, events.first().eventType)
+    }
+
+    @Test
+    fun contextualReasonStoresContextAndAccurateStoresEvent() = runBlocking {
+        repository.submitCheckin(
+            muscleId = "biceps",
+            predictedRecovery = 70.0,
+            perceivedRecovery = 45.0,
+            isAccurate = false,
+            reason = CheckinReason.SLEEP,
+            note = null,
+            today = today,
+            now = now,
+        )
+        val context = database.recoveryDao().getContext(today)
+        assertNotNull(context)
+        assertEquals(false, context!!.sleepAdequate)
+
+        repository.submitCheckin(
+            muscleId = "abs",
+            predictedRecovery = 80.0,
+            perceivedRecovery = 80.0,
+            isAccurate = true,
+            reason = null,
+            note = null,
+            today = today,
+            now = now,
+        )
+        val event = database.recoveryDao().getCalibrationEvents("abs").first()
+        assertEquals(CalibrationEventType.CHECKIN_ACCURATE, event.eventType)
+        val overview = repository.getOverview(now, today)
+        assertTrue(overview.checkedToday.containsAll(listOf("biceps", "abs")))
+        assertFalse(database.recoveryDao().getRecentCheckins(10).isEmpty())
+    }
+
+    @Test
+    fun recoveryUsesMusclePartDominanceFromLoggedSets() = runBlocking {
+        val exerciseDao = database.exerciseDao()
+        exerciseDao.upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "0025",
+                    nameOriginal = "barbell bench press",
+                    category = "chest",
+                    bodyPart = "chest",
+                    equipment = "barbell",
+                    target = "pectorals",
+                ),
+            ),
+        )
+        exerciseDao.upsertMuscles(
+            listOf(
+                ExerciseMuscleEntity("0025", "chest", ExerciseRole.PRIMARY, 1.0),
+                ExerciseMuscleEntity("0025", "triceps", ExerciseRole.SECONDARY, 0.5),
+                ExerciseMuscleEntity("0025", "deltoids", ExerciseRole.STABILIZER, 0.25),
+            ),
+        )
+        val sessionId = "session-bench"
+        database.workoutDao().upsertSession(
+            WorkoutSessionEntity(
+                id = sessionId,
+                sessionName = "Bench",
+                startedAt = now.minusSeconds(3600),
+                finishedAt = now.minusSeconds(1800),
+                status = SessionStatus.COMPLETED,
+                localDate = today,
+                createdAt = now.minusSeconds(3600),
+                updatedAt = now.minusSeconds(1800),
+            ),
+        )
+        database.workoutDao().upsertSessionExercises(
+            listOf(
+                SessionExerciseEntity(
+                    id = "se-bench",
+                    workoutSessionId = sessionId,
+                    exerciseId = "0025",
+                    nameSnapshot = "Press de banca con barra",
+                    orderIndex = 0,
+                ),
+            ),
+        )
+        database.workoutDao().upsertSessionSets(
+            listOf(
+                SessionSetEntity(
+                    id = "set-bench",
+                    sessionExerciseId = "se-bench",
+                    setIndex = 0,
+                    repMin = 8,
+                    repMax = 8,
+                    targetWeightKg = 75.0,
+                ),
+            ),
+        )
+        database.workoutDao().upsertSetLogs(
+            listOf(
+                SetLogEntity(
+                    id = "log-bench",
+                    sessionSetId = "set-bench",
+                    weightKg = 75.0,
+                    reps = 8,
+                    completed = true,
+                    completedAt = now.minusSeconds(1800),
+                ),
+            ),
+        )
+        val overview = repository.getOverview(now, today)
+        val chest = overview.muscles.getValue("chest")
+        val upper = overview.muscles.getValue("upper-chest")
+        val lower = overview.muscles.getValue("lower-chest")
+        val triceps = overview.muscles.getValue("triceps")
+        assertTrue(chest.recoveryPercent < 100.0)
+        assertTrue(upper.recoveryPercent > lower.recoveryPercent)
+        assertTrue(lower.recoveryPercent > chest.recoveryPercent)
+        assertTrue(triceps.recoveryPercent > lower.recoveryPercent)
+
+        val volumeRows = database.workoutDao().getVolumeSetRows()
+        assertEquals(1, volumeRows.size)
+        assertEquals("0025", volumeRows.single().exerciseId)
+    }
+}

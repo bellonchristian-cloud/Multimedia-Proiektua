@@ -1,0 +1,223 @@
+package eus.christian.myapplication.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import eus.christian.myapplication.core.database.entity.CardioLogEntity
+import eus.christian.myapplication.core.database.entity.ScheduledOccurrenceEntity
+import eus.christian.myapplication.core.database.entity.SessionExerciseEntity
+import eus.christian.myapplication.core.database.entity.SessionSetEntity
+import eus.christian.myapplication.core.database.entity.SetLogEntity
+import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
+import eus.christian.myapplication.domain.model.OccurrenceStatus
+import eus.christian.myapplication.domain.model.SessionStatus
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+data class LastExerciseSetRow(
+    val sessionId: String,
+    val weightKg: Double?,
+    val reps: Int?,
+    val rir: Int?,
+    val targetRir: Int?,
+    val isWarmup: Boolean,
+    val isPerSide: Boolean,
+    val completedAt: Instant?,
+)
+
+data class VolumeSetRow(
+    val exerciseId: String,
+    val weightKg: Double?,
+    val reps: Int?,
+    val isPerSide: Boolean,
+)
+
+@Dao
+interface WorkoutDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOccurrence(occurrence: ScheduledOccurrenceEntity)
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE plannedDate = :date ORDER BY createdAt")
+    fun observeOccurrencesForDate(date: LocalDate): Flow<List<ScheduledOccurrenceEntity>>
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE plannedDate = :date ORDER BY createdAt")
+    suspend fun getOccurrencesForDate(date: LocalDate): List<ScheduledOccurrenceEntity>
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE plannedDate BETWEEN :from AND :to ORDER BY plannedDate")
+    suspend fun getOccurrencesBetween(from: LocalDate, to: LocalDate): List<ScheduledOccurrenceEntity>
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE id = :id")
+    suspend fun getOccurrence(id: String): ScheduledOccurrenceEntity?
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE planId = :planId AND plannedDate = :date ORDER BY createdAt")
+    suspend fun getOccurrencesForPlanDate(planId: String, date: LocalDate): List<ScheduledOccurrenceEntity>
+
+    @Query("SELECT * FROM scheduled_occurrences WHERE planId = :planId ORDER BY plannedDate DESC LIMIT :limit")
+    suspend fun getOccurrencesForPlan(planId: String, limit: Int = 100): List<ScheduledOccurrenceEntity>
+
+    @Query("UPDATE scheduled_occurrences SET status = :status, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateOccurrenceStatus(id: String, status: OccurrenceStatus, updatedAt: java.time.Instant)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOccurrences(occurrences: List<ScheduledOccurrenceEntity>)
+
+    @Update
+    suspend fun updateOccurrence(occurrence: ScheduledOccurrenceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSession(session: WorkoutSessionEntity)
+
+    @Update
+    suspend fun updateSession(session: WorkoutSessionEntity)
+
+    @Query("SELECT * FROM workout_sessions WHERE id = :sessionId")
+    suspend fun getSessionById(sessionId: String): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions WHERE occurrenceId = :occurrenceId LIMIT 1")
+    suspend fun getSessionForOccurrence(occurrenceId: String): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions WHERE localDate = :date AND status = 'COMPLETED' ORDER BY startedAt")
+    suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity>
+
+    @Query("SELECT * FROM workout_sessions WHERE status = :status ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getLatestSessionWithStatus(status: SessionStatus = SessionStatus.IN_PROGRESS): WorkoutSessionEntity?
+
+    @Query("SELECT * FROM workout_sessions ORDER BY localDate DESC, startedAt DESC")
+    fun observeSessions(): Flow<List<WorkoutSessionEntity>>
+
+    @Query("SELECT COUNT(*) FROM workout_sessions WHERE status = :status")
+    suspend fun countSessionsWithStatus(status: SessionStatus = SessionStatus.COMPLETED): Int
+
+    @Query("SELECT COUNT(*) FROM scheduled_occurrences WHERE status = :status")
+    suspend fun countOccurrencesWithStatus(status: OccurrenceStatus): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSessionExercises(exercises: List<SessionExerciseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSessionSets(sets: List<SessionSetEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSetLogs(logs: List<SetLogEntity>)
+
+    @Query("SELECT * FROM session_exercises WHERE workoutSessionId = :sessionId ORDER BY orderIndex")
+    suspend fun getSessionExercises(sessionId: String): List<SessionExerciseEntity>
+
+    @Query("SELECT * FROM session_sets WHERE sessionExerciseId = :sessionExerciseId ORDER BY setIndex")
+    suspend fun getSessionSets(sessionExerciseId: String): List<SessionSetEntity>
+
+    @Query("SELECT * FROM set_logs WHERE sessionSetId = :sessionSetId")
+    suspend fun getSetLog(sessionSetId: String): SetLogEntity?
+
+    @Query("SELECT * FROM session_sets WHERE id = :setId")
+    suspend fun getSessionSet(setId: String): SessionSetEntity?
+
+    @Query("SELECT * FROM session_exercises WHERE id = :id")
+    suspend fun getSessionExercise(id: String): SessionExerciseEntity?
+
+    @Query(
+        """
+        SELECT ws.id AS sessionId, l.weightKg AS weightKg, l.reps AS reps, l.rir AS rir,
+               s.targetRir AS targetRir, s.isWarmup AS isWarmup, s.isPerSide AS isPerSide,
+               l.completedAt AS completedAt
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE se.exerciseId = :exerciseId AND l.completed = 1 AND ws.status = 'COMPLETED'
+        ORDER BY l.completedAt DESC
+        LIMIT 60
+        """,
+    )
+    suspend fun getRecentCompletedSetsForExercise(exerciseId: String): List<LastExerciseSetRow>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        WHERE l.completed = 1 AND s.isWarmup = 0
+        """,
+    )
+    suspend fun totalVolumeKg(): Double
+
+    @Query(
+        """
+        SELECT se.exerciseId AS exerciseId,
+               l.weightKg AS weightKg,
+               l.reps AS reps,
+               s.isPerSide AS isPerSide
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+        """,
+    )
+    suspend fun getVolumeSetRows(): List<VolumeSetRow>
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(COALESCE(l.weightKg, 0) * COALESCE(l.reps, 0) * CASE WHEN s.isPerSide THEN 2 ELSE 1 END), 0)
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        WHERE l.completed = 1 AND s.isWarmup = 0
+          AND ws.status = 'COMPLETED' AND ws.localDate BETWEEN :from AND :to
+        """,
+    )
+    suspend fun volumeKgBetween(from: LocalDate, to: LocalDate): Double
+
+    @Query("SELECT COUNT(*) FROM workout_sessions WHERE status = 'COMPLETED' AND localDate BETWEEN :from AND :to")
+    suspend fun countCompletedSessionsBetween(from: LocalDate, to: LocalDate): Int
+
+    @Query("SELECT COUNT(*) FROM cardio_logs")
+    suspend fun countCardio(): Int
+
+    @Query("SELECT COALESCE(SUM(COALESCE(distanceKm, 0)), 0) FROM cardio_logs")
+    suspend fun sumCardioKm(): Double
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCardioLog(log: CardioLogEntity)
+
+    @Query("SELECT * FROM cardio_logs WHERE localDate = :date ORDER BY performedAt")
+    suspend fun getCardioForDate(date: LocalDate): List<CardioLogEntity>
+
+    @Query("SELECT * FROM cardio_logs WHERE workoutSessionId = :sessionId ORDER BY performedAt")
+    suspend fun getCardioForSession(sessionId: String): List<CardioLogEntity>
+
+    @Query("SELECT * FROM cardio_logs ORDER BY performedAt DESC")
+    fun observeAllCardio(): Flow<List<CardioLogEntity>>
+
+    @Query("SELECT * FROM cardio_logs ORDER BY performedAt DESC")
+    suspend fun getAllCardio(): List<CardioLogEntity>
+
+    @Query("SELECT * FROM cardio_logs WHERE performedAt >= :sinceMillis ORDER BY performedAt DESC")
+    suspend fun getCardioSince(sinceMillis: Long): List<CardioLogEntity>
+
+    @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
+
+    @Query("UPDATE workout_sessions SET status = :status, finishedAt = :finishedAt, updatedAt = :updatedAt WHERE id = :sessionId")
+    suspend fun finishSession(sessionId: String, status: SessionStatus, finishedAt: java.time.Instant, updatedAt: java.time.Instant)
+
+    @Query("DELETE FROM session_sets WHERE id = :setId")
+    suspend fun deleteSessionSet(setId: String)
+
+    @Query("DELETE FROM session_exercises WHERE id = :sessionExerciseId")
+    suspend fun deleteSessionExercise(sessionExerciseId: String)
+
+    @Query("UPDATE session_sets SET repMin = :repMin, repMax = :repMax, targetWeightKg = :targetWeightKg, targetRir = :targetRir, isWarmup = :isWarmup WHERE id = :setId")
+    suspend fun updateSessionSet(
+        setId: String,
+        repMin: Int,
+        repMax: Int,
+        targetWeightKg: Double?,
+        targetRir: Int?,
+        isWarmup: Boolean,
+    )
+}

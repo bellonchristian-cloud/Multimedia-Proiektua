@@ -1,0 +1,234 @@
+package eus.christian.myapplication
+
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.domain.engine.ExerciseActivationContext
+import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.engine.MuscleVolumeEngine
+import eus.christian.myapplication.domain.engine.RecoveryEngine
+import eus.christian.myapplication.domain.model.ExerciseRole
+import eus.christian.myapplication.domain.model.RecoverySetInput
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MuscleActivationEngineTest {
+    private val now = Instant.parse("2026-12-18T12:00:00Z")
+
+    private fun muscle(id: String, role: ExerciseRole, coefficient: Double) =
+        ExerciseMuscleEntity(exerciseId = "test", muscleId = id, role = role, coefficient = coefficient)
+
+    private fun context(name: String) = ExerciseActivationContext(nameOriginal = name)
+
+    private val benchMuscles = listOf(
+        muscle("chest", ExerciseRole.PRIMARY, 1.0),
+        muscle("triceps", ExerciseRole.SECONDARY, 0.5),
+        muscle("deltoids", ExerciseRole.SECONDARY, 0.5),
+    )
+    private val inclineBenchMuscles = listOf(
+        muscle("chest", ExerciseRole.PRIMARY, 1.0),
+        muscle("deltoids", ExerciseRole.SECONDARY, 0.5),
+        muscle("triceps", ExerciseRole.SECONDARY, 0.5),
+    )
+    private val declineBenchMuscles = benchMuscles
+    private val tricepsPushdownMuscles = listOf(
+        muscle("triceps", ExerciseRole.PRIMARY, 1.0),
+        muscle("forearm", ExerciseRole.SECONDARY, 0.5),
+    )
+
+    private fun stimulus(name: String, muscles: List<ExerciseMuscleEntity>): Map<String, Double> =
+        MuscleActivationEngine.parts(context(name), muscles).associate { it.muscleId to it.stimulus }
+
+    private fun recoveryStimulus(name: String, muscles: List<ExerciseMuscleEntity>): Map<String, Double> =
+        MuscleActivationEngine.recoveryStimuli(context(name), muscles).associate { it.muscleId to it.implication }
+
+    @Test
+    fun benchVariationsDistributeChestAndShoulderDominance() {
+        val flat = stimulus("barbell bench press", benchMuscles)
+        val incline = stimulus("barbell incline bench press", inclineBenchMuscles)
+        val decline = stimulus("barbell decline bench press", declineBenchMuscles)
+
+        assertTrue(flat.getValue("upper-chest") < flat.getValue("lower-chest"))
+        assertEquals(1.0, flat.getValue("upper-chest") + flat.getValue("lower-chest"), 0.0001)
+
+        assertTrue(incline.getValue("upper-chest") > flat.getValue("upper-chest"))
+        assertTrue(incline.getValue("lower-chest") < flat.getValue("lower-chest"))
+        assertTrue(incline.getValue("upper-chest") > incline.getValue("lower-chest"))
+        assertEquals(1.0, incline.getValue("upper-chest") + incline.getValue("lower-chest"), 0.0001)
+
+        assertTrue(decline.getValue("lower-chest") > incline.getValue("lower-chest"))
+        assertTrue(decline.getValue("lower-chest") > decline.getValue("upper-chest"))
+
+        val flatFrontDelt = flat.getValue("front-deltoid")
+        val inclineFrontDelt = incline.getValue("front-deltoid")
+        val declineFrontDelt = decline.getValue("front-deltoid")
+        assertTrue(inclineFrontDelt > flatFrontDelt)
+        assertTrue(flatFrontDelt > declineFrontDelt)
+        assertTrue(inclineFrontDelt > flatFrontDelt * 1.25)
+    }
+
+    @Test
+    fun benchAnteriorDeltoidAndTricepsAreSecondarySynergists() {
+        val parts = MuscleActivationEngine.parts(context("barbell bench press"), benchMuscles)
+        val byId = parts.associateBy { it.muscleId }
+        val frontDeltoid = byId.getValue("front-deltoid")
+        val triceps = byId.getValue("triceps")
+        val lowerChest = byId.getValue("lower-chest")
+        assertEquals(ExerciseRole.SECONDARY, frontDeltoid.role)
+        assertEquals(ExerciseRole.SECONDARY, triceps.role)
+        // El deltoides anterior recibe un estímulo apreciable (≈31% del pecho
+        // inferior y ≈66% del tríceps), no un residual de estabilizador.
+        assertTrue(frontDeltoid.stimulus > lowerChest.stimulus * 0.25)
+        assertTrue(frontDeltoid.stimulus > triceps.stimulus * 0.60)
+
+        val inclineParts = MuscleActivationEngine.parts(
+            context("barbell incline bench press"),
+            inclineBenchMuscles,
+        ).associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY, inclineParts.getValue("triceps").role)
+        assertEquals(ExerciseRole.SECONDARY, inclineParts.getValue("front-deltoid").role)
+        assertTrue(inclineParts.getValue("front-deltoid").stimulus > lowerChest.stimulus * 0.25)
+    }
+
+    @Test
+    fun deltoidSubpartsFollowMovementPattern() {
+        val bench = stimulus("barbell bench press", benchMuscles)
+        assertTrue(bench.getValue("front-deltoid") > bench.getValue("lateral-deltoid"))
+        assertTrue(bench.getValue("lateral-deltoid") > bench.getValue("rear-deltoid"))
+
+        val reverseBench = stimulus("barbell reverse grip bench press", benchMuscles)
+        assertTrue(reverseBench.getValue("front-deltoid") > reverseBench.getValue("rear-deltoid"))
+
+        val overhead = stimulus(
+            "barbell overhead press",
+            listOf(muscle("deltoids", ExerciseRole.PRIMARY, 1.0), muscle("triceps", ExerciseRole.SECONDARY, 0.5)),
+        )
+        assertTrue(overhead.getValue("lateral-deltoid") > overhead.getValue("front-deltoid"))
+        assertTrue(overhead.getValue("front-deltoid") > overhead.getValue("rear-deltoid"))
+    }
+
+    @Test
+    fun lowerBodyCompoundStimulusBoostsCoMovers() {
+        val squatMuscles = listOf(
+            muscle("gluteal", ExerciseRole.PRIMARY, 1.0),
+            muscle("quadriceps", ExerciseRole.SECONDARY, 0.5),
+            muscle("hamstring", ExerciseRole.SECONDARY, 0.5),
+            muscle("calves", ExerciseRole.STABILIZER, 0.25),
+        )
+        val squat = recoveryStimulus("barbell full squat", squatMuscles)
+        assertTrue(squat.getValue("quadriceps") > squat.getValue("hamstring"))
+        assertTrue(squat.getValue("quadriceps") > squat.getValue("gluteal") * 0.6)
+        assertTrue(squat.getValue("hamstring") > squat.getValue("calves") * 2.5)
+
+        val deadliftMuscles = listOf(
+            muscle("gluteal", ExerciseRole.PRIMARY, 1.0),
+            muscle("hamstring", ExerciseRole.SECONDARY, 0.5),
+            muscle("quadriceps", ExerciseRole.SECONDARY, 0.5),
+            muscle("lower-back", ExerciseRole.STABILIZER, 0.25),
+        )
+        val deadlift = recoveryStimulus("barbell deadlift", deadliftMuscles)
+        assertTrue(deadlift.getValue("hamstring") > deadlift.getValue("lower-back") * 3.0)
+        assertTrue(deadlift.getValue("quadriceps") > deadlift.getValue("lower-back") * 3.0)
+    }
+
+    @Test
+    fun tricepsInBenchIsLessStimulatedThanTricepsExtension() {
+        val bench = stimulus("barbell bench press", benchMuscles)
+        val pushdown = stimulus("cable pushdown", tricepsPushdownMuscles)
+        assertTrue(bench.getValue("triceps") < pushdown.getValue("triceps"))
+        assertTrue(bench.getValue("triceps") > 0.0)
+        assertEquals(pushdown.getValue("triceps"), 1.0, 0.0001)
+    }
+
+    @Test
+    fun deltoidAndLowerBodyPartsFollowExercisePattern() {
+        val lateralRaise = stimulus(
+            "dumbbell lateral raise",
+            listOf(muscle("deltoids", ExerciseRole.PRIMARY, 1.0)),
+        )
+        assertTrue(lateralRaise.getValue("lateral-deltoid") > lateralRaise.getValue("front-deltoid"))
+        assertTrue(lateralRaise.getValue("lateral-deltoid") > lateralRaise.getValue("rear-deltoid"))
+
+        val reverseFly = stimulus(
+            "dumbbell reverse fly",
+            listOf(muscle("deltoids", ExerciseRole.PRIMARY, 1.0)),
+        )
+        assertTrue(reverseFly.getValue("rear-deltoid") > reverseFly.getValue("lateral-deltoid"))
+
+        val legExtension = stimulus(
+            "lever leg extension",
+            listOf(muscle("quadriceps", ExerciseRole.PRIMARY, 1.0)),
+        )
+        assertEquals(1.0, legExtension.values.sum(), 0.0001)
+        assertTrue(legExtension.getValue("inner-quad") > legExtension.getValue("outer-quad"))
+
+        val hangingLegRaise = stimulus(
+            "hanging leg raise",
+            listOf(muscle("abs", ExerciseRole.PRIMARY, 1.0)),
+        )
+        assertTrue(hangingLegRaise.getValue("lower-abs") > hangingLegRaise.getValue("upper-abs"))
+    }
+
+    @Test
+    fun recoveryStimuliIncludePartsAndParentGroupWithoutDuplicates() {
+        val stimuli = MuscleActivationEngine.recoveryStimuli(context("barbell bench press"), benchMuscles)
+            .associate { it.muscleId to it.implication }
+        assertEquals(1.0, stimuli.getValue("chest"), 0.0001)
+        assertEquals(
+            stimuli.getValue("upper-chest") + stimuli.getValue("lower-chest"),
+            stimuli.getValue("chest"),
+            0.0001,
+        )
+        assertTrue(stimuli.containsKey("front-deltoid"))
+        assertTrue(stimuli.containsKey("lateral-deltoid"))
+        assertTrue(stimuli.containsKey("rear-deltoid"))
+        assertEquals(1, stimuli.keys.count { it == "triceps" })
+    }
+
+    @Test
+    fun recoveryUsesPartDominanceAndSynergistDifference() {
+        fun inputs(name: String, muscles: List<ExerciseMuscleEntity>): List<RecoverySetInput> =
+            MuscleActivationEngine.recoveryStimuli(context(name), muscles).map {
+                RecoverySetInput(
+                    completedAt = now,
+                    reps = 8,
+                    rir = 2,
+                    targetRir = null,
+                    isWarmup = false,
+                    isPerSide = false,
+                    muscleId = it.muscleId,
+                    implication = it.implication,
+                )
+            }
+
+        val muscleIds = listOf("upper-chest", "lower-chest", "triceps", "front-deltoid")
+        val flat = RecoveryEngine.computeMuscleRecovery(
+            now, muscleIds, inputs("barbell bench press", benchMuscles), emptyList(), emptyMap(), null,
+        )
+        val incline = RecoveryEngine.computeMuscleRecovery(
+            now, muscleIds, inputs("barbell incline bench press", inclineBenchMuscles), emptyList(), emptyMap(), null,
+        )
+        val extension = RecoveryEngine.computeMuscleRecovery(
+            now, muscleIds, inputs("cable pushdown", tricepsPushdownMuscles), emptyList(), emptyMap(), null,
+        )
+        assertTrue(incline.getValue("upper-chest").recoveryPercent < flat.getValue("upper-chest").recoveryPercent)
+        assertTrue(incline.getValue("lower-chest").recoveryPercent > flat.getValue("lower-chest").recoveryPercent)
+        assertTrue(incline.getValue("front-deltoid").recoveryPercent < flat.getValue("front-deltoid").recoveryPercent)
+        assertTrue(flat.getValue("triceps").recoveryPercent > extension.getValue("triceps").recoveryPercent)
+    }
+
+    @Test
+    fun volumeByPartUsesTheSameWeightedShares() {
+        val flatShares = MuscleActivationEngine.volumeShares(context("barbell bench press"), benchMuscles)
+        val inclineShares = MuscleActivationEngine.volumeShares(context("barbell incline bench press"), inclineBenchMuscles)
+        val sets = listOf(MuscleVolumeEngine.VolumeSet("bench", weightKg = 100.0, reps = 10, isPerSide = false))
+        val flatVolume = MuscleVolumeEngine.aggregate(sets, mapOf("bench" to flatShares))
+        val inclineVolume = MuscleVolumeEngine.aggregate(sets, mapOf("bench" to inclineShares))
+        assertTrue(flatVolume.getValue("upper-chest") < flatVolume.getValue("lower-chest"))
+        assertTrue(inclineVolume.getValue("upper-chest") > flatVolume.getValue("upper-chest"))
+        assertTrue(inclineVolume.getValue("upper-chest") > inclineVolume.getValue("lower-chest"))
+        assertTrue(flatVolume.getValue("triceps") < 350.0)
+        assertTrue(flatVolume.getValue("front-deltoid") > 150.0)
+        assertEquals(1000.0, flatVolume.getValue("upper-chest") + flatVolume.getValue("lower-chest"), 0.0001)
+    }
+}

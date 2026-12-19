@@ -1,0 +1,273 @@
+package eus.christian.myapplication.data.repository
+
+import androidx.room.withTransaction
+import eus.christian.myapplication.core.database.AppDatabase
+import eus.christian.myapplication.core.database.dao.ExerciseDao
+import eus.christian.myapplication.core.database.dao.ProfileDao
+import eus.christian.myapplication.core.database.dao.RecoveryDao
+import eus.christian.myapplication.core.database.dao.WorkoutDao
+import eus.christian.myapplication.core.database.entity.CalibrationEventEntity
+import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
+import eus.christian.myapplication.core.database.entity.RecoveryCalibrationEntity
+import eus.christian.myapplication.core.datastore.AppPreferences
+import eus.christian.myapplication.core.util.Taxonomy
+import eus.christian.myapplication.data.AchievementEvaluator
+import eus.christian.myapplication.domain.engine.CheckinEngine
+import eus.christian.myapplication.domain.engine.CycleEngine
+import eus.christian.myapplication.domain.engine.ExerciseActivationContext
+import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.engine.RecoveryEngine
+import eus.christian.myapplication.domain.model.CalibrationEventType
+import eus.christian.myapplication.domain.model.CardioRecoveryInput
+import eus.christian.myapplication.domain.model.CheckinReason
+import eus.christian.myapplication.domain.model.CheckinSubmission
+import eus.christian.myapplication.domain.model.RecoveryOverview
+import eus.christian.myapplication.domain.model.Sex
+import eus.christian.myapplication.domain.model.RecoverySetInput
+import eus.christian.myapplication.domain.repository.RecoveryRepository
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+@Singleton
+class RecoveryRepositoryImpl @Inject constructor(
+    private val database: AppDatabase,
+    private val recoveryDao: RecoveryDao,
+    private val workoutDao: WorkoutDao,
+    private val exerciseDao: ExerciseDao,
+    private val taxonomy: Taxonomy,
+    private val profileDao: ProfileDao,
+    private val preferences: AppPreferences,
+) : RecoveryRepository {
+
+    override suspend fun getOverview(now: Instant, today: LocalDate): RecoveryOverview {
+        // La fatiga tiene un máximo fisiológico de 7 días; no hace falta cargar histórico anterior.
+        val sinceMillis = now.minus(7, ChronoUnit.DAYS).toEpochMilli()
+        val calibrations = recoveryDao.getAllCalibrations().associateBy { it.muscleId }
+        val rawRows = recoveryDao.getRecoverySetRows(sinceMillis).filter { it.completedAt != null }
+        val stimuliByExercise = rawRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
+            val exercise = exerciseDao.getById(exerciseId)
+            if (exercise == null) {
+                emptyList()
+            } else {
+                MuscleActivationEngine.recoveryStimuli(
+                    ExerciseActivationContext(
+                        nameOriginal = exercise.nameOriginal,
+                        target = exercise.target,
+                        muscleGroup = exercise.muscleGroup,
+                        equipment = exercise.equipment,
+                        category = exercise.category,
+                        bodyPart = exercise.bodyPart,
+                    ),
+                    exerciseDao.getMuscles(exerciseId),
+                )
+            }
+        }
+        val sets = rawRows.flatMap { row ->
+            val completedAt = row.completedAt ?: return@flatMap emptyList()
+            stimuliByExercise[row.exerciseId].orEmpty().map { stimulus ->
+                RecoverySetInput(
+                    completedAt = completedAt,
+                    reps = row.reps,
+                    rir = row.rir,
+                    targetRir = row.targetRir,
+                    isWarmup = row.isWarmup,
+                    isPerSide = row.isPerSide,
+                    muscleId = stimulus.muscleId,
+                    implication = stimulus.implication,
+                )
+            }
+        }
+        val cardio = workoutDao.getCardioSince(sinceMillis).map {
+            CardioRecoveryInput(performedAt = it.performedAt, type = it.type, intensity = it.intensity)
+        }
+        val profile = profileDao.getProfile()
+        val cycleMultiplier = if (profile?.sex == Sex.FEMALE) {
+            val cycleSettings = preferences.cycleSettings.first()
+            CycleEngine.evaluate(cycleSettings, today).impact.fatigueMultiplier
+        } else {
+            1.0
+        }
+        val states = withContext(Dispatchers.Default) {
+            // Los ajustes de check-in se aplican solo al músculo/grupo ajustado (calibración propia),
+            // no como modificador general para todos los músculos.
+            RecoveryEngine.computeMuscleRecovery(
+                now = now,
+                muscleIds = taxonomy.allMuscleIds,
+                sets = sets,
+                cardio = cardio,
+                calibrations = calibrations,
+                context = null,
+                cycleFatigueMultiplier = cycleMultiplier,
+            )
+        }
+        val checked = recoveryDao.getCheckinsForDate(today).map { it.muscleId }.toSet()
+        val eligible = if (checked.size >= 3) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.Default) {
+                RecoveryEngine.selectCheckinMuscles(
+                    states = states.values,
+                    now = now,
+                    exclude = checked,
+                    limit = 3 - checked.size,
+                )
+            }
+        }
+        val recent = recoveryDao.getRecentCheckins(15)
+        return RecoveryOverview(
+            muscles = states,
+            eligibleForCheckin = eligible,
+            checkedToday = checked,
+            recentCheckins = recent,
+        )
+    }
+
+    override suspend fun submitCheckin(
+        muscleId: String,
+        predictedRecovery: Double,
+        perceivedRecovery: Double?,
+        isAccurate: Boolean,
+        reason: CheckinReason?,
+        note: String?,
+        today: LocalDate,
+        now: Instant,
+    ) {
+        submitCheckins(
+            entries = listOf(
+                CheckinSubmission(
+                    muscleId = muscleId,
+                    predictedRecovery = predictedRecovery,
+                    perceivedRecovery = perceivedRecovery,
+                    isAccurate = isAccurate,
+                    reason = reason,
+                    note = note,
+                ),
+            ),
+            today = today,
+            now = now,
+        )
+    }
+
+    override suspend fun submitCheckins(
+        entries: List<CheckinSubmission>,
+        today: LocalDate,
+        now: Instant,
+    ) {
+        if (entries.isEmpty()) return
+        database.withTransaction {
+            entries.forEach { entry ->
+                processCheckin(entry, today, now)
+            }
+        }
+        AchievementEvaluator.evaluate(database, now, today)
+    }
+
+    private suspend fun processCheckin(
+        entry: CheckinSubmission,
+        today: LocalDate,
+        now: Instant,
+    ) {
+        val muscleId = entry.muscleId
+        val predictedRecovery = entry.predictedRecovery
+        val perceivedRecovery = entry.perceivedRecovery
+        val isAccurate = entry.isAccurate
+        val reason = entry.reason
+        val note = entry.note
+        val normalizedReason = if (isAccurate) null else (reason ?: CheckinReason.NO_REASON)
+        if (normalizedReason != null && normalizedReason != CheckinReason.NO_REASON) {
+            val merged = CheckinEngine.mergeContext(
+                existing = recoveryDao.getContext(today),
+                reason = normalizedReason,
+                today = today,
+                now = now,
+            )
+            if (merged.updated && merged.context != null) {
+                recoveryDao.upsertContext(merged.context)
+            }
+        }
+        val checkinId = UUID.randomUUID().toString()
+        val checkin = DailyCheckinEntity(
+            id = checkinId,
+            localDate = today,
+            muscleId = muscleId,
+            predictedRecovery = predictedRecovery,
+            perceivedRecovery = perceivedRecovery,
+            isAccurate = isAccurate,
+            reasonCode = normalizedReason,
+            note = note?.trim()?.takeIf { it.isNotEmpty() },
+            createdAt = now,
+        )
+        recoveryDao.upsertCheckin(checkin)
+
+        val calibration = recoveryDao.getCalibration(muscleId)
+        val currentHalfLife = calibration?.halfLifeHours ?: RecoveryEngine.defaultHalfLife(muscleId)
+        val currentScale = calibration?.stimulusScale ?: 1.0
+
+        if (isAccurate) {
+            recoveryDao.insertCalibrationEvent(
+                CalibrationEventEntity(
+                    id = UUID.randomUUID().toString(),
+                    createdAt = now,
+                    muscleId = muscleId,
+                    eventType = CalibrationEventType.CHECKIN_ACCURATE,
+                    checkinId = checkinId,
+                    predictedRecovery = predictedRecovery,
+                    perceivedRecovery = perceivedRecovery ?: predictedRecovery,
+                    halfLifeBefore = currentHalfLife,
+                    halfLifeAfter = currentHalfLife,
+                    stimulusScaleBefore = currentScale,
+                    stimulusScaleAfter = currentScale,
+                ),
+            )
+        } else if (perceivedRecovery != null) {
+            // El ajuste se aplica solo a este músculo (y, si viene de grupo, a sus partes),
+            // nunca como contexto global para el resto del cuerpo.
+            val update = CheckinEngine.directCalibration(
+                currentHalfLife = currentHalfLife,
+                currentStimulusScale = currentScale,
+                predictedRecovery = predictedRecovery,
+                perceivedRecovery = perceivedRecovery,
+            )
+            if (update.changed) {
+                recoveryDao.upsertCalibrations(
+                    listOf(
+                        RecoveryCalibrationEntity(
+                            muscleId = muscleId,
+                            halfLifeHours = update.halfLifeAfter,
+                            stimulusScale = update.stimulusScaleAfter,
+                            updatedAt = now,
+                            modelVersion = RecoveryEngine.MODEL_VERSION,
+                        ),
+                    ),
+                )
+            }
+            val auditNote = listOfNotNull(
+                normalizedReason?.takeIf { it != CheckinReason.NO_REASON }?.name,
+                note?.trim()?.takeIf { it.isNotEmpty() },
+            ).joinToString(" | ").ifEmpty { null }
+            recoveryDao.insertCalibrationEvent(
+                CalibrationEventEntity(
+                    id = UUID.randomUUID().toString(),
+                    createdAt = now,
+                    muscleId = muscleId,
+                    eventType = CalibrationEventType.CHECKIN_NO_REASON,
+                    checkinId = checkinId,
+                    predictedRecovery = predictedRecovery,
+                    perceivedRecovery = perceivedRecovery,
+                    halfLifeBefore = update.halfLifeBefore,
+                    halfLifeAfter = update.halfLifeAfter,
+                    stimulusScaleBefore = update.stimulusScaleBefore,
+                    stimulusScaleAfter = update.stimulusScaleAfter,
+                    note = auditNote,
+                ),
+            )
+        }
+    }
+}
