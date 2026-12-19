@@ -317,6 +317,57 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun deleteCompletedSessionRemovesSessionPrsAndReopensOccurrence() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val setId = workouts.getSessionDetail(runId)!!.exercises.single().sets.first().set.id
+        workouts.logSet(setId, 60.0, 8, 2, completed = true, now = clock.now())
+        workouts.finishSession(runId, today, clock.now())
+        assertEquals(OccurrenceStatus.COMPLETED, database.workoutDao().getOccurrence(occurrence.id)?.status)
+        assertTrue(database.progressDao().getPrsForExercise("ex1").isNotEmpty())
+
+        workouts.deleteCompletedSession(runId, clock.now())
+
+        assertNull(workouts.getSessionDetail(runId))
+        assertTrue(workouts.getCompletedSessionsForDate(today).isEmpty())
+        assertTrue(database.progressDao().getPrsForExercise("ex1").isEmpty())
+        assertEquals(OccurrenceStatus.PLANNED, database.workoutDao().getOccurrence(occurrence.id)?.status)
+    }
+
+    @Test
+    fun deletingTodaySessionRestoresCyclicRotationStep() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)
+        val sessionId = plans.addSession(planId, "Empuje", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        plans.addCycleStep(planId, StepType.WORKOUT, sessionId, null)
+        plans.addCycleStep(planId, StepType.REST, null, "Descanso")
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        workouts.finishSession(runId, today, clock.now())
+        val advanced = plans.getCycleState(planId)
+        assertEquals(1, advanced?.nextStepIndex)
+        assertEquals(today.plusDays(1), advanced?.nextDate)
+
+        workouts.deleteCompletedSession(runId, clock.now())
+
+        val restored = plans.getCycleState(planId)
+        assertEquals(0, restored?.nextStepIndex)
+        assertEquals(today, restored?.nextDate)
+        val reopened = database.workoutDao().getOccurrence(occurrence.id)
+        assertEquals(OccurrenceStatus.PLANNED, reopened?.status)
+    }
+
+    @Test
     fun rescheduleFixedPlanCreatesNewOccurrenceAndMarksOriginal() = runBlocking {
         seedExercise()
         val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)

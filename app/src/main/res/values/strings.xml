@@ -425,6 +425,9 @@
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes siguiente</string>
     <string name="history_repeat_session">Entrenar otra vez</string>
+    <string name="history_delete_session">Eliminar sesión guardada</string>
+    <string name="history_delete_session_title">Eliminar sesión</string>
+    <string name="history_delete_session_message">¿Eliminar «%1$s» del historial? Se borrarán sus series y los récords obtenidos en esa sesión.</string>
     <string name="home_today_done_subtitle">Hecha hoy · buen trabajo</string>
     <string name="history_cardio_section">Cardio registrado</string>
     <string name="history_cardio_empty">Aún no hay registros de cardio.</string>

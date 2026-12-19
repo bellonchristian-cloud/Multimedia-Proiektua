@@ -425,6 +425,9 @@
     <string name="calendar_previous_month">Aurreko hilabetea</string>
     <string name="calendar_next_month">Hurrengo hilabetea</string>
     <string name="history_repeat_session">Berriro entrenatu</string>
+    <string name="history_delete_session">Ezabatu gordetako saioa</string>
+    <string name="history_delete_session_title">Saioa ezabatu</string>
+    <string name="history_delete_session_message">«%1$s» ezabatu historialetik? Saio horretako serieak eta lortutako markak ezabatuko dira.</string>
     <string name="home_today_done_subtitle">Gaur eginda · lan ona</string>
     <string name="history_cardio_section">Erregistratutako kardioa</string>
     <string name="history_cardio_empty">Oraindik ez dago kardio-erregistrorik.</string>

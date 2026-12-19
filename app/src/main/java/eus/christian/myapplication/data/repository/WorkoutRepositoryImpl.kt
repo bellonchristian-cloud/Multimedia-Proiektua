@@ -687,6 +687,42 @@ class WorkoutRepositoryImpl @Inject constructor(
         AchievementEvaluator.evaluate(database, now, today)
     }
 
+    override suspend fun deleteCompletedSession(sessionId: String, now: Instant) {
+        database.withTransaction {
+            val session = workoutDao.getSessionById(sessionId) ?: return@withTransaction
+            if (session.status != SessionStatus.COMPLETED) return@withTransaction
+            val occurrence = session.occurrenceId?.let { workoutDao.getOccurrence(it) }
+            database.progressDao().deletePrRecordsForSession(sessionId)
+            workoutDao.deleteSession(sessionId)
+            if (occurrence != null && occurrence.status == OccurrenceStatus.COMPLETED) {
+                val reset = occurrence.copy(status = OccurrenceStatus.PLANNED, updatedAt = now)
+                workoutDao.updateOccurrence(reset)
+                restoreCyclicStateForDeletedTodaySession(reset, now)
+            }
+        }
+    }
+
+    private suspend fun restoreCyclicStateForDeletedTodaySession(
+        occurrence: ScheduledOccurrenceEntity,
+        now: Instant,
+    ) {
+        val today = clock.today()
+        if (occurrence.plannedDate != today) return
+        val plan = planDao.getPlan(occurrence.planId) ?: return
+        if (plan.scheduleType != ScheduleType.CYCLIC_ROTATION) return
+        val state = planDao.getCycleState(occurrence.planId) ?: return
+        if (state.nextDate != today.plusDays(1)) return
+        val steps = planDao.getCycleSteps(occurrence.planId)
+        if (steps.isEmpty()) return
+        val stepIndex = steps.indexOfFirst { step ->
+            step.stepType == occurrence.stepType && step.planSessionId == occurrence.planSessionId
+        }
+        if (stepIndex < 0) return
+        planDao.upsertCycleState(
+            state.copy(nextStepIndex = stepIndex, nextDate = today, updatedAt = now),
+        )
+    }
+
     override suspend fun discardSession(sessionId: String, occurrenceId: String?, now: Instant) {
         database.withTransaction {
             workoutDao.deleteSession(sessionId)

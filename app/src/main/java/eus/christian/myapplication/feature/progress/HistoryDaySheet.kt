@@ -56,6 +56,7 @@ import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.model.SessionSetData
 import eus.christian.myapplication.domain.model.SetType
+import eus.christian.myapplication.feature.common.ConfirmDialog
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -88,9 +89,11 @@ fun HistoryDaySheet(
     onAddSet: (String) -> Unit,
     onDeleteSet: (String) -> Unit,
     onRemoveExercise: (String) -> Unit,
+    onDeleteSession: (String) -> Unit,
     onRepeat: (String) -> Unit,
 ) {
     var editingExerciseId by remember(day.date) { mutableStateOf<String?>(null) }
+    var deleteSessionTarget by remember(day.date) { mutableStateOf<DayHistorySession?>(null) }
     val editingExercise = editingExerciseId?.let { id ->
         day.sessions.flatMap { it.exercises }.firstOrNull { it.sessionExerciseId == id }
     }
@@ -177,12 +180,30 @@ fun HistoryDaySheet(
                 )
             } else {
                 day.sessions.forEach { session ->
-                    Text(
-                        text = session.session.sessionName,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = session.session.sessionName,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = { deleteSessionTarget = session },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = stringResource(R.string.history_delete_session),
+                                tint = colors.danger,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     session.exercises.forEach { exercise ->
                         Column(
                             modifier = Modifier
@@ -229,6 +250,18 @@ fun HistoryDaySheet(
                 )
             }
         }
+    }
+    deleteSessionTarget?.let { target ->
+        ConfirmDialog(
+            title = stringResource(R.string.history_delete_session_title),
+            message = stringResource(
+                R.string.history_delete_session_message,
+                target.session.sessionName,
+            ),
+            confirmLabel = stringResource(R.string.common_delete),
+            onConfirm = { onDeleteSession(target.session.id) },
+            onDismiss = { deleteSessionTarget = null },
+        )
     }
 }
 

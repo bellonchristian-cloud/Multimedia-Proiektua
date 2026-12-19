@@ -520,6 +520,7 @@ fun ProgressDashboard(
             onAddSet = viewModel::addHistorySet,
             onDeleteSet = viewModel::deleteHistorySet,
             onRemoveExercise = viewModel::removeHistoryExercise,
+            onDeleteSession = viewModel::deleteHistorySession,
             onRepeat = { sessionId -> viewModel.repeatHistorySession(sessionId, onOpenWorkout) },
         )
     }

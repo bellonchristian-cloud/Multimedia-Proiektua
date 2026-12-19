@@ -665,6 +665,21 @@ class ProgressViewModel @Inject constructor(
         }
     }
 
+    fun deleteHistorySession(sessionId: String) {
+        viewModelScope.launch {
+            workoutRepository.deleteCompletedSession(sessionId, clock.now())
+            val remaining = _state.value.historyDay?.sessions
+                ?.filter { it.session.id != sessionId }
+                .orEmpty()
+            if (remaining.isEmpty()) {
+                _state.update { it.copy(historyDay = null, historyDayLoading = false) }
+            } else {
+                reloadHistoryDay()
+            }
+            refresh()
+        }
+    }
+
     fun repeatHistorySession(sourceSessionId: String, onStarted: () -> Unit) {
         viewModelScope.launch {
             val id = workoutRepository.startRepeatSession(sourceSessionId, clock.today())

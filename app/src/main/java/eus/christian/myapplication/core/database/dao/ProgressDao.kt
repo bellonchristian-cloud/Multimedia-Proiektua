@@ -29,6 +29,9 @@ interface ProgressDao {
     @Query("SELECT * FROM pr_records ORDER BY achievedAt DESC")
     suspend fun getAllPrs(): List<PrRecordEntity>
 
+    @Query("DELETE FROM pr_records WHERE workoutSessionId = :sessionId")
+    suspend fun deletePrRecordsForSession(sessionId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAchievement(state: AchievementStateEntity)
 

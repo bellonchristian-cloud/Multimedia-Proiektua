@@ -50,6 +50,7 @@ interface WorkoutRepository {
     suspend fun deleteSessionSet(setId: String)
     suspend fun finishSession(sessionId: String, today: LocalDate, now: java.time.Instant)
     suspend fun discardSession(sessionId: String, occurrenceId: String?, now: java.time.Instant)
+    suspend fun deleteCompletedSession(sessionId: String, now: java.time.Instant)
     suspend fun skipOccurrence(occurrenceId: String, justified: Boolean, reason: SkipReason?, note: String?, today: LocalDate, now: java.time.Instant)
     suspend fun rescheduleOccurrence(occurrenceId: String, targetDate: LocalDate, now: java.time.Instant): String?
     suspend fun logCardio(
