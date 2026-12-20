@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
@@ -100,22 +97,21 @@ fun LibraryScreen(
         Spacer(Modifier.height(8.dp))
         val allLabel = stringResource(R.string.library_filter_all)
         val cardioLabel = stringResource(R.string.session_type_cardio)
-        if (!state.cardioOnly) {
+        val strengthLabel = stringResource(R.string.session_type_strength)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilterDropdown(
                 label = stringResource(R.string.library_filter_body_part),
                 value = state.muscleGroupFilter?.let { state.muscleGroupLabels[it] ?: it } ?: allLabel,
                 options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
                 allLabel = allLabel,
                 onSelect = viewModel::setMuscleGroupFilter,
-                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.cardioOnly,
+                modifier = Modifier.weight(1.25f),
             )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             FilterDropdown(
                 label = stringResource(R.string.library_filter_equipment),
                 value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
@@ -124,28 +120,15 @@ fun LibraryScreen(
                 onSelect = viewModel::setEquipmentFilter,
                 modifier = Modifier.weight(1f),
             )
-            Row(
-                modifier = Modifier
-                    .feedbackClick(role = Role.Checkbox, sound = UiSound.SELECTION) {
-                        viewModel.setCardioOnly(!state.cardioOnly)
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = state.cardioOnly,
-                    onCheckedChange = null,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = colors.accent,
-                        uncheckedColor = colors.textSecondary,
-                        checkmarkColor = colors.onEmber,
-                    ),
-                )
-                Text(
-                    text = cardioLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textPrimary,
-                )
-            }
+            FilterDropdown(
+                label = cardioLabel,
+                value = if (state.cardioOnly) cardioLabel else strengthLabel,
+                options = listOf("strength" to strengthLabel, "cardio" to cardioLabel),
+                allLabel = allLabel,
+                onSelect = { key -> viewModel.setCardioOnly(key == "cardio") },
+                showAllOption = false,
+                modifier = Modifier.weight(0.9f),
+            )
         }
         if (!state.cardioOnly) {
             Spacer(Modifier.height(8.dp))
@@ -263,30 +246,38 @@ private fun FilterDropdown(
     allLabel: String,
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    showAllOption: Boolean = true,
 ) {
     val colors = LocalExtendedColors.current
     val feedback = rememberFeedback()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    if (!enabled && expanded) expanded = false
+    val labelColor = if (enabled) colors.textSecondary else colors.textTertiary.copy(alpha = 0.65f)
+    val valueColor = if (enabled) colors.textPrimary else colors.textTertiary.copy(alpha = 0.65f)
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = {
                 feedback(UiSound.SELECTION)
                 expanded = true
             },
+            enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.textPrimary,
+                    color = valueColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -294,21 +285,23 @@ private fun FilterDropdown(
             Icon(
                 imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
-                tint = colors.textSecondary,
+                tint = labelColor,
             )
         }
         DropdownMenu(
-            expanded = expanded,
+            expanded = expanded && enabled,
             onDismissRequest = { expanded = false },
         ) {
-            DropdownMenuItem(
-                text = { Text(allLabel) },
-                onClick = {
-                    feedback(UiSound.SELECTION)
-                    expanded = false
-                    onSelect(null)
-                },
-            )
+            if (showAllOption) {
+                DropdownMenuItem(
+                    text = { Text(allLabel) },
+                    onClick = {
+                        feedback(UiSound.SELECTION)
+                        expanded = false
+                        onSelect(null)
+                    },
+                )
+            }
             options.forEach { (key, optionLabel) ->
                 DropdownMenuItem(
                     text = { Text(optionLabel) },
