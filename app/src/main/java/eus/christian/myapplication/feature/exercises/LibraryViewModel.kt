@@ -13,6 +13,8 @@ import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.model.ExerciseRole
+import eus.christian.myapplication.feature.recovery.muscleListSections
+import eus.christian.myapplication.feature.recovery.muscleSectionByMuscle
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,7 @@ data class ExerciseRowUi(
     val targetLabel: String = "",
     val searchText: String = "",
     val normalizedSearchText: String = "",
+    val muscleGroupIds: Set<String> = emptySet(),
     val emphasizedMuscleIds: Set<String> = emptySet(),
 )
 
@@ -40,22 +43,31 @@ data class LibraryUiState(
     val loading: Boolean = true,
     val lang: String = "es",
     val query: String = "",
-    val bodyPartFilter: String? = null,
+    val cardioOnly: Boolean = false,
+    val muscleGroupFilter: String? = null,
     val equipmentFilter: String? = null,
     val muscleEmphasisFilter: String? = null,
-    val bodyParts: List<String> = emptyList(),
-    val equipments: List<String> = emptyList(),
+    val muscleGroups: List<String> = emptyList(),
+    val strengthEquipments: List<String> = emptyList(),
+    val cardioEquipments: List<String> = emptyList(),
     val muscleEmphasisOptions: List<String> = emptyList(),
-    val muscleEmphasisByBodyPart: Map<String, List<String>> = emptyMap(),
-    val bodyPartLabels: Map<String, String> = emptyMap(),
+    val muscleEmphasisByGroup: Map<String, List<String>> = emptyMap(),
+    val muscleGroupLabels: Map<String, String> = emptyMap(),
     val equipmentLabels: Map<String, String> = emptyMap(),
     val muscleEmphasisLabels: Map<String, String> = emptyMap(),
     val totalCount: Int = 0,
     val rows: List<ExerciseRowUi> = emptyList(),
     val error: String? = null,
 ) {
+    val visibleEquipments: List<String>
+        get() = if (cardioOnly) cardioEquipments else strengthEquipments
+
     val visibleMuscleEmphasisOptions: List<String>
-        get() = bodyPartFilter?.let { muscleEmphasisByBodyPart[it].orEmpty() } ?: muscleEmphasisOptions
+        get() = if (cardioOnly) {
+            emptyList()
+        } else {
+            muscleGroupFilter?.let { muscleEmphasisByGroup[it].orEmpty() } ?: muscleEmphasisOptions
+        }
 }
 
 @HiltViewModel
@@ -113,7 +125,8 @@ class LibraryViewModel @Inject constructor(
                                 val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
                                 val searchText = display + " " +
                                     ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal)
-                                val primaryMuscleId = musclesByExercise[row.exercise.id].orEmpty()
+                                val muscles = musclesByExercise[row.exercise.id].orEmpty()
+                                val primaryMuscleId = muscles
                                     .filter { it.role == ExerciseRole.PRIMARY }
                                     .minByOrNull { it.muscleId }?.muscleId
                                 ExerciseRowUi(
@@ -124,36 +137,49 @@ class LibraryViewModel @Inject constructor(
                                         ?: taxonomy.targetLabel(row.exercise.target, lang),
                                     searchText = searchText,
                                     normalizedSearchText = TextNormalizer.normalize(searchText),
-                                    emphasizedMuscleIds = emphasizedMuscleIds(
-                                        row.exercise,
-                                        musclesByExercise[row.exercise.id].orEmpty(),
-                                    ),
+                                    muscleGroupIds = muscles.mapNotNull { muscleSectionByMuscle[it.muscleId] }.toSet(),
+                                    emphasizedMuscleIds = if (row.exercise.isCardio) {
+                                        emptySet()
+                                    } else {
+                                        emphasizedMuscleIds(row.exercise, muscles)
+                                    },
                                 )
                             }
                         }
                     }.awaitAll().flatten()
                 }
                 allRows = rows
-                val emphasisOptions = rows.flatMap { it.emphasizedMuscleIds }.distinct()
-                    .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
-                val bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted()
-                val equipments = data.map { it.exercise.equipment }.distinct().sorted()
-                val rowsByBodyPart = rows.groupBy { it.row.exercise.bodyPart }
-                val emphasisByBodyPart = bodyParts.associateWith { part ->
-                    rowsByBodyPart[part].orEmpty()
+                val muscleGroups = muscleListSections.map { it.id }
+                val groupOrder = muscleGroups.withIndex().associate { it.value to it.index }
+                val strengthRows = rows.filterNot { it.row.exercise.isCardio }
+                val emphasisOptions = strengthRows.flatMap { it.emphasizedMuscleIds }.distinct()
+                    .sortedWith(
+                        compareBy(
+                            { groupOrder[muscleSectionByMuscle[it]] ?: Int.MAX_VALUE },
+                            { taxonomy.muscleLabel(it, normalizedLang) },
+                        ),
+                    )
+                val strengthEquipments = strengthRows.map { it.row.exercise.equipment }.distinct().sorted()
+                val cardioEquipments = rows.filter { it.row.exercise.isCardio }
+                    .map { it.row.exercise.equipment }.distinct().sorted()
+                val equipments = (strengthEquipments + cardioEquipments).distinct().sorted()
+                val emphasisByGroup = muscleGroups.associateWith { groupId ->
+                    strengthRows
                         .flatMap { it.emphasizedMuscleIds }
+                        .filter { muscleSectionByMuscle[it] == groupId }
                         .distinct()
                         .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
                 }
                 val loadedState = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
-                    bodyParts = bodyParts,
-                    equipments = equipments,
+                    muscleGroups = muscleGroups,
+                    strengthEquipments = strengthEquipments,
+                    cardioEquipments = cardioEquipments,
                     muscleEmphasisOptions = emphasisOptions,
-                    muscleEmphasisByBodyPart = emphasisByBodyPart,
-                    bodyPartLabels = bodyParts.associateWith {
-                        taxonomy.categoryLabel(it, _state.value.lang)
+                    muscleEmphasisByGroup = emphasisByGroup,
+                    muscleGroupLabels = muscleGroups.associateWith {
+                        taxonomy.muscleLabel(it, _state.value.lang)
                     },
                     equipmentLabels = equipments.associateWith {
                         taxonomy.equipmentLabel(it, _state.value.lang)
@@ -206,26 +232,38 @@ class LibraryViewModel @Inject constructor(
         applyFilters()
     }
 
-    fun toggleBodyPart(bodyPart: String) {
-        val current = _state.value.bodyPartFilter
-        setBodyPartFilter(if (current == bodyPart) null else bodyPart)
-    }
-
-    fun toggleEquipment(equipment: String) {
-        val current = _state.value.equipmentFilter
-        setEquipmentFilter(if (current == equipment) null else equipment)
-    }
-
-    fun setBodyPartFilter(bodyPart: String?) {
+    fun setCardioOnly(cardioOnly: Boolean) {
         val current = _state.value
-        val visibleEmphasis = if (bodyPart == null) {
+        if (current.cardioOnly == cardioOnly) return
+        val targetEquipments = if (cardioOnly) current.cardioEquipments else current.strengthEquipments
+        val compatibleEquipment = current.equipmentFilter?.takeIf { it in targetEquipments }
+        _state.value = if (cardioOnly) {
+            current.copy(
+                cardioOnly = true,
+                muscleGroupFilter = null,
+                muscleEmphasisFilter = null,
+                equipmentFilter = compatibleEquipment,
+            )
+        } else {
+            current.copy(
+                cardioOnly = false,
+                equipmentFilter = compatibleEquipment,
+            )
+        }
+        applyFilters()
+    }
+
+    fun setMuscleGroupFilter(groupId: String?) {
+        val current = _state.value
+        if (current.cardioOnly) return
+        val visibleEmphasis = if (groupId == null) {
             current.muscleEmphasisOptions
         } else {
-            current.muscleEmphasisByBodyPart[bodyPart].orEmpty()
+            current.muscleEmphasisByGroup[groupId].orEmpty()
         }
         val compatibleEmphasis = current.muscleEmphasisFilter?.takeIf { it in visibleEmphasis }
         _state.value = current.copy(
-            bodyPartFilter = bodyPart,
+            muscleGroupFilter = groupId,
             muscleEmphasisFilter = compatibleEmphasis,
         )
         applyFilters()
@@ -237,29 +275,29 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun setMuscleEmphasisFilter(muscleId: String?) {
+        if (_state.value.cardioOnly) return
         _state.value = _state.value.copy(muscleEmphasisFilter = muscleId)
         applyFilters()
     }
 
     private fun applyFilters() {
         val current = _state.value
-        val bodyPartFilter = current.bodyPartFilter
+        val cardioOnly = current.cardioOnly
+        val groupFilter = current.muscleGroupFilter
         val equipmentFilter = current.equipmentFilter
         val emphasisFilter = current.muscleEmphasisFilter
         val query = TextNormalizer.normalize(current.query)
         val terms = if (query.isBlank()) emptyList() else query.split(' ').filter { it.isNotEmpty() }
-        val noFilters = bodyPartFilter == null && equipmentFilter == null && emphasisFilter == null
-        val filtered = when {
-            terms.isEmpty() && noFilters -> allRows
-            terms.isEmpty() -> allRows.filter { row ->
-                (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
-                    (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter) &&
-                    (emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds)
-            }
-            else -> allRows.filter { row ->
-                (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
-                    (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter) &&
-                    (emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds) &&
+        val hasFilters = groupFilter != null || equipmentFilter != null || emphasisFilter != null
+        val filtered = if (terms.isEmpty() && !hasFilters) {
+            if (cardioOnly) allRows.filter { it.row.exercise.isCardio } else allRows.filterNot { it.row.exercise.isCardio }
+        } else {
+            allRows.filter { row ->
+                val exercise = row.row.exercise
+                exercise.isCardio == cardioOnly &&
+                    (equipmentFilter == null || exercise.equipment == equipmentFilter) &&
+                    (cardioOnly || groupFilter == null || groupFilter in row.muscleGroupIds) &&
+                    (cardioOnly || emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds) &&
                     terms.all { term -> row.normalizedSearchText.contains(term) }
             }
         }

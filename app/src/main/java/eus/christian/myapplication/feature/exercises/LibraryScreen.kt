@@ -43,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.components.EmberCard
+import eus.christian.myapplication.core.designsystem.components.FilterChip
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
@@ -95,41 +96,71 @@ fun LibraryScreen(
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
         )
         Spacer(Modifier.height(8.dp))
-        val allLabel = stringResource(R.string.library_filter_all)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterDropdown(
-                label = stringResource(R.string.library_filter_body_part),
-                value = state.bodyPartFilter?.let { state.bodyPartLabels[it] ?: it } ?: allLabel,
-                options = state.bodyParts.map { it to (state.bodyPartLabels[it] ?: it) },
-                allLabel = allLabel,
-                onSelect = viewModel::setBodyPartFilter,
-                modifier = Modifier.weight(1f),
+            FilterChip(
+                selected = !state.cardioOnly,
+                onClick = { viewModel.setCardioOnly(false) },
+                label = { Text(stringResource(R.string.session_type_strength)) },
             )
-            FilterDropdown(
-                label = stringResource(R.string.library_filter_equipment),
-                value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
-                options = state.equipments.map { it to (state.equipmentLabels[it] ?: it) },
-                allLabel = allLabel,
-                onSelect = viewModel::setEquipmentFilter,
-                modifier = Modifier.weight(1f),
+            FilterChip(
+                selected = state.cardioOnly,
+                onClick = { viewModel.setCardioOnly(true) },
+                label = { Text(stringResource(R.string.session_type_cardio)) },
             )
         }
         Spacer(Modifier.height(8.dp))
-        FilterDropdown(
-            label = stringResource(R.string.library_filter_muscle_emphasis),
-            value = state.muscleEmphasisFilter?.let {
-                state.muscleEmphasisLabels[it] ?: it
-            } ?: allLabel,
-            options = state.visibleMuscleEmphasisOptions.map {
-                it to (state.muscleEmphasisLabels[it] ?: it)
-            },
-            allLabel = allLabel,
-            onSelect = viewModel::setMuscleEmphasisFilter,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val allLabel = stringResource(R.string.library_filter_all)
+        if (!state.cardioOnly) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterDropdown(
+                    label = stringResource(R.string.library_filter_body_part),
+                    value = state.muscleGroupFilter?.let { state.muscleGroupLabels[it] ?: it } ?: allLabel,
+                    options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
+                    allLabel = allLabel,
+                    onSelect = viewModel::setMuscleGroupFilter,
+                    modifier = Modifier.weight(1f),
+                )
+                FilterDropdown(
+                    label = stringResource(R.string.library_filter_equipment),
+                    value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
+                    options = state.visibleEquipments.map { it to (state.equipmentLabels[it] ?: it) },
+                    allLabel = allLabel,
+                    onSelect = viewModel::setEquipmentFilter,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            val emphasisOptions = state.visibleMuscleEmphasisOptions
+            if (emphasisOptions.isNotEmpty() || state.muscleGroupFilter == null) {
+                Spacer(Modifier.height(8.dp))
+                FilterDropdown(
+                    label = stringResource(R.string.library_filter_muscle_emphasis),
+                    value = state.muscleEmphasisFilter?.let {
+                        state.muscleEmphasisLabels[it] ?: it
+                    } ?: allLabel,
+                    options = emphasisOptions.map {
+                        it to (state.muscleEmphasisLabels[it] ?: it)
+                    },
+                    allLabel = allLabel,
+                    onSelect = viewModel::setMuscleEmphasisFilter,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            FilterDropdown(
+                label = stringResource(R.string.library_filter_equipment),
+                value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
+                options = state.visibleEquipments.map { it to (state.equipmentLabels[it] ?: it) },
+                allLabel = allLabel,
+                onSelect = viewModel::setEquipmentFilter,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(8.dp))
 
         when {
