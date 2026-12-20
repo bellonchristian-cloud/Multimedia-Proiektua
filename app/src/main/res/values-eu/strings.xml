@@ -65,6 +65,16 @@
     <string name="library_steps_label">Urratsak</string>
     <string name="library_instructions_label">Argibideak</string>
     <string name="exercise_muscle_dominant">Nagusia</string>
+    <string name="exercise_role_primary">Nagusia</string>
+    <string name="exercise_evolution_reps_unit">errep.</string>
+    <string name="exercise_evolution_metric_weight">Pisu handiena</string>
+    <string name="exercise_evolution_metric_e1rm">1RM estimatua</string>
+    <string name="exercise_evolution_metric_volume">Bolumena</string>
+    <string name="exercise_evolution_metric_reps">Errepikapen maximoak</string>
+    <string name="exercise_evolution_history">Historiala</string>
+    <string name="exercise_role_secondary">Bigarren mailakoa</string>
+    <string name="exercise_role_stabilizer">Egonkortzailea</string>
+    <string name="strength_evolution_empty">Oraindik ez dago ariketa honetan erregistratutako serierik.</string>
 
     <string name="settings_search_hint">Bilatu ezarpenak…</string>
     <string name="settings_search_empty">Ez dago bilaketarekin bat datorren ezarpenik.</string>
@@ -576,7 +586,7 @@
     <string name="pr_result">1RM estimatua: %1$s kg</string>
     <string name="pr_result_invalid">Sartu pisua eta errepikapenak (1–12)</string>
     <string name="strength_title">Indar-maila</string>
-    <string name="strength_evolution_title">Ariketako indarraren bilakaera</string>
+    <string name="strength_evolution_title">Indarraren bilakaera</string>
     <string name="strength_evo_date">Data</string>
     <string name="strength_evo_set">Serie onena</string>
     <string name="strength_evo_e1rm">e1RM</string>

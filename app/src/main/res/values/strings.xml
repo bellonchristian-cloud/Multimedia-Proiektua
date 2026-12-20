@@ -65,6 +65,16 @@
     <string name="library_steps_label">Pasos</string>
     <string name="library_instructions_label">Instrucciones</string>
     <string name="exercise_muscle_dominant">Dominante</string>
+    <string name="exercise_role_primary">Principal</string>
+    <string name="exercise_evolution_reps_unit">reps</string>
+    <string name="exercise_evolution_metric_weight">Peso máximo</string>
+    <string name="exercise_evolution_metric_e1rm">1RM estimado</string>
+    <string name="exercise_evolution_metric_volume">Volumen</string>
+    <string name="exercise_evolution_metric_reps">Reps máximas</string>
+    <string name="exercise_evolution_history">Historial</string>
+    <string name="exercise_role_secondary">Secundario</string>
+    <string name="exercise_role_stabilizer">Estabilizador</string>
+    <string name="strength_evolution_empty">Aún no hay series registradas para este ejercicio.</string>
 
     <string name="settings_search_hint">Buscar ajustes…</string>
     <string name="settings_search_empty">No hay ajustes que coincidan con la búsqueda.</string>
@@ -576,7 +586,7 @@
     <string name="pr_result">1RM estimado: %1$s kg</string>
     <string name="pr_result_invalid">Introduce peso y repeticiones (1–12)</string>
     <string name="strength_title">Nivel de fuerza</string>
-    <string name="strength_evolution_title">Evolución de fuerza por ejercicio</string>
+    <string name="strength_evolution_title">Evolución de fuerza</string>
     <string name="strength_evo_date">Fecha</string>
     <string name="strength_evo_set">Mejor serie</string>
     <string name="strength_evo_e1rm">e1RM</string>

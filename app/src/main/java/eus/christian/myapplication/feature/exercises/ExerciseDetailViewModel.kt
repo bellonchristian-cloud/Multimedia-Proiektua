@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eus.christian.myapplication.core.database.dao.ExerciseDao
+import eus.christian.myapplication.core.database.dao.ProfileDao
+import eus.christian.myapplication.core.database.dao.WorkoutDao
 import eus.christian.myapplication.core.database.entity.ExerciseEntity
 import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity
@@ -12,6 +14,9 @@ import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.engine.StrengthEvolutionEngine
+import eus.christian.myapplication.domain.engine.StrengthEvolutionInput
+import eus.christian.myapplication.domain.engine.StrengthEvolutionPoint
 import eus.christian.myapplication.domain.model.ExerciseRole
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -19,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 data class ExerciseMusclePartUi(
@@ -47,11 +53,14 @@ data class ExerciseDetailUiState(
     val targetLabels: Map<String, String> = emptyMap(),
     val defaultRestSec: Int = 120,
     val restOverrideSec: Int? = null,
+    val strengthEvolution: List<StrengthEvolutionPoint> = emptyList(),
 )
 
 @HiltViewModel
 class ExerciseDetailViewModel @Inject constructor(
     private val exerciseDao: ExerciseDao,
+    private val workoutDao: WorkoutDao,
+    private val profileDao: ProfileDao,
     private val taxonomy: Taxonomy,
     private val preferences: AppPreferences,
     savedStateHandle: SavedStateHandle,
@@ -130,6 +139,22 @@ class ExerciseDetailViewModel @Inject constructor(
             val muscleLabels = langs.associateWith { lang ->
                 labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
             }
+            val bodyWeightKg = runCatching { profileDao.observeLatestWeight().first()?.weightKg }.getOrNull()
+            val strengthEvolution = StrengthEvolutionEngine.points(
+                rows = workoutDao.getStrengthEvolutionRows(exerciseId).map { row ->
+                    StrengthEvolutionInput(
+                        sessionId = row.sessionId,
+                        localDate = row.localDate,
+                        weightKg = row.weightKg,
+                        reps = row.reps,
+                        repsRight = row.repsRight,
+                        rir = row.rir,
+                        isPerSide = row.isPerSide,
+                        equipment = row.equipment,
+                    )
+                },
+                bodyWeightKg = bodyWeightKg,
+            )
             val primaryIds = muscles.filter { it.role == ExerciseRole.PRIMARY }.map { it.muscleId }
             val targetLabels = langs.associateWith { lang ->
                 if (primaryIds.isNotEmpty()) {
@@ -149,6 +174,7 @@ class ExerciseDetailViewModel @Inject constructor(
                 equipmentLabels = langs.associateWith { taxonomy.equipmentLabel(exercise.equipment, it) },
                 muscleLabels = muscleLabels,
                 targetLabels = targetLabels,
+                strengthEvolution = strengthEvolution,
             )
         }
     }

@@ -442,85 +442,6 @@ fun ProgressDashboard(
         }
         Spacer(Modifier.height(10.dp))
 
-        if (state.strengthEvolution.isNotEmpty()) {
-            ProgressSectionHeader(
-                title = stringResource(R.string.strength_evolution_title),
-                expanded = "strength_evolution" in expandedSections,
-                onToggle = { toggleSection("strength_evolution") },
-            )
-            if ("strength_evolution" in expandedSections) {
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.strengthEvolution.forEach { exercise ->
-                        EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
-                            Column {
-                                Text(
-                                    text = exercise.exerciseName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.strength_evo_date),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textTertiary,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.strength_evo_set),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textTertiary,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.strength_evo_e1rm),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textTertiary,
-                                    )
-                                }
-                                exercise.points.forEach { point ->
-                                    val dateText = point.localDate.format(
-                                        DateTimeFormatter.ofPattern("d MMM yy", locale),
-                                    )
-                                    val setText = "${formatEvolutionWeight(point.weightKg)} kg × ${point.reps}"
-                                    val e1rmText = "${point.e1rmKg.roundToInt()} kg" +
-                                        (point.deltaKg?.let { delta ->
-                                            val sign = if (delta >= 0) "+" else ""
-                                            " ($sign${delta.roundToInt()})"
-                                        } ?: "")
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 2.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = dateText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.textSecondary,
-                                        )
-                                        Text(
-                                            text = setText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.textSecondary,
-                                        )
-                                        Text(
-                                            text = e1rmText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.accent,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
         ProgressSectionHeader(
             title = stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}",
             expanded = "achievements" in expandedSections,
@@ -1533,13 +1454,6 @@ private fun StrengthProfileDialog(
 }
 
 private fun formatSetCount(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
-
-private fun formatEvolutionWeight(value: Double): String =
-    if (kotlin.math.abs(value - value.roundToInt()) < 0.05) {
-        value.roundToInt().toString()
-    } else {
-        String.format(Locale.getDefault(), "%.1f", value)
-    }
 
 private fun prTypeLabel(type: PrType): Int = when (type) {
     PrType.MAX_WEIGHT -> R.string.pr_type_weight

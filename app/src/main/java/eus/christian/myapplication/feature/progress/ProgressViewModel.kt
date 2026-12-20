@@ -36,7 +36,6 @@ import eus.christian.myapplication.domain.engine.LiftPattern
 import eus.christian.myapplication.domain.engine.OccurrenceInput
 import eus.christian.myapplication.domain.engine.PeriodConsistency
 import eus.christian.myapplication.domain.engine.PredictionConfidence
-import eus.christian.myapplication.domain.engine.PrCalculator
 import eus.christian.myapplication.domain.engine.ProgressionConfig
 import eus.christian.myapplication.domain.engine.RepPredictionEngine
 import eus.christian.myapplication.domain.engine.StrengthLevel
@@ -108,20 +107,6 @@ data class MuscleVolumeUi(
     val muscleId: String,
     val volumeKg: Double,
 )
-data class StrengthEvolutionPointUi(
-    val localDate: LocalDate,
-    val weightKg: Double,
-    val reps: Int,
-    val e1rmKg: Double,
-    val deltaKg: Double?,
-)
-
-data class ExerciseStrengthEvolutionUi(
-    val exerciseId: String,
-    val exerciseName: String,
-    val points: List<StrengthEvolutionPointUi>,
-)
-
 data class EffectiveSetUi(
     val muscleId: String,
     val totalSets: Double,
@@ -165,7 +150,6 @@ data class ProgressUiState(
     val cycleState: CycleState? = null,
     val muscleVolumes: List<MuscleVolumeUi> = emptyList(),
     val effectiveSets: List<EffectiveSetUi> = emptyList(),
-    val strengthEvolution: List<ExerciseStrengthEvolutionUi> = emptyList(),
     val historyDay: DayHistoryDetail? = null,
     val historyDayLoading: Boolean = false,
     val historyDayCanRepeat: Boolean = false,
@@ -416,62 +400,6 @@ class ProgressViewModel @Inject constructor(
                 .take(12)
                 .map { MuscleVolumeUi(it.key, it.value) }
 
-            val strengthEvolution = run {
-                val rows = workoutDao.getStrengthEvolutionRows()
-                rows.groupBy { it.exerciseId }.mapNotNull { (exerciseId, exerciseRows) ->
-                    val sessions = exerciseRows.groupBy { it.sessionId }.mapNotNull { (_, sets) ->
-                        var bestWeight = 0.0
-                        var bestReps = 0
-                        var bestE1rm = 0.0
-                        sets.forEach { row ->
-                            val reps = row.reps ?: return@forEach
-                            if (reps <= 0) return@forEach
-                            val isBodyWeight = BodyWeightLoad.isBodyWeightExercise(row.equipment)
-                            val weight = BodyWeightLoad.effectiveWeightKg(
-                                enteredWeightKg = row.weightKg,
-                                bodyWeightKg = bodyWeight,
-                                isBodyWeight = isBodyWeight,
-                            )
-                            if (weight <= 0.0) return@forEach
-                            val strengthReps = if (row.isPerSide) {
-                                maxOf(reps, row.repsRight ?: reps)
-                            } else {
-                                reps
-                            }
-                            val e1rm = PrCalculator.estimatedOneRepMax(weight, strengthReps, row.rir)
-                                ?: weight
-                            if (e1rm > bestE1rm || (e1rm == bestE1rm && weight > bestWeight)) {
-                                bestE1rm = e1rm
-                                bestWeight = weight
-                                bestReps = strengthReps
-                            }
-                        }
-                        if (bestE1rm <= 0.0) return@mapNotNull null
-                        Triple(sets.first().localDate, bestWeight, bestReps) to bestE1rm
-                    }.sortedWith(compareBy({ it.first.first }, { it.second }))
-                    if (sessions.isEmpty()) return@mapNotNull null
-                    var previousBest: Double? = null
-                    val points = sessions.takeLast(12).map { (meta, e1rm) ->
-                        val (date, weight, reps) = meta
-                        val previous = previousBest
-                        val delta = previous?.let { e1rm - it }
-                        if (previous == null || e1rm > previous) previousBest = e1rm
-                        StrengthEvolutionPointUi(
-                            localDate = date,
-                            weightKg = weight,
-                            reps = reps,
-                            e1rmKg = e1rm,
-                            deltaKg = delta,
-                        )
-                    }
-                    ExerciseStrengthEvolutionUi(
-                        exerciseId = exerciseId,
-                        exerciseName = exerciseName(exerciseId),
-                        points = points,
-                    )
-                }.sortedByDescending { it.points.lastOrNull()?.localDate }.take(20)
-            }
-
             val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
             val weekSetRows = workoutDao.getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
             val weekSharesByExercise = weekSetRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
@@ -536,7 +464,6 @@ class ProgressViewModel @Inject constructor(
                     cycleState = cycleState,
                     muscleVolumes = muscleVolumes,
                     effectiveSets = effectiveSets,
-                    strengthEvolution = strengthEvolution,
                 )
             }
             }

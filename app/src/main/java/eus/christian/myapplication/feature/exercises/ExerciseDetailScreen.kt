@@ -1,18 +1,25 @@
 package eus.christian.myapplication.feature.exercises
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,11 +37,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,17 +55,22 @@ import coil3.compose.AsyncImage
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.designsystem.components.EmberCard
+import eus.christian.myapplication.core.designsystem.components.FilterChip
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.domain.engine.StrengthEvolutionPoint
 import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
 
 @Composable
@@ -64,6 +82,7 @@ fun ExerciseDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val lang = contentLanguage(configuration.locales[0].language)
+    val locale = Locale.forLanguageTag(lang)
 
     if (state.loading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -242,6 +261,8 @@ fun ExerciseDetailScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
+        ExerciseEvolutionCard(points = state.strengthEvolution, locale = locale)
+        Spacer(Modifier.height(14.dp))
         Text(
             text = exercise.attribution,
             style = MaterialTheme.typography.bodySmall,
@@ -297,6 +318,12 @@ private fun MuscleGroupSection(
                 color = colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
+            Text(
+                text = stringResource(roleLabelRes(group.role)),
+                style = MaterialTheme.typography.labelSmall,
+                color = groupColor,
+                modifier = Modifier.padding(end = 6.dp),
+            )
             Icon(
                 imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
@@ -320,12 +347,18 @@ private fun MuscleGroupSection(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = partLabels[part.muscleId] ?: part.muscleId,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (part.relativePercent >= 100) colors.textPrimary else colors.textSecondary,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = partLabels[part.muscleId] ?: part.muscleId,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (part.relativePercent >= 100) colors.textPrimary else colors.textSecondary,
+                            )
+                            Text(
+                                text = stringResource(roleLabelRes(part.role)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = partColor,
+                            )
+                        }
                         Text(
                             text = "$partSymbol ${part.relativePercent}%",
                             style = MaterialTheme.typography.labelSmall,
@@ -337,3 +370,324 @@ private fun MuscleGroupSection(
         }
     }
 }
+
+private enum class StrengthEvolutionMetric(val labelRes: Int) {
+    WEIGHT(R.string.exercise_evolution_metric_weight),
+    E1RM(R.string.exercise_evolution_metric_e1rm),
+    VOLUME(R.string.exercise_evolution_metric_volume),
+    REPS(R.string.exercise_evolution_metric_reps),
+}
+
+private fun StrengthEvolutionMetric.value(point: StrengthEvolutionPoint): Double = when (this) {
+    StrengthEvolutionMetric.WEIGHT -> point.bestWeightKg
+    StrengthEvolutionMetric.E1RM -> point.e1rmKg
+    StrengthEvolutionMetric.VOLUME -> point.volumeKg
+    StrengthEvolutionMetric.REPS -> point.bestReps.toDouble()
+}
+
+private fun StrengthEvolutionMetric.format(value: Double): String = when (this) {
+    StrengthEvolutionMetric.REPS -> value.roundToInt().toString()
+    else -> "${formatEvolutionWeight(value)} kg"
+}
+
+@Composable
+private fun StrengthEvolutionMetric.color(): Color {
+    val colors = LocalExtendedColors.current
+    return when (this) {
+        StrengthEvolutionMetric.WEIGHT -> colors.accent
+        StrengthEvolutionMetric.E1RM -> colors.sage
+        StrengthEvolutionMetric.VOLUME -> colors.info
+        StrengthEvolutionMetric.REPS -> colors.warn
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExerciseEvolutionCard(
+    points: List<StrengthEvolutionPoint>,
+    locale: Locale,
+) {
+    val colors = LocalExtendedColors.current
+    var selectedMetric by remember { mutableStateOf(StrengthEvolutionMetric.WEIGHT) }
+    EmberCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            SectionLabel(stringResource(R.string.strength_evolution_title))
+            Spacer(Modifier.height(8.dp))
+            if (points.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.strength_evolution_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StrengthEvolutionMetric.entries.forEach { metric ->
+                        val metricColor = metric.color()
+                        FilterChip(
+                            selected = selectedMetric == metric,
+                            onClick = { selectedMetric = metric },
+                            label = { Text(stringResource(metric.labelRes)) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(metricColor),
+                                )
+                            },
+                        )
+                    }
+                }
+                val values = points.map { selectedMetric.value(it) }
+                val metricColor = selectedMetric.color()
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    val latestText = if (selectedMetric == StrengthEvolutionMetric.REPS) {
+                        "${values.last().roundToInt()} ${stringResource(R.string.exercise_evolution_reps_unit)}"
+                    } else {
+                        selectedMetric.format(values.last())
+                    }
+                    Text(
+                        text = latestText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = metricColor,
+                    )
+                    Text(
+                        text = points.last().localDate.format(
+                            DateTimeFormatter.ofPattern("d MMM yyyy", locale),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                StrengthEvolutionChart(
+                    values = values,
+                    dates = points.map { it.localDate },
+                    color = metricColor,
+                    locale = locale,
+                )
+                Spacer(Modifier.height(14.dp))
+                SectionLabel(stringResource(R.string.exercise_evolution_history))
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.strength_evo_date),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                        modifier = Modifier.weight(1.05f),
+                    )
+                    Text(
+                        text = stringResource(R.string.strength_evo_set),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                        modifier = Modifier.weight(1.5f),
+                    )
+                    Text(
+                        text = stringResource(R.string.strength_evo_e1rm),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1.15f),
+                    )
+                }
+                points.asReversed().forEach { point ->
+                    StrengthEvolutionRow(point = point, locale = locale)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrengthEvolutionChart(
+    values: List<Double>,
+    dates: List<java.time.LocalDate>,
+    color: Color,
+    locale: Locale,
+) {
+    val colors = LocalExtendedColors.current
+    val minValue = values.minOrNull() ?: 0.0
+    val maxValue = values.maxOrNull() ?: 0.0
+    val valueRange = maxValue - minValue
+    val padding = if (valueRange > 0.0) valueRange * 0.15 else maxOf(maxValue * 0.1, 1.0)
+    val low = maxOf(0.0, minValue - padding)
+    val high = maxValue + padding
+    val span = (high - low).takeIf { it > 0.0 } ?: 1.0
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(46.dp)
+                .fillMaxHeight()
+                .padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(
+                text = formatEvolutionWeight(high),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
+            Text(
+                text = formatEvolutionWeight((high + low) / 2.0),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
+            Text(
+                text = formatEvolutionWeight(low),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(vertical = 4.dp),
+        ) {
+            val left = 4.dp.toPx()
+            val right = size.width - 4.dp.toPx()
+            val top = 0f
+            val bottom = size.height
+            val chartWidth = right - left
+            val chartHeight = bottom - top
+            listOf(0f, 0.5f, 1f).forEach { fraction ->
+                val y = top + chartHeight * fraction
+                drawLine(
+                    color = colors.border.copy(alpha = 0.55f),
+                    start = Offset(left, y),
+                    end = Offset(right, y),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+            if (values.size == 1) {
+                val y = bottom - (((values[0] - low) / span) * chartHeight).toFloat()
+                drawCircle(color = color, radius = 5.dp.toPx(), center = Offset(left + chartWidth / 2f, y))
+                return@Canvas
+            }
+            val xs = values.indices.map { index ->
+                left + chartWidth * index / (values.size - 1)
+            }
+            val ys = values.map { value ->
+                bottom - (((value - low) / span) * chartHeight).toFloat()
+            }
+            val linePath = Path()
+            xs.zip(ys).forEachIndexed { index, (x, y) ->
+                if (index == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
+            }
+            val areaPath = Path().apply {
+                moveTo(xs.first(), bottom)
+                xs.zip(ys).forEach { (x, y) -> lineTo(x, y) }
+                lineTo(xs.last(), bottom)
+                close()
+            }
+            drawPath(path = areaPath, color = color.copy(alpha = 0.12f))
+            drawPath(
+                path = linePath,
+                color = color,
+                style = Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+            xs.zip(ys).forEachIndexed { index, (x, y) ->
+                drawCircle(color = colors.bgRaised, radius = 4.5.dp.toPx(), center = Offset(x, y))
+                drawCircle(
+                    color = color,
+                    radius = if (index == values.lastIndex) 4.5.dp.toPx() else 3.5.dp.toPx(),
+                    center = Offset(x, y),
+                )
+            }
+        }
+    }
+    val labelIndices = if (dates.size <= 3) {
+        dates.indices.toList()
+    } else {
+        listOf(0, dates.size / 2, dates.lastIndex).distinct()
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 54.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        labelIndices.forEach { index ->
+            Text(
+                text = dates[index].format(DateTimeFormatter.ofPattern("d MMM", locale)),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StrengthEvolutionRow(
+    point: StrengthEvolutionPoint,
+    locale: Locale,
+) {
+    val colors = LocalExtendedColors.current
+    val dateText = point.localDate.format(DateTimeFormatter.ofPattern("d MMM yy", locale))
+    val setText = "${formatEvolutionWeight(point.weightKg)} kg × ${point.reps}"
+    val e1rmText = "${point.e1rmKg.roundToInt()} kg" +
+        (point.deltaKg?.let { delta ->
+            val sign = if (delta >= 0) "+" else ""
+            " ($sign${delta.roundToInt()})"
+        } ?: "")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = dateText,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            modifier = Modifier.weight(1.05f),
+        )
+        Text(
+            text = setText,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            modifier = Modifier.weight(1.5f),
+        )
+        Text(
+            text = e1rmText,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.accent,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.15f),
+        )
+    }
+}
+
+private fun roleLabelRes(role: ExerciseRole): Int = when (role) {
+    ExerciseRole.PRIMARY -> R.string.exercise_role_primary
+    ExerciseRole.SECONDARY -> R.string.exercise_role_secondary
+    ExerciseRole.STABILIZER -> R.string.exercise_role_stabilizer
+}
+
+private fun formatEvolutionWeight(value: Double): String =
+    if (kotlin.math.abs(value - value.roundToInt()) < 0.05) {
+        value.roundToInt().toString()
+    } else {
+        String.format(Locale.getDefault(), "%.1f", value)
+    }

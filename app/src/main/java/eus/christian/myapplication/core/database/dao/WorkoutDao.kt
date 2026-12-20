@@ -294,11 +294,11 @@ interface WorkoutDao {
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
         LEFT JOIN exercises e ON e.id = se.exerciseId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
-          AND l.reps > 0
+          AND l.reps > 0 AND se.exerciseId = :exerciseId
         ORDER BY ws.localDate ASC, ws.startedAt ASC, l.completedAt ASC
         """,
     )
-    suspend fun getStrengthEvolutionRows(): List<StrengthEvolutionRow>
+    suspend fun getStrengthEvolutionRows(exerciseId: String): List<StrengthEvolutionRow>
 
     @Query(
         """
