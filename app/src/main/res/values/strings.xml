@@ -76,7 +76,7 @@
     <string name="settings_theme_amoled">AMOLED (negro puro)</string>
     <string name="settings_feedback">Sonido y vibración</string>
     <string name="settings_sound">Sonidos de pulsación</string>
-    <string name="settings_sound_subtitle">Sonido al pulsar botones y controles, y al terminar un descanso</string>
+    <string name="settings_sound_subtitle">Sonido propio al pulsar, seleccionar, iniciar o completar, y al terminar un descanso</string>
     <string name="settings_haptics">Vibración al pulsar</string>
     <string name="settings_haptics_subtitle">Respuesta háptica en botones y controles, y al terminar un descanso</string>
     <string name="settings_timers">Temporizadores</string>

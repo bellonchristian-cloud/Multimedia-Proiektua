@@ -21,6 +21,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import eus.christian.myapplication.app.MainViewModel
 import eus.christian.myapplication.app.navigation.AppNavHost
 import eus.christian.myapplication.core.designsystem.feedback.LocalHapticFeedbackEnabled
+import eus.christian.myapplication.core.designsystem.feedback.AppSoundPlayer
 import eus.christian.myapplication.core.designsystem.feedback.LocalSoundFeedbackEnabled
 import eus.christian.myapplication.core.designsystem.theme.AppTheme
 import eus.christian.myapplication.core.util.appLocaleList
@@ -52,6 +53,10 @@ class MainActivity : AppCompatActivity() {
             val language by viewModel.language.collectAsStateWithLifecycle()
             val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
             val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+
+            LaunchedEffect(soundEnabled) {
+                if (soundEnabled) AppSoundPlayer.preload(applicationContext)
+            }
 
             LaunchedEffect(language) {
                 val target = appLocaleList(language)

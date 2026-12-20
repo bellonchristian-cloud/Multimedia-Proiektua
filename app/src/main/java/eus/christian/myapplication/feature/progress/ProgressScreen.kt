@@ -73,6 +73,7 @@ import eus.christian.myapplication.core.designsystem.components.SelectableSettin
 import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.domain.engine.AchievementEngine
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.model.CyclePhase
@@ -247,6 +248,13 @@ fun ProgressDashboard(
                 modifier = Modifier.weight(1f),
             )
         }
+        Spacer(Modifier.height(8.dp))
+        PillButton(
+            text = stringResource(R.string.plans_title),
+            onClick = onOpenPlans,
+            leadingIcon = Icons.Outlined.Assignment,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Spacer(Modifier.height(14.dp))
         if (state.muscleVolumes.isNotEmpty()) {
@@ -578,13 +586,6 @@ fun ProgressDashboard(
             }
         }
         }
-        Spacer(Modifier.height(10.dp))
-        PillButton(
-            text = stringResource(R.string.plans_title),
-            onClick = onOpenPlans,
-            leadingIcon = Icons.Outlined.Assignment,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(24.dp))
     }
 
@@ -813,7 +814,7 @@ fun ConsistencyCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
-                        .feedbackClick { showMonthYearPicker = true }
+                        .feedbackClick(sound = UiSound.SELECTION) { showMonthYearPicker = true }
                         .padding(vertical = 4.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1015,7 +1016,7 @@ private fun MonthYearPickerDialog(
                                         },
                                         shape = RoundedCornerShape(12.dp),
                                     )
-                                    .feedbackClick(enabled = !isFuture) { onSelect(target) }
+                                    .feedbackClick(enabled = !isFuture, sound = UiSound.SELECTION) { onSelect(target) }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1098,7 +1099,7 @@ private fun SessionsListSheet(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(colors.bgRaised2)
-                                .feedbackClick { onOpenDay(session.localDate) }
+                                .feedbackClick(sound = UiSound.SELECTION) { onOpenDay(session.localDate) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1277,7 +1278,7 @@ private fun CalendarDayCell(
         modifier = modifier
             .height(40.dp)
             .alpha(if (isFuture) 0.45f else 1f)
-            .feedbackClick(enabled = !isFuture) { onClick(date) },
+            .feedbackClick(enabled = !isFuture, sound = UiSound.SELECTION) { onClick(date) },
         contentAlignment = Alignment.Center,
     ) {
         Box(

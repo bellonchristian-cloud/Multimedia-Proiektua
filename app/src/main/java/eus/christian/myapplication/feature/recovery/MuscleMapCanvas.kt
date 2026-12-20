@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.R
+import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.media.MuscleBodyAsset
 import eus.christian.myapplication.domain.engine.RecoveryEngine
@@ -682,6 +684,8 @@ fun MuscleMapCanvas(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalExtendedColors.current
+    val feedback = rememberFeedback()
+    val currentFeedback by rememberUpdatedState(feedback)
     val mapDescription = stringResource(R.string.recovery_map_description)
     val builtMap = remember(asset) {
         val key = assetCacheKey(asset)
@@ -758,11 +762,13 @@ fun MuscleMapCanvas(
                         lastTapPreSelected = null
                         val groupId = RecoveryEngine.groupIdFor(hit.slug)
                         val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
+                        currentFeedback(UiSound.SELECTION)
                         currentOnMuscleClick(target)
                     } else {
                         lastTapSlug = hit.slug
                         lastTapDownTime = down.uptimeMillis
                         lastTapPreSelected = currentSelectedId
+                        currentFeedback(UiSound.SELECTION)
                         currentOnMuscleClick(hit.slug)
                     }
                 }

@@ -86,6 +86,8 @@ import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import eus.christian.myapplication.core.designsystem.components.ToggleSettingRow
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
+import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.feature.common.ConfirmDialog
@@ -132,6 +134,7 @@ fun WorkoutScreen(
     viewModel: WorkoutViewModel = hiltViewModel(),
 ) {
     val colors = LocalExtendedColors.current
+    val feedback = rememberFeedback()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val lang = contentLanguage(configuration.locales[0].language)
@@ -568,6 +571,7 @@ fun WorkoutScreen(
                                 onComplete = {
                                     val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
                                     if (setData.log?.completed == true) {
+                                        feedback(UiSound.CLICK)
                                         viewModel.uncompleteSet(
                                             setId = setData.set.id,
                                             weightKg = draft.weightKg,
@@ -577,6 +581,7 @@ fun WorkoutScreen(
                                             repsRight = draft.repsRight,
                                         )
                                     } else {
+                                        feedback(UiSound.COMPLETE)
                                         viewModel.completeSet(
                                             setId = setData.set.id,
                                             weightKg = draft.weightKg,
@@ -604,7 +609,10 @@ fun WorkoutScreen(
                                         modifier = Modifier.padding(start = 4.dp),
                                     )
                                     IconButton(
-                                        onClick = viewModel::startRestNow,
+                                        onClick = {
+                                            feedback(UiSound.START)
+                                            viewModel.startRestNow()
+                                        },
                                         enabled = !state.restRunning,
                                         modifier = Modifier.size(34.dp),
                                     ) {
@@ -616,7 +624,10 @@ fun WorkoutScreen(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { showExerciseTimerDialog = true },
+                                        onClick = {
+                                            feedback(UiSound.SELECTION)
+                                            showExerciseTimerDialog = true
+                                        },
                                         modifier = Modifier.size(34.dp),
                                     ) {
                                         Icon(
@@ -674,6 +685,7 @@ fun WorkoutScreen(
                         onClick = {
                             val setToComplete = activeSet
                             if (setToComplete != null) {
+                                feedback(UiSound.COMPLETE)
                                 val draft = drafts[setToComplete.set.id] ?: defaultWorkoutDraft(setToComplete)
                                 viewModel.completeSet(
                                     setId = setToComplete.set.id,

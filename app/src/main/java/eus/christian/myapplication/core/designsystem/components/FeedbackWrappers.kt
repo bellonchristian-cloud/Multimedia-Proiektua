@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 
 @Composable
 fun TextButton(
@@ -58,7 +59,7 @@ fun FilterChip(
     Material3FilterChip(
         selected = selected,
         onClick = {
-            if (enabled) feedback()
+            if (enabled) feedback(UiSound.SELECTION)
             onClick()
         },
         label = label,

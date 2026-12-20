@@ -76,7 +76,7 @@
     <string name="settings_theme_amoled">AMOLED (beltz purua)</string>
     <string name="settings_feedback">Soinua eta dardara</string>
     <string name="settings_sound">Sakatze-soinuak</string>
-    <string name="settings_sound_subtitle">Soinua botoiak eta kontrolak sakatzean, eta atsedena amaitzean</string>
+    <string name="settings_sound_subtitle">Barne-soinua sakatzean, hautatzean, hastean edo osatzean, eta atsedena amaitzean</string>
     <string name="settings_haptics">Sakatzean dardara</string>
     <string name="settings_haptics_subtitle">Erantzun haptikoa botoietan eta kontrolak sakatzean, eta atsedena amaitzean</string>
     <string name="settings_timers">Tenporizadoreak</string>

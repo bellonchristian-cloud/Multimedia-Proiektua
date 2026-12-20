@@ -32,6 +32,7 @@ import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 
 private data class NavItem(
     val route: String,
@@ -78,7 +79,7 @@ fun FloatingBottomBar(
                 }
                 Surface(
                     onClick = {
-                        feedback()
+                        feedback(UiSound.START)
                         onTrain()
                     },
                     shape = CircleShape,
@@ -115,7 +116,7 @@ private fun BottomBarItem(
     val selected = item.route == selectedRoute
     Box(
         modifier = modifier
-            .feedbackClick(role = Role.Tab) { onSelect(item.route) }
+            .feedbackClick(role = Role.Tab, sound = UiSound.SELECTION) { onSelect(item.route) }
             .padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {

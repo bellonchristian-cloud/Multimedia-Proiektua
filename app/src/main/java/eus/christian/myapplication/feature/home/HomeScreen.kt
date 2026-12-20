@@ -51,6 +51,7 @@ import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.core.util.contentLanguage
@@ -290,6 +291,7 @@ private fun TodayCard(
                 PillButton(
                     text = stringResource(R.string.home_continue_workout),
                     onClick = onOpenWorkout,
+                    sound = UiSound.START,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 return@Column
@@ -347,6 +349,7 @@ private fun TodayCard(
                         PillButton(
                             text = stringResource(R.string.history_repeat_session),
                             onClick = { onRepeatSession(latestSession.id) },
+                            sound = UiSound.START,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -383,6 +386,7 @@ private fun TodayCard(
                         PillButton(
                             text = stringResource(R.string.home_start_workout),
                             onClick = { onStart(occurrence.id) },
+                            sound = UiSound.START,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(6.dp))
@@ -398,6 +402,7 @@ private fun TodayCard(
                         PillButton(
                             text = stringResource(R.string.home_continue_workout),
                             onClick = onOpenWorkout,
+                            sound = UiSound.START,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -491,7 +496,7 @@ private fun HomeWeekStrip(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .feedbackClick(enabled = !day.isFuture) { onDayClick(day.date) }
+                            .feedbackClick(enabled = !day.isFuture, sound = UiSound.SELECTION) { onDayClick(day.date) }
                             .padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

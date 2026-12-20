@@ -76,7 +76,7 @@
     <string name="settings_theme_amoled">AMOLED (pure black)</string>
     <string name="settings_feedback">Sound and vibration</string>
     <string name="settings_sound">Tap sounds</string>
-    <string name="settings_sound_subtitle">Sound when tapping buttons and controls, and when rest ends</string>
+    <string name="settings_sound_subtitle">Built-in sound on tap, selection, start or completion, and when rest ends</string>
     <string name="settings_haptics">Haptic feedback on tap</string>
     <string name="settings_haptics_subtitle">Haptic feedback on buttons and controls, and when rest ends</string>
     <string name="settings_timers">Timers</string>

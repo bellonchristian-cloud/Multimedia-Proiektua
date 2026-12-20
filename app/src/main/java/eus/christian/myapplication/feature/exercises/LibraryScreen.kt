@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
@@ -175,7 +176,7 @@ fun LibraryScreen(
                     EmberCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .feedbackClick { onOpenExercise(item.row.exercise.id) },
+                            .feedbackClick(sound = UiSound.SELECTION) { onOpenExercise(item.row.exercise.id) },
                         padding = 14.dp,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +238,7 @@ private fun FilterDropdown(
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = {
-                feedback()
+                feedback(UiSound.SELECTION)
                 expanded = true
             },
             modifier = Modifier.fillMaxWidth(),
@@ -271,7 +272,7 @@ private fun FilterDropdown(
             DropdownMenuItem(
                 text = { Text(allLabel) },
                 onClick = {
-                    feedback()
+                    feedback(UiSound.SELECTION)
                     expanded = false
                     onSelect(null)
                 },
@@ -280,7 +281,7 @@ private fun FilterDropdown(
                 DropdownMenuItem(
                     text = { Text(optionLabel) },
                     onClick = {
-                        feedback()
+                        feedback(UiSound.SELECTION)
                         expanded = false
                         onSelect(key)
                     },

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
+import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 
 @Composable
@@ -93,12 +94,13 @@ fun PillButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    sound: UiSound = UiSound.CLICK,
 ) {
     val colors = LocalExtendedColors.current
     val feedback = rememberFeedback()
     Button(
         onClick = {
-            feedback()
+            feedback(sound)
             onClick()
         },
         enabled = enabled,
@@ -127,12 +129,13 @@ fun CircularIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
+    sound: UiSound = UiSound.CLICK,
 ) {
     val colors = LocalExtendedColors.current
     val feedback = rememberFeedback()
     Surface(
         onClick = {
-            feedback()
+            feedback(sound)
             onClick()
         },
         shape = CircleShape,
@@ -285,7 +288,7 @@ fun SelectableSettingRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) colors.accentSoft else Color.Transparent)
-            .feedbackClick(onClick = onClick)
+            .feedbackClick(sound = UiSound.SELECTION, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -337,7 +340,7 @@ fun <T> SelectionDropdown(
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = {
-                feedback()
+                feedback(UiSound.SELECTION)
                 expanded = true
             },
             modifier = Modifier.fillMaxWidth(),
@@ -372,7 +375,7 @@ fun <T> SelectionDropdown(
                         )
                     },
                     onClick = {
-                        feedback()
+                        feedback(UiSound.SELECTION)
                         expanded = false
                         onSelect(option)
                     },
