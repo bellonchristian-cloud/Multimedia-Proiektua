@@ -190,6 +190,7 @@ class ProgressViewModel @Inject constructor(
     private var refreshJob: Job? = null
     private var historyPickerSearchJob: Job? = null
     private var overviewMode = false
+    private var fullCollectorsStarted = false
 
     private data class ConsistencyCore(
         val today: LocalDate,
@@ -215,11 +216,6 @@ class ProgressViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            workoutRepository.observeCardioLogs().collect { logs ->
-                _state.update { it.copy(cardioLogs = logs) }
-            }
-        }
-        viewModelScope.launch {
             stepsDao.observeRecentDays(30).collect { days ->
                 _state.update { it.copy(stepDays = days) }
             }
@@ -232,6 +228,16 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             preferences.stepWeeklyGoal.collect { goal ->
                 _state.update { it.copy(stepWeeklyGoal = goal) }
+            }
+        }
+    }
+
+    private fun ensureFullCollectors() {
+        if (fullCollectorsStarted) return
+        fullCollectorsStarted = true
+        viewModelScope.launch {
+            workoutRepository.observeCardioLogs().collect { logs ->
+                _state.update { it.copy(cardioLogs = logs) }
             }
         }
         viewModelScope.launch {
@@ -306,6 +312,7 @@ class ProgressViewModel @Inject constructor(
 
     fun refresh() {
         overviewMode = false
+        ensureFullCollectors()
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             withContext(Dispatchers.Default) {

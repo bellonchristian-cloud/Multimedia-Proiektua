@@ -108,6 +108,17 @@ interface ExerciseDao {
 
     @Query(
         """
+        SELECT e.*, t.name AS displayName, NULL AS primaryMuscleId
+        FROM exercises e
+        LEFT JOIN exercise_translations t ON t.exerciseId = e.id AND t.lang = :lang
+        ORDER BY COALESCE(t.name, e.nameOriginal)
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getLibraryPage(lang: String, limit: Int, offset: Int): List<ExerciseDisplayRow>
+
+    @Query(
+        """
         SELECT e.*, t.name AS displayName,
                (SELECT em.muscleId FROM exercise_muscles em
                 WHERE em.exerciseId = e.id AND em.role = 'PRIMARY'

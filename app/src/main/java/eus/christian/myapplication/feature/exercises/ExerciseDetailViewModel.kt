@@ -82,12 +82,8 @@ class ExerciseDetailViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            val exercise = exerciseDao.getById(exerciseId)
-            if (exercise == null) {
-                _state.value = ExerciseDetailUiState(loading = false)
-                return@launch
-            }
             coroutineScope {
+                val exerciseDeferred = async { exerciseDao.getById(exerciseId) }
                 val translationsDeferred = async { exerciseDao.getTranslations(exerciseId) }
                 val musclesDeferred = async { exerciseDao.getMuscles(exerciseId) }
                 val bodyWeightDeferred = async {
@@ -95,6 +91,11 @@ class ExerciseDetailViewModel @Inject constructor(
                 }
                 val evolutionRowsDeferred = async {
                     workoutDao.getStrengthEvolutionRows(exerciseId)
+                }
+                val exercise = exerciseDeferred.await()
+                if (exercise == null) {
+                    _state.value = ExerciseDetailUiState(loading = false)
+                    return@coroutineScope
                 }
                 val translations = translationsDeferred.await().associateBy { it.lang }
                 val muscles = musclesDeferred.await()

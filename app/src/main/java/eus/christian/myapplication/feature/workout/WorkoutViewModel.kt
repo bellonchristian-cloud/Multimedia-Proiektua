@@ -153,8 +153,12 @@ class WorkoutViewModel @Inject constructor(
             _state.update { it.copy(loading = true, error = null) }
             runCatching {
                 val today = clock.today()
-                workoutRepository.ensureSchedule(today)
-                var active = workoutRepository.getActiveSession()
+                var active = coroutineScope {
+                    val ensureDeferred = async { workoutRepository.ensureSchedule(today) }
+                    val activeDeferred = async { workoutRepository.getActiveSession() }
+                    ensureDeferred.await()
+                    activeDeferred.await()
+                }
                 if (active == null) {
                     val planned = workoutRepository.getTodayOccurrences(today)
                         .firstOrNull { it.stepType != StepType.REST && it.status == OccurrenceStatus.PLANNED }

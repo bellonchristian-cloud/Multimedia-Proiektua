@@ -94,7 +94,7 @@ class LibraryViewModel @Inject constructor(
             runCatching {
                 coroutineScope {
                     val pageDeferred = async {
-                        exerciseDao.getDisplayPage(lang = normalizedLang, limit = 2000, offset = 0)
+                        exerciseDao.getLibraryPage(lang = normalizedLang, limit = 2000, offset = 0)
                     }
                     val musclesDeferred = async { exerciseDao.getAllMuscles() }
                     pageDeferred.await() to musclesDeferred.await()
@@ -109,11 +109,14 @@ class LibraryViewModel @Inject constructor(
                                 val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
                                 val searchText = display + " " +
                                     ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal)
+                                val primaryMuscleId = musclesByExercise[row.exercise.id].orEmpty()
+                                    .filter { it.role == ExerciseRole.PRIMARY }
+                                    .minByOrNull { it.muscleId }?.muscleId
                                 ExerciseRowUi(
                                     row = row,
                                     categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
                                     equipmentLabel = taxonomy.equipmentLabel(row.exercise.equipment, lang),
-                                    targetLabel = row.primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
+                                    targetLabel = primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
                                         ?: taxonomy.targetLabel(row.exercise.target, lang),
                                     searchText = searchText,
                                     normalizedSearchText = TextNormalizer.normalize(searchText),

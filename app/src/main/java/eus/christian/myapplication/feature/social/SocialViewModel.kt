@@ -36,6 +36,9 @@ import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -319,43 +322,53 @@ class SocialViewModel @Inject constructor(
 
     private fun loadLocalOptions() {
         viewModelScope.launch {
-            val prs = runCatching {
-                val nameCache = mutableMapOf<String, String>()
-                progressDao.getAllPrs().take(30).map { pr ->
-                    val name = nameCache.getOrPut(pr.exerciseId) {
-                        val translations = exerciseDao.getTranslations(pr.exerciseId)
-                        ExerciseNameFormatter.withoutVariant(
-                            translations.firstOrNull { it.lang == contentLang }?.name
-                                ?: translations.firstOrNull { it.lang == "es" }?.name
-                                ?: exerciseDao.getById(pr.exerciseId)?.nameOriginal
-                                ?: pr.exerciseId,
-                        )
-                    }
-                    LocalPrOption(
-                        exerciseId = pr.exerciseId,
-                        exerciseName = name,
-                        type = pr.type,
-                        weightKg = pr.weightKg,
-                        reps = pr.reps,
-                        rir = pr.rir,
-                        e1rm = if (pr.type == PrType.MAX_E1RM) pr.value else null,
-                    )
+            coroutineScope {
+                val prsDeferred = async {
+                    runCatching {
+                        val rawPrs = progressDao.getAllPrs().take(30)
+                        val ids = rawPrs.map { it.exerciseId }.distinct()
+                        val names = if (ids.isEmpty()) {
+                            emptyMap()
+                        } else {
+                            exerciseDao.getLocalizedNames(ids, contentLang)
+                                .associate { it.exerciseId to ExerciseNameFormatter.withoutVariant(it.name) }
+                        }
+                        rawPrs.map { pr ->
+                            LocalPrOption(
+                                exerciseId = pr.exerciseId,
+                                exerciseName = names[pr.exerciseId] ?: pr.exerciseId,
+                                type = pr.type,
+                                weightKg = pr.weightKg,
+                                reps = pr.reps,
+                                rir = pr.rir,
+                                e1rm = if (pr.type == PrType.MAX_E1RM) pr.value else null,
+                            )
+                        }
+                    }.getOrDefault(emptyList())
                 }
-            }.getOrDefault(emptyList())
-            val plans = runCatching {
-                planDao.observePlans().first()
-                    .filter { it.archivedAt == null }
-                    .map { plan ->
-                        ShareRoutineOption(
-                            id = plan.id,
-                            name = plan.name,
-                            scheduleType = plan.scheduleType,
-                            sessionCount = planRepository.getSessions(plan.id).size,
-                        )
-                    }
-            }.getOrDefault(emptyList())
-            val stats = runCatching { publicStatsSyncManager.computeLocalStats() }.getOrNull()
-            _state.update { it.copy(localPrs = prs, shareablePlans = plans, myStats = it.profile?.stats ?: stats) }
+                val plansDeferred = async {
+                    runCatching {
+                        val plans = planDao.observePlans().first().filter { it.archivedAt == null }
+                        plans.map { plan ->
+                            async {
+                                ShareRoutineOption(
+                                    id = plan.id,
+                                    name = plan.name,
+                                    scheduleType = plan.scheduleType,
+                                    sessionCount = planRepository.getSessions(plan.id).size,
+                                )
+                            }
+                        }.awaitAll()
+                    }.getOrDefault(emptyList())
+                }
+                val statsDeferred = async {
+                    runCatching { publicStatsSyncManager.computeLocalStats() }.getOrNull()
+                }
+                val prs = prsDeferred.await()
+                val plans = plansDeferred.await()
+                val stats = statsDeferred.await()
+                _state.update { it.copy(localPrs = prs, shareablePlans = plans, myStats = it.profile?.stats ?: stats) }
+            }
         }
     }
 
@@ -422,31 +435,44 @@ class SocialViewModel @Inject constructor(
         )
         data class SessionData(val name: String, val type: String, val exercises: List<ExerciseData>)
 
-        val sessions = planRepository.getSessions(planId).map { session ->
-            val exercises = planRepository.getPlanExercises(session.id).map { planExercise ->
-                val translations = exerciseDao.getTranslations(planExercise.exerciseId)
-                val translation = translations.firstOrNull { it.lang == contentLang }?.name
-                    ?: translations.firstOrNull { it.lang == "es" }?.name
-                val original = exerciseDao.getById(planExercise.exerciseId)?.nameOriginal
-                val sets = planRepository.getPlanSets(planExercise.id).map { set ->
-                    SetData(
-                        repMin = set.repMin,
-                        repMax = set.repMax,
-                        targetWeightKg = set.targetWeightKg,
-                        targetRir = set.targetRir,
-                        isWarmup = set.isWarmup,
-                        isPerSide = set.isPerSide,
-                    )
-                }
+        val sessionEntities = planRepository.getSessions(planId)
+        val planExercisesBySession = coroutineScope {
+            sessionEntities.map { session ->
+                async { session.id to planRepository.getPlanExercises(session.id) }
+            }.awaitAll().toMap()
+        }
+        val allPlanExercises = planExercisesBySession.values.flatten()
+        val setsByExercise = if (allPlanExercises.isEmpty()) {
+            emptyMap()
+        } else {
+            planRepository.getPlanSetsForExercises(allPlanExercises.map { it.id })
+                .groupBy { it.planExerciseId }
+        }
+        val exerciseIds = allPlanExercises.map { it.exerciseId }.distinct()
+        val exerciseNames = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getLocalizedNames(exerciseIds, contentLang)
+                .associate { it.exerciseId to ExerciseNameFormatter.withoutVariant(it.name) }
+        }
+        val sessions = sessionEntities.map { session ->
+            val exercises = planExercisesBySession[session.id].orEmpty().map { planExercise ->
                 ExerciseData(
                     exerciseId = planExercise.exerciseId,
-                    name = ExerciseNameFormatter.withoutVariant(
-                        translation ?: original ?: planExercise.exerciseId,
-                    ),
+                    name = exerciseNames[planExercise.exerciseId] ?: planExercise.exerciseId,
                     restSec = planExercise.restSec,
                     targetRir = planExercise.targetRir,
                     incrementKg = planExercise.weightIncrementKg,
-                    sets = sets,
+                    sets = setsByExercise[planExercise.id].orEmpty().map { set ->
+                        SetData(
+                            repMin = set.repMin,
+                            repMax = set.repMax,
+                            targetWeightKg = set.targetWeightKg,
+                            targetRir = set.targetRir,
+                            isWarmup = set.isWarmup,
+                            isPerSide = set.isPerSide,
+                        )
+                    },
                 )
             }
             SessionData(name = session.name, type = session.type.name, exercises = exercises)
