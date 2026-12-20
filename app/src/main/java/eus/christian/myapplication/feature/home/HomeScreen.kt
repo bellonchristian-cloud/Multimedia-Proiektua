@@ -102,8 +102,10 @@ fun HomeScreen(
         "eu", "en" -> "EEEE, MMMM d"
         else -> "EEEE, d 'de' MMMM"
     }
-    val dateLabel = date.format(DateTimeFormatter.ofPattern(datePattern, locale))
-        .replaceFirstChar { it.uppercase(locale) }
+    val dateLabel = remember(date, locale, datePattern) {
+        date.format(DateTimeFormatter.ofPattern(datePattern, locale))
+            .replaceFirstChar { it.uppercase(locale) }
+    }
 
     Column(
         modifier = Modifier

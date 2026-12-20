@@ -305,22 +305,32 @@ class WorkoutRepositoryImpl @Inject constructor(
             workoutDao.updateOccurrence(occurrence.copy(status = OccurrenceStatus.IN_PROGRESS, updatedAt = now))
         }
         val planExercises = planDao.getExercises(planSessionId)
-        val planSetsByExercise = if (planExercises.isEmpty()) {
-            emptyMap()
-        } else {
-            planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
-        }
         val exerciseIds = planExercises.map { it.exerciseId }.distinct()
-        val exercisesById = if (exerciseIds.isEmpty()) {
-            emptyMap()
-        } else {
-            exerciseDao.getByIds(exerciseIds).associateBy { it.id }
-        }
-        val translationsByExercise = if (exerciseIds.isEmpty()) {
-            emptyMap()
-        } else {
-            exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
-        }
+        val planSetsByExercise: Map<String, List<eus.christian.myapplication.core.database.entity.PlanSetEntity>>
+        val exercisesById: Map<String, eus.christian.myapplication.core.database.entity.ExerciseEntity>
+        val translationsByExercise: Map<String, List<eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity>>
+        coroutineScope {
+            val setsDeferred = async {
+                if (planExercises.isEmpty()) {
+                    emptyMap()
+                } else {
+                    planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
+                }
+            }
+            val exercisesDeferred = async {
+                if (exerciseIds.isEmpty()) emptyMap() else exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+            }
+            val translationsDeferred = async {
+                if (exerciseIds.isEmpty()) {
+                    emptyMap()
+                } else {
+                    exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+                }
+            }
+            planSetsByExercise = setsDeferred.await()
+            exercisesById = exercisesDeferred.await()
+            translationsByExercise = translationsDeferred.await()
+         }
         val restOverrides = preferences.exerciseRestOverrides.first()
         val sessionExercises = planExercises.mapIndexed { index, planExercise ->
             val exercise = exercisesById[planExercise.exerciseId]
@@ -556,22 +566,32 @@ class WorkoutRepositoryImpl @Inject constructor(
             )
             val restOverrides = preferences.exerciseRestOverrides.first()
             val planExercises = planDao.getExercises(planSessionId)
-            val planSetsByExercise = if (planExercises.isEmpty()) {
-                emptyMap()
-            } else {
-                planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
-            }
             val exerciseIds = planExercises.map { it.exerciseId }.distinct()
-            val exercisesById = if (exerciseIds.isEmpty()) {
-                emptyMap()
-            } else {
-                exerciseDao.getByIds(exerciseIds).associateBy { it.id }
-            }
-            val translationsByExercise = if (exerciseIds.isEmpty()) {
-                emptyMap()
-            } else {
-                exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
-            }
+            val planSetsByExercise: Map<String, List<eus.christian.myapplication.core.database.entity.PlanSetEntity>>
+            val exercisesById: Map<String, eus.christian.myapplication.core.database.entity.ExerciseEntity>
+            val translationsByExercise: Map<String, List<eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity>>
+            coroutineScope {
+                val setsDeferred = async {
+                    if (planExercises.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
+                    }
+                }
+                val exercisesDeferred = async {
+                    if (exerciseIds.isEmpty()) emptyMap() else exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+                }
+                val translationsDeferred = async {
+                    if (exerciseIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+                    }
+                }
+                planSetsByExercise = setsDeferred.await()
+                exercisesById = exercisesDeferred.await()
+                translationsByExercise = translationsDeferred.await()
+             }
             val sessionExercises = planExercises.mapIndexed { index, planExercise ->
                 val exercise = exercisesById[planExercise.exerciseId]
                 val translations = translationsByExercise[planExercise.exerciseId].orEmpty()

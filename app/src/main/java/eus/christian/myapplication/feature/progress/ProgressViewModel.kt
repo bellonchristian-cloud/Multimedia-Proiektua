@@ -336,33 +336,40 @@ class ProgressViewModel @Inject constructor(
             val cyclePerformanceFactor = cycleState?.impact?.performanceFactor ?: 1.0
             refreshSteps()
 
-            val exerciseCache = mutableMapOf<String, ExerciseEntity?>()
-            val musclesCache = mutableMapOf<String, List<ExerciseMuscleEntity>>()
-            suspend fun exerciseFor(id: String): ExerciseEntity? {
-                if (exerciseCache.containsKey(id)) return exerciseCache[id]
-                val value = exerciseDao.getById(id)
-                exerciseCache[id] = value
-                return value
+            suspend fun loadNames(ids: List<String>): Map<String, String> {
+                if (ids.isEmpty()) return emptyMap()
+                val names = mutableMapOf<String, String>()
+                ids.distinct().chunked(800).forEach { chunk ->
+                    exerciseDao.getLocalizedNames(chunk, contentLang).forEach { row ->
+                        names[row.exerciseId] = ExerciseNameFormatter.withoutVariant(row.name)
+                    }
+                }
+                return names
             }
-            suspend fun musclesFor(id: String): List<ExerciseMuscleEntity> {
-                musclesCache[id]?.let { return it }
-                val value = exerciseDao.getMuscles(id)
-                musclesCache[id] = value
-                return value
+            suspend fun loadExercises(ids: List<String>): Map<String, ExerciseEntity> {
+                if (ids.isEmpty()) return emptyMap()
+                val exercises = mutableMapOf<String, ExerciseEntity>()
+                ids.distinct().chunked(800).forEach { chunk ->
+                    exerciseDao.getByIds(chunk).forEach { exercises[it.id] = it }
+                }
+                return exercises
+            }
+            suspend fun loadMuscles(ids: List<String>): Map<String, List<ExerciseMuscleEntity>> {
+                if (ids.isEmpty()) return emptyMap()
+                val muscles = mutableMapOf<String, MutableList<ExerciseMuscleEntity>>()
+                ids.distinct().chunked(800).forEach { chunk ->
+                    exerciseDao.getMusclesForExercises(chunk).forEach { muscle ->
+                        muscles.getOrPut(muscle.exerciseId) { mutableListOf() }.add(muscle)
+                    }
+                }
+                return muscles
             }
 
             val rawPrs = rawPrsDeferred.await()
-            val nameCache = mutableMapOf<String, String>()
-            suspend fun exerciseName(id: String): String {
-                nameCache[id]?.let { return it }
-                val raw = exerciseDao.getLocalizedName(id, contentLang) ?: id
-                val value = ExerciseNameFormatter.withoutVariant(raw)
-                nameCache[id] = value
-                return value
-            }
+            val prNames = loadNames(rawPrs.map { it.exerciseId })
             val prUis = rawPrs.map { pr ->
                 PrUi(
-                    exerciseName = exerciseName(pr.exerciseId),
+                    exerciseName = prNames[pr.exerciseId] ?: pr.exerciseId,
                     type = pr.type,
                     value = pr.value,
                     weightKg = pr.weightKg,
@@ -384,8 +391,8 @@ class ProgressViewModel @Inject constructor(
 
             val activePlan = activePlanDeferred.await()
             val todayOccurrence = if (activePlan != null) {
-                workoutDao.getOccurrencesForDate(today).firstOrNull {
-                    it.planId == activePlan.id && it.stepType != StepType.REST &&
+                workoutDao.getOccurrencesForPlanDate(activePlan.id, today).firstOrNull {
+                    it.stepType != StepType.REST &&
                         (it.status == OccurrenceStatus.PLANNED || it.status == OccurrenceStatus.IN_PROGRESS)
                 }
             } else {
@@ -394,61 +401,71 @@ class ProgressViewModel @Inject constructor(
             val suggestions = buildList {
                 val planSessionId = todayOccurrence?.planSessionId
                 if (planSessionId != null) {
-                    val overview = recoveryRepository.getOverview(now, today)
                     val planExercises = planDao.getExercises(planSessionId)
-                    val planSetsByExercise = if (planExercises.isEmpty()) {
-                        emptyMap()
-                    } else {
-                        planDao.getSetsForExercises(planExercises.map { it.id })
+                    if (planExercises.isNotEmpty()) {
+                        val planExerciseIds = planExercises.map { it.exerciseId }.distinct()
+                        val planExerciseById = loadExercises(planExerciseIds)
+                        val planMuscles = loadMuscles(planExerciseIds)
+                        val planNames = loadNames(planExerciseIds)
+                        val planSetsByExercise = planDao.getSetsForExercises(planExercises.map { it.id })
                             .groupBy { it.planExerciseId }
-                    }
-                    planExercises.forEach { planExercise ->
-                        val exercise = exerciseFor(planExercise.exerciseId)
-                        val planSets = planSetsByExercise[planExercise.id].orEmpty()
-                        val workingPlanSets = planSets.filter { !it.isWarmup }.ifEmpty { planSets }
-                        val firstSet = workingPlanSets.firstOrNull() ?: return@forEach
-                        val increment = planExercise.weightIncrementKg ?: defaultIncrementForEquipment(exercise?.equipment)
-                        val config = ProgressionConfig(
-                            repMin = firstSet.repMin,
-                            repMax = firstSet.repMax,
-                            targetRir = firstSet.targetRir ?: planExercise.targetRir ?: 2,
-                            incrementKg = increment,
-                            enabled = planExercise.progressionEnabled,
-                        )
-                        val recentRows = workoutDao.getRecentCompletedSetsForExercise(planExercise.exerciseId)
-                        val lastSessionId = recentRows.firstOrNull()?.sessionId
-                        val lastSessionRows = recentRows.filter { it.sessionId == lastSessionId }
-                        val workingInputs = lastSessionRows.map {
-                            WorkingSetInput(it.reps, it.rir, it.weightKg, completed = true, isWarmup = it.isWarmup)
+                        val recentRowsByExercise = coroutineScope {
+                            planExercises.map { planExercise ->
+                                async {
+                                    planExercise.exerciseId to
+                                        workoutDao.getRecentCompletedSetsForExercise(planExercise.exerciseId)
+                                }
+                            }.awaitAll().toMap()
                         }
-                        val recentSessionsCount = recentRows.map { it.sessionId }.distinct().size
-                        val latestAt = lastSessionRows.mapNotNull { it.completedAt }.maxOrNull()
-                        val daysSince = latestAt?.let { Duration.between(it, now).toDays() }
-                        val primaryMuscle = musclesFor(planExercise.exerciseId)
-                            .firstOrNull { it.role == ExerciseRole.PRIMARY }?.muscleId
-                        val recoveryPercent = primaryMuscle?.let { overview.muscles[it]?.recoveryPercent }
-                        val prediction = RepPredictionEngine.predict(
-                            config = config,
-                            sets = workingInputs,
-                            plannedWorkingSets = workingPlanSets.size.takeIf { it > 0 },
-                            daysSinceLastSession = daysSince,
-                            recoveryPercent = recoveryPercent,
-                            recentSessionsWithData = recentSessionsCount,
-                            performanceFactor = cyclePerformanceFactor,
-                        )
-                        add(
-                            ProgressionSuggestionUi(
-                                exerciseName = exerciseName(planExercise.exerciseId),
-                                weightKg = prediction.suggestedWeightKg,
-                                repsMin = prediction.repsMin,
-                                repsMax = prediction.repsMax,
-                                confidence = prediction.confidence,
-                                lightWarning = prediction.usesLightWarning,
-                                recoveryWarning = prediction.usesRecoveryWarning,
-                                cycleWarning = prediction.usesCycleWarning,
-                                hasHistory = workingInputs.any { it.completed },
-                            ),
-                        )
+                        val overview = recoveryRepository.getOverview(now, today)
+                        planExercises.forEach { planExercise ->
+                            val exercise = planExerciseById[planExercise.exerciseId]
+                            val planSets = planSetsByExercise[planExercise.id].orEmpty()
+                            val workingPlanSets = planSets.filter { !it.isWarmup }.ifEmpty { planSets }
+                            val firstSet = workingPlanSets.firstOrNull() ?: return@forEach
+                            val increment = planExercise.weightIncrementKg ?: defaultIncrementForEquipment(exercise?.equipment)
+                            val config = ProgressionConfig(
+                                repMin = firstSet.repMin,
+                                repMax = firstSet.repMax,
+                                targetRir = firstSet.targetRir ?: planExercise.targetRir ?: 2,
+                                incrementKg = increment,
+                                enabled = planExercise.progressionEnabled,
+                            )
+                            val recentRows = recentRowsByExercise[planExercise.exerciseId].orEmpty()
+                            val lastSessionId = recentRows.firstOrNull()?.sessionId
+                            val lastSessionRows = recentRows.filter { it.sessionId == lastSessionId }
+                            val workingInputs = lastSessionRows.map {
+                                WorkingSetInput(it.reps, it.rir, it.weightKg, completed = true, isWarmup = it.isWarmup)
+                            }
+                            val recentSessionsCount = recentRows.map { it.sessionId }.distinct().size
+                            val latestAt = lastSessionRows.mapNotNull { it.completedAt }.maxOrNull()
+                            val daysSince = latestAt?.let { Duration.between(it, now).toDays() }
+                            val primaryMuscle = planMuscles[planExercise.exerciseId].orEmpty()
+                                .firstOrNull { it.role == ExerciseRole.PRIMARY }?.muscleId
+                            val recoveryPercent = primaryMuscle?.let { overview.muscles[it]?.recoveryPercent }
+                            val prediction = RepPredictionEngine.predict(
+                                config = config,
+                                sets = workingInputs,
+                                plannedWorkingSets = workingPlanSets.size.takeIf { it > 0 },
+                                daysSinceLastSession = daysSince,
+                                recoveryPercent = recoveryPercent,
+                                recentSessionsWithData = recentSessionsCount,
+                                performanceFactor = cyclePerformanceFactor,
+                            )
+                            add(
+                                ProgressionSuggestionUi(
+                                    exerciseName = planNames[planExercise.exerciseId] ?: planExercise.exerciseId,
+                                    weightKg = prediction.suggestedWeightKg,
+                                    repsMin = prediction.repsMin,
+                                    repsMax = prediction.repsMax,
+                                    confidence = prediction.confidence,
+                                    lightWarning = prediction.usesLightWarning,
+                                    recoveryWarning = prediction.usesRecoveryWarning,
+                                    cycleWarning = prediction.usesCycleWarning,
+                                    hasHistory = workingInputs.any { it.completed },
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -468,8 +485,12 @@ class ProgressViewModel @Inject constructor(
             }
 
             val volumeRows = volumeRowsDeferred.await()
+            val weekSetRows = weekSetRowsDeferred.await()
+            val metricExerciseIds = (volumeRows.map { it.exerciseId } + weekSetRows.map { it.exerciseId }).distinct()
+            val metricExercisesById = loadExercises(metricExerciseIds)
+            val metricMusclesByExercise = loadMuscles(metricExerciseIds)
             val sharesByExercise = volumeRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-                val exercise = exerciseFor(exerciseId)
+                val exercise = metricExercisesById[exerciseId]
                 if (exercise == null) {
                     emptyMap()
                 } else {
@@ -482,7 +503,7 @@ class ProgressViewModel @Inject constructor(
                             category = exercise.category,
                             bodyPart = exercise.bodyPart,
                         ),
-                        musclesFor(exerciseId),
+                        metricMusclesByExercise[exerciseId].orEmpty(),
                     )
                 }
             }
@@ -508,9 +529,8 @@ class ProgressViewModel @Inject constructor(
                 .take(12)
                 .map { MuscleVolumeUi(it.key, it.value) }
 
-            val weekSetRows = weekSetRowsDeferred.await()
             val weekSharesByExercise = weekSetRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-                val exercise = exerciseFor(exerciseId)
+                val exercise = metricExercisesById[exerciseId]
                 if (exercise == null) {
                     emptyMap()
                 } else {
@@ -522,7 +542,7 @@ class ProgressViewModel @Inject constructor(
                         category = exercise.category,
                         bodyPart = exercise.bodyPart,
                     )
-                    MuscleActivationEngine.parts(activationContext, musclesFor(exerciseId))
+                    MuscleActivationEngine.parts(activationContext, metricMusclesByExercise[exerciseId].orEmpty())
                         .associate { part ->
                             part.muscleId to MuscleSetShare(part.stimulus, part.role)
                         }

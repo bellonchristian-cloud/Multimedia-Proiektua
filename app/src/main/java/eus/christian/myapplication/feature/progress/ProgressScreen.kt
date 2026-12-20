@@ -662,9 +662,11 @@ fun ConsistencyCard(
     val selectedMonth = state.currentMonth
     var showMonthYearPicker by remember { mutableStateOf(false) }
     val monthConsistency = state.calendarMonthConsistency ?: state.monthly
-    val monthLabel = selectedMonth
-        .format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
-        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    val monthLabel = remember(selectedMonth, locale) {
+        selectedMonth
+            .format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+    }
     val weekdays = remember(locale) {
         (1..7).map { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale).uppercase(locale) }
     }

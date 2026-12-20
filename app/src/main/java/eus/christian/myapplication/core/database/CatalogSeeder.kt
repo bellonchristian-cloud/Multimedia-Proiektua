@@ -39,6 +39,7 @@ class CatalogSeeder @Inject constructor(
     private val preferences: AppPreferences,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val stringListSerializer = ListSerializer(String.serializer())
 
     private val catalogVersionRegex = Regex("\"catalogVersion\"\\s*:\\s*(\\d+)")
 
@@ -77,7 +78,7 @@ class CatalogSeeder @Inject constructor(
                     target = item.target,
                     muscleGroup = item.muscleGroup,
                     secondaryMusclesJson = json.encodeToString(
-                        ListSerializer(String.serializer()),
+                        stringListSerializer,
                         item.secondaryMuscles,
                     ),
                     isCardio = item.isCardio,
@@ -97,7 +98,7 @@ class CatalogSeeder @Inject constructor(
                         searchName = TextNormalizer.normalize(translation.name),
                         instructions = if (translation.steps.isEmpty()) translation.instructions else "",
                         instructionStepsJson = json.encodeToString(
-                            ListSerializer(String.serializer()),
+                            stringListSerializer,
                             translation.steps,
                         ),
                         source = runCatching { TranslationSource.valueOf(translation.source) }
