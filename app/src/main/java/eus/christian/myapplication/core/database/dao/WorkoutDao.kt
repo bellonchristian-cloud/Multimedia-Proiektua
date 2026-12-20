@@ -43,6 +43,17 @@ data class CompletedWorkingSetRow(
     val exerciseId: String,
     val isPerSide: Boolean,
 )
+data class StrengthEvolutionRow(
+    val exerciseId: String,
+    val sessionId: String,
+    val localDate: LocalDate,
+    val weightKg: Double?,
+    val reps: Int?,
+    val repsRight: Int?,
+    val rir: Int?,
+    val isPerSide: Boolean,
+    val equipment: String? = null,
+)
 
 data class SessionSetLogRow(
     val setId: String,
@@ -265,6 +276,29 @@ interface WorkoutDao {
         """,
     )
     suspend fun getCompletedWorkingSetRows(from: LocalDate, to: LocalDate): List<CompletedWorkingSetRow>
+
+    @Query(
+        """
+        SELECT se.exerciseId AS exerciseId,
+               ws.id AS sessionId,
+               ws.localDate AS localDate,
+               l.weightKg AS weightKg,
+               l.reps AS reps,
+               l.repsRight AS repsRight,
+               l.rir AS rir,
+               s.isPerSide AS isPerSide,
+               e.equipment AS equipment
+        FROM set_logs l
+        INNER JOIN session_sets s ON s.id = l.sessionSetId
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
+        WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+          AND l.reps > 0
+        ORDER BY ws.localDate ASC, ws.startedAt ASC, l.completedAt ASC
+        """,
+    )
+    suspend fun getStrengthEvolutionRows(): List<StrengthEvolutionRow>
 
     @Query(
         """

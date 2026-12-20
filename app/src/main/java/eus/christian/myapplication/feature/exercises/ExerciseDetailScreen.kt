@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,9 +44,11 @@ import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.components.TextButton
+import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 import kotlinx.serialization.builtins.ListSerializer
@@ -82,10 +88,11 @@ fun ExerciseDetailScreen(
     val equipmentLabel = state.equipmentLabels[lang] ?: state.equipmentLabels["es"].orEmpty()
     val muscleLabels = state.muscleLabels[lang] ?: state.muscleLabels["es"].orEmpty()
     val targetLabel = state.targetLabels[lang] ?: state.targetLabels["es"] ?: exercise.target
-    val primaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }
-    val secondaryParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.SECONDARY }
-    val stabilizerParts = state.muscleParts.filter { it.role == eus.christian.myapplication.domain.model.ExerciseRole.STABILIZER }
     var showTimerDialog by remember { mutableStateOf(false) }
+    val dominantGroupId = state.muscleGroups.firstOrNull()?.groupId
+    var expandedMuscleGroups by remember(exercise.id, dominantGroupId) {
+        mutableStateOf(dominantGroupId?.let { setOf(it) } ?: emptySet())
+    }
     val steps = remember(translation?.instructionStepsJson) {
         val raw = translation?.instructionStepsJson?.takeIf { it.isNotBlank() && it != "[]" } ?: return@remember emptyList()
         runCatching {
@@ -147,27 +154,21 @@ fun ExerciseDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
-                MuscleRoleSection(
-                    title = R.string.library_muscles_primary,
-                    parts = primaryParts,
-                    labels = muscleLabels,
-                    symbol = "●",
-                    color = colors.accent,
-                )
-                MuscleRoleSection(
-                    title = R.string.library_muscles_secondary,
-                    parts = secondaryParts,
-                    labels = muscleLabels,
-                    symbol = "○",
-                    color = colors.textSecondary,
-                )
-                MuscleRoleSection(
-                    title = R.string.library_muscles_stabilizer,
-                    parts = stabilizerParts,
-                    labels = muscleLabels,
-                    symbol = "◌",
-                    color = colors.textTertiary,
-                )
+                state.muscleGroups.forEach { group ->
+                    MuscleGroupSection(
+                        group = group,
+                        label = muscleLabels[group.groupId] ?: group.groupId,
+                        partLabels = muscleLabels,
+                        expanded = group.groupId in expandedMuscleGroups,
+                        onToggle = {
+                            expandedMuscleGroups = if (group.groupId in expandedMuscleGroups) {
+                                expandedMuscleGroups - group.groupId
+                            } else {
+                                expandedMuscleGroups + group.groupId
+                            }
+                        },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -263,42 +264,76 @@ fun ExerciseDetailScreen(
 }
 
 @Composable
-private fun MuscleRoleSection(
-    title: Int,
-    parts: List<ExerciseMusclePartUi>,
-    labels: Map<String, String>,
-    symbol: String,
-    color: Color,
+private fun MuscleGroupSection(
+    group: eus.christian.myapplication.feature.exercises.ExerciseMuscleGroupUi,
+    label: String,
+    partLabels: Map<String, String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
 ) {
-    if (parts.isEmpty()) return
     val colors = LocalExtendedColors.current
-    Spacer(Modifier.height(8.dp))
-    SectionLabel(stringResource(title))
-    Spacer(Modifier.height(4.dp))
-    parts.forEach { part ->
-        val dominant = part.relativePercent >= 100
+    val groupColor = when (group.role) {
+        ExerciseRole.PRIMARY -> colors.accent
+        ExerciseRole.SECONDARY -> colors.textSecondary
+        ExerciseRole.STABILIZER -> colors.textTertiary
+    }
+    val groupSymbol = when (group.role) {
+        ExerciseRole.PRIMARY -> "●"
+        ExerciseRole.SECONDARY -> "○"
+        ExerciseRole.STABILIZER -> "◌"
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp),
+                .feedbackClick(onClick = onToggle)
+                .padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "$symbol ", color = color)
+            Text(text = "$groupSymbol ", color = groupColor)
             Text(
-                text = labels[part.muscleId] ?: part.muscleId,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (dominant) colors.textPrimary else colors.textSecondary,
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = if (dominant) {
-                    stringResource(R.string.exercise_muscle_dominant) + " · ${part.relativePercent}%"
-                } else {
-                    "${part.relativePercent}%"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = if (dominant) colors.accent else colors.textTertiary,
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = colors.textSecondary,
             )
+        }
+        if (expanded) {
+            Column(modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)) {
+                group.parts.forEach { part ->
+                    val partColor = when (part.role) {
+                        ExerciseRole.PRIMARY -> colors.accent
+                        ExerciseRole.SECONDARY -> colors.textSecondary
+                        ExerciseRole.STABILIZER -> colors.textTertiary
+                    }
+                    val partSymbol = when (part.role) {
+                        ExerciseRole.PRIMARY -> "●"
+                        ExerciseRole.SECONDARY -> "○"
+                        ExerciseRole.STABILIZER -> "◌"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = partLabels[part.muscleId] ?: part.muscleId,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (part.relativePercent >= 100) colors.textPrimary else colors.textSecondary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "$partSymbol ${part.relativePercent}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (part.relativePercent >= 100) colors.accent else partColor,
+                        )
+                    }
+                }
+            }
         }
     }
 }

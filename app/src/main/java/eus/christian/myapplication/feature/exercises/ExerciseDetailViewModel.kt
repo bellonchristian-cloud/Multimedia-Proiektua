@@ -28,12 +28,19 @@ data class ExerciseMusclePartUi(
     val relativePercent: Int,
 )
 
+data class ExerciseMuscleGroupUi(
+    val groupId: String,
+    val role: ExerciseRole,
+    val parts: List<ExerciseMusclePartUi>,
+)
+
 data class ExerciseDetailUiState(
     val loading: Boolean = true,
     val exercise: ExerciseEntity? = null,
     val translations: Map<String, ExerciseTranslationEntity> = emptyMap(),
     val muscles: List<ExerciseMuscleEntity> = emptyList(),
     val muscleParts: List<ExerciseMusclePartUi> = emptyList(),
+    val muscleGroups: List<ExerciseMuscleGroupUi> = emptyList(),
     val categoryLabels: Map<String, String> = emptyMap(),
     val equipmentLabels: Map<String, String> = emptyMap(),
     val muscleLabels: Map<String, Map<String, String>> = emptyMap(),
@@ -92,8 +99,34 @@ class ExerciseDetailViewModel @Inject constructor(
                         .coerceIn(1, 100),
                 )
             }
+            fun roleRank(role: ExerciseRole): Int = when (role) {
+                ExerciseRole.PRIMARY -> 3
+                ExerciseRole.SECONDARY -> 2
+                ExerciseRole.STABILIZER -> 1
+            }
+            val muscleGroups = activationParts.zip(partUis)
+                .groupBy { (activation, _) -> activation.coarseMuscleId }
+                .map { (groupId, items) ->
+                    val parts = items.map { it.second }.sortedWith(
+                        compareByDescending<ExerciseMusclePartUi> { roleRank(it.role) }
+                            .thenByDescending { it.stimulus },
+                    )
+                    ExerciseMuscleGroupUi(
+                        groupId = groupId,
+                        role = parts.first().role,
+                        parts = parts,
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<ExerciseMuscleGroupUi> { roleRank(it.role) }
+                        .thenByDescending { group -> group.parts.maxOfOrNull { it.stimulus } ?: 0.0 },
+                )
             val langs = listOf("es", "eu", "en")
-            val labelIds = (muscles.map { it.muscleId } + activationParts.map { it.muscleId }).distinct()
+            val labelIds = (
+                muscles.map { it.muscleId } +
+                    activationParts.map { it.muscleId } +
+                    muscleGroups.map { it.groupId }
+                ).distinct()
             val muscleLabels = langs.associateWith { lang ->
                 labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
             }
@@ -111,6 +144,7 @@ class ExerciseDetailViewModel @Inject constructor(
                 translations = translations,
                 muscles = muscles,
                 muscleParts = partUis,
+                muscleGroups = muscleGroups,
                 categoryLabels = langs.associateWith { taxonomy.categoryLabel(exercise.category, it) },
                 equipmentLabels = langs.associateWith { taxonomy.equipmentLabel(exercise.equipment, it) },
                 muscleLabels = muscleLabels,

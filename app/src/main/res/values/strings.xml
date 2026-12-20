@@ -300,6 +300,8 @@
     <string name="session_rest_default_option">Predeterminado (%1$d s)</string>
     <string name="session_rest_no_timer">Sin temporizador</string>
     <string name="session_exercise_settings">Ajustes del ejercicio</string>
+    <string name="session_exercise_expand">Mostrar series del ejercicio</string>
+    <string name="session_exercise_collapse">Ocultar series del ejercicio</string>
     <string name="session_add_set">Añadir serie</string>
     <string name="session_add_exercise">Añadir ejercicio</string>
     <string name="session_pick_exercise">Elegir ejercicio</string>
@@ -569,6 +571,10 @@
     <string name="pr_result">1RM estimado: %1$s kg</string>
     <string name="pr_result_invalid">Introduce peso y repeticiones (1–12)</string>
     <string name="strength_title">Nivel de fuerza</string>
+    <string name="strength_evolution_title">Evolución de fuerza por ejercicio</string>
+    <string name="strength_evo_date">Fecha</string>
+    <string name="strength_evo_set">Mejor serie</string>
+    <string name="strength_evo_e1rm">e1RM</string>
     <string name="strength_not_set">Completa tu sexo y peso corporal para calcular niveles.</string>
     <string name="strength_none">—</string>
     <string name="strength_config">Configurar sexo y peso</string>

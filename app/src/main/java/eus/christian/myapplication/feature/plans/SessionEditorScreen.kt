@@ -1,6 +1,8 @@
 package eus.christian.myapplication.feature.plans
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,9 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -71,6 +78,7 @@ fun SessionEditorScreen(
     var renameDialog by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
     var deleteExerciseTarget by remember { mutableStateOf<PlanExerciseUi?>(null) }
+    var expandedExerciseIds by remember { mutableStateOf(setOf<String>()) }
 
     val session = state.session
     if (state.loading) {
@@ -127,28 +135,73 @@ fun SessionEditorScreen(
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.exercises.forEach { item ->
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            state.exercises.forEachIndexed { index, item ->
+                if (index > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.border),
+                    )
+                }
+                val expanded = item.exercise.id in expandedExerciseIds
                 EmberCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = item.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textPrimary,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = if (item.exercise.restSec > 0) {
-                                        stringResource(R.string.session_rest_summary, item.exercise.restSec)
-                                    } else {
-                                        stringResource(R.string.session_rest_no_timer)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .feedbackClick {
+                                        expandedExerciseIds = if (expanded) {
+                                            expandedExerciseIds - item.exercise.id
+                                        } else {
+                                            expandedExerciseIds + item.exercise.id
+                                        }
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accentSoft),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Spacer(Modifier.size(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = if (item.exercise.restSec > 0) {
+                                            stringResource(R.string.session_rest_summary, item.exercise.restSec)
+                                        } else {
+                                            stringResource(R.string.session_rest_no_timer)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = stringResource(
+                                        if (expanded) R.string.session_exercise_collapse else R.string.session_exercise_expand,
+                                    ),
+                                    tint = colors.textSecondary,
                                 )
                             }
+                            Spacer(Modifier.size(6.dp))
                             CircularIconButton(
                                 icon = Icons.Outlined.Edit,
                                 contentDescription = stringResource(R.string.session_exercise_settings),
@@ -161,65 +214,67 @@ fun SessionEditorScreen(
                                 onClick = { deleteExerciseTarget = item },
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
-                        item.sets.forEach { planSet ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "#${planSet.setIndex + 1}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.textTertiary,
-                                    modifier = Modifier.size(34.dp),
-                                )
-                                Column(Modifier.weight(1f)) {
+                        if (expanded) {
+                            Spacer(Modifier.height(10.dp))
+                            item.sets.forEach { planSet ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
-                                        text = stringResource(R.string.set_reps_range, planSet.repMin, planSet.repMax) +
-                                            (planSet.targetWeightKg?.let {
-                                                if (item.isBodyWeight) {
-                                                    " · " + stringResource(R.string.set_added_weight_short, it.toString())
-                                                } else {
-                                                    " · $it kg"
-                                                }
-                                            } ?: "") +
-                                            (planSet.targetRir?.let { " · RIR $it" } ?: "") +
-                                            (if (planSet.isWarmup) " · ${stringResource(R.string.set_warmup)}" else "") +
-                                            (if (planSet.isPerSide) " · ${stringResource(R.string.set_per_side)}" else ""),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.textPrimary,
+                                        text = "#${planSet.setIndex + 1}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.size(34.dp),
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.set_reps_range, planSet.repMin, planSet.repMax) +
+                                                (planSet.targetWeightKg?.let {
+                                                    if (item.isBodyWeight) {
+                                                        " · " + stringResource(R.string.set_added_weight_short, it.toString())
+                                                    } else {
+                                                        " · $it kg"
+                                                    }
+                                                } ?: "") +
+                                                (planSet.targetRir?.let { " · RIR $it" } ?: "") +
+                                                (if (planSet.isWarmup) " · ${stringResource(R.string.set_warmup)}" else "") +
+                                                (if (planSet.isPerSide) " · ${stringResource(R.string.set_per_side)}" else ""),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textPrimary,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = stringResource(R.string.common_edit),
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .feedbackClick {
+                                                setDialogPlanExerciseId = item.exercise.id
+                                                setDialogTarget = planSet
+                                            },
+                                    )
+                                    Spacer(Modifier.size(10.dp))
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.common_delete),
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .feedbackClick { viewModel.deleteSet(planSet.id) },
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = stringResource(R.string.common_edit),
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .feedbackClick {
-                                            setDialogPlanExerciseId = item.exercise.id
-                                            setDialogTarget = planSet
-                                        },
-                                )
-                                Spacer(Modifier.size(10.dp))
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = stringResource(R.string.common_delete),
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .feedbackClick { viewModel.deleteSet(planSet.id) },
-                                )
                             }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        TextButton(onClick = {
-                            setDialogPlanExerciseId = item.exercise.id
-                            setDialogTarget = null
-                        }) {
-                            Text(stringResource(R.string.session_add_set))
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(onClick = {
+                                setDialogPlanExerciseId = item.exercise.id
+                                setDialogTarget = null
+                            }) {
+                                Text(stringResource(R.string.session_add_set))
+                            }
                         }
                     }
                 }

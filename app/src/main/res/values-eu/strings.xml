@@ -300,6 +300,8 @@
     <string name="session_rest_default_option">Lehenetsia (%1$d s)</string>
     <string name="session_rest_no_timer">Tenporizadorerik gabe</string>
     <string name="session_exercise_settings">Ariketaren ezarpenak</string>
+    <string name="session_exercise_expand">Erakutsi ariketaren serieak</string>
+    <string name="session_exercise_collapse">Ezkutatu ariketaren serieak</string>
     <string name="session_add_set">Seriea gehitu</string>
     <string name="session_add_exercise">Ariketa gehitu</string>
     <string name="session_pick_exercise">Ariketa aukeratu</string>
@@ -569,6 +571,10 @@
     <string name="pr_result">1RM estimatua: %1$s kg</string>
     <string name="pr_result_invalid">Sartu pisua eta errepikapenak (1–12)</string>
     <string name="strength_title">Indar-maila</string>
+    <string name="strength_evolution_title">Ariketako indarraren bilakaera</string>
+    <string name="strength_evo_date">Data</string>
+    <string name="strength_evo_set">Serie onena</string>
+    <string name="strength_evo_e1rm">e1RM</string>
     <string name="strength_not_set">Osatu sexua eta gorputz-pisua mailak kalkulatzeko.</string>
     <string name="strength_none">—</string>
     <string name="strength_config">Konfiguratu sexua eta pisua</string>

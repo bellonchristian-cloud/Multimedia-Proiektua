@@ -300,6 +300,8 @@
     <string name="session_rest_default_option">Default (%1$d s)</string>
     <string name="session_rest_no_timer">No timer</string>
     <string name="session_exercise_settings">Exercise settings</string>
+    <string name="session_exercise_expand">Show exercise sets</string>
+    <string name="session_exercise_collapse">Hide exercise sets</string>
     <string name="session_add_set">Add set</string>
     <string name="session_add_exercise">Add exercise</string>
     <string name="session_pick_exercise">Pick exercise</string>
@@ -569,6 +571,10 @@
     <string name="pr_result">Estimated 1RM: %1$s kg</string>
     <string name="pr_result_invalid">Enter weight and reps (1–12)</string>
     <string name="strength_title">Strength level</string>
+    <string name="strength_evolution_title">Strength evolution by exercise</string>
+    <string name="strength_evo_date">Date</string>
+    <string name="strength_evo_set">Best set</string>
+    <string name="strength_evo_e1rm">e1RM</string>
     <string name="strength_not_set">Complete your sex and body weight to calculate levels.</string>
     <string name="strength_none">—</string>
     <string name="strength_config">Configure sex and weight</string>
