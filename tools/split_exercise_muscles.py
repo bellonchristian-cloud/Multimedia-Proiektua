@@ -246,7 +246,7 @@ def split_muscles(muscles: list[dict], name: str) -> list[dict]:
             items.append({
                 "muscleId": muscle_id,
                 "role": role,
-                "coefficient": ROLE_COEF[role],
+                "coefficient": muscle.get("coefficient", ROLE_COEF[role]),
                 "fixed": True,
             })
             continue
@@ -286,7 +286,7 @@ def split_muscles(muscles: list[dict], name: str) -> list[dict]:
         {
             "muscleId": item["muscleId"],
             "role": item["role"],
-            "coefficient": ROLE_COEF[item["role"]],
+            "coefficient": item["coefficient"],
         }
         for item in items
     ]

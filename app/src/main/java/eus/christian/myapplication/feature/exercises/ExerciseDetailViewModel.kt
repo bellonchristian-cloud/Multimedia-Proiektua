@@ -107,7 +107,7 @@ class ExerciseDetailViewModel @Inject constructor(
                     category = exercise.category,
                     bodyPart = exercise.bodyPart,
                 )
-                val activationParts = MuscleActivationEngine.parts(activationContext, muscles)
+                val activationParts = MuscleActivationEngine.displayParts(activationContext, muscles)
                 val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
                 val partUis = activationParts.map { part ->
                     ExerciseMusclePartUi(

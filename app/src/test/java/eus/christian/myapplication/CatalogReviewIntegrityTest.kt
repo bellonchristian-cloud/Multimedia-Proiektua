@@ -3,7 +3,9 @@ package eus.christian.myapplication
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.CatalogFile
+import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.model.ExerciseRole
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,10 +33,10 @@ class CatalogReviewIntegrityTest {
         "biceps", "forearm", "gluteal", "hamstring", "lower-back", "rhomboids",
         "rotator-cuff", "triceps", "upper-back",
     )
-    private val roleCoeff = mapOf(
-        ExerciseRole.PRIMARY.name to 1.0,
-        ExerciseRole.SECONDARY.name to 0.5,
-        ExerciseRole.STABILIZER.name to 0.25,
+    private val roleCoeffRange = mapOf(
+        ExerciseRole.PRIMARY.name to 0.70..1.00,
+        ExerciseRole.SECONDARY.name to 0.30..0.65,
+        ExerciseRole.STABILIZER.name to 0.10..0.30,
     )
 
     @Test
@@ -66,15 +68,51 @@ class CatalogReviewIntegrityTest {
             )
             muscles.forEach { muscle ->
                 assertTrue("${exercise.id}: muscleId inválido ${muscle.muscleId}", muscle.muscleId in allowedMuscles)
-                val expected = roleCoeff[muscle.role]
-                assertTrue("${exercise.id}: rol inválido ${muscle.role}", expected != null)
-                assertEquals("${exercise.id}/${muscle.muscleId}: coeficiente", expected!!, muscle.coefficient, 0.0001)
+                val range = roleCoeffRange[muscle.role]
+                assertTrue("${exercise.id}: rol inválido ${muscle.role}", range != null)
+                assertTrue(
+                    "${exercise.id}/${muscle.muscleId}: coeficiente ${muscle.coefficient} fuera de $range",
+                    muscle.coefficient in range!!,
+                )
+                val fifthSteps = muscle.coefficient * 20.0
+                assertEquals(
+                    "${exercise.id}/${muscle.muscleId}: coeficiente debe ser múltiplo de 0,05",
+                    fifthSteps.roundToInt().toDouble(),
+                    fifthSteps,
+                    0.0001,
+                )
             }
             if (!exercise.isCardio) {
                 assertTrue(
                     "${exercise.id}: ejercicio de fuerza sin PRIMARY",
                     muscles.any { it.role == ExerciseRole.PRIMARY.name },
                 )
+            }
+            val primaries = muscles.filter { it.role == ExerciseRole.PRIMARY.name }
+            if (primaries.isNotEmpty()) {
+                assertEquals(
+                    "${exercise.id}: debe haber un PRIMARY dominante a 1,00",
+                    1.0,
+                    primaries.maxOf { it.coefficient },
+                    0.0001,
+                )
+            }
+            muscles.groupBy { it.role }.forEach { (role, entries) ->
+                if (entries.size >= 2) {
+                    assertTrue(
+                        "${exercise.id}: todos los $role tienen el mismo coeficiente",
+                        entries.map { it.coefficient }.toSet().size > 1,
+                    )
+                }
+            }
+            muscles.groupBy { coarseGroup(it.muscleId) to it.role }.forEach { (key, entries) ->
+                if (entries.size >= 2) {
+                    assertEquals(
+                        "${exercise.id}: coeficientes repetidos en ${key.first}/${key.second}",
+                        entries.size,
+                        entries.map { it.coefficient }.toSet().size,
+                    )
+                }
             }
             val rank = mapOf(
                 ExerciseRole.PRIMARY.name to 0,
@@ -93,6 +131,17 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-medial-head").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-long-head").role)
         assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("teres-minor").role)
+        val benchTriceps = listOf(
+            "triceps-lateral-head", "triceps-medial-head", "triceps-long-head",
+        ).map { bench.getValue(it).coefficient }
+        assertEquals(3, benchTriceps.toSet().size)
+        val bodyUpTriceps = byId.getValue("0137").muscles.filter {
+            it.muscleId in listOf(
+                "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
+            )
+        }
+        assertEquals(3, bodyUpTriceps.map { it.coefficient }.toSet().size)
+        assertEquals(1, bodyUpTriceps.count { it.coefficient == 1.0 })
         // Los grupos nuevos se reparten en subpartes anatómicas concretas.
         val curl = byId.getValue("0023").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, curl.getValue("biceps-long-head").role)
@@ -147,5 +196,10 @@ class CatalogReviewIntegrityTest {
         val londonBridge = byId.getValue("0609").translations.getValue("en")
         assertTrue(londonBridge.steps.isNotEmpty())
         assertEquals("MACHINE_ASSISTED", londonBridge.source)
+    }
+
+    private fun coarseGroup(muscleId: String): String = when (muscleId) {
+        in MuscleActivationEngine.SUBPART_GROUPS -> muscleId
+        else -> MuscleActivationEngine.SUBPART_PARENT[muscleId] ?: muscleId
     }
 }

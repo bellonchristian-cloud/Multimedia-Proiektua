@@ -504,6 +504,36 @@ object MuscleActivationEngine {
             .sortedByDescending { it.stimulus }
     }
 
+    /**
+     * Variante para la ficha del ejercicio: si el catálogo usa un grupo grueso
+     * (`chest`, `quadriceps`, `abs`, `deltoids`), [parts] reparte el estímulo total
+     * entre sus partes para recuperación/volumen. Para mostrar porcentajes por
+     * parte coherentes con los grupos ya desglosados, se reescala cada grupo
+     * grueso de modo que su parte dominante conserve el estímulo del grupo.
+     */
+    fun displayParts(
+        context: ExerciseActivationContext,
+        muscles: List<ExerciseMuscleEntity>,
+    ): List<MusclePartActivation> {
+        val activations = parts(context, muscles)
+        val coarseGroups = muscles.map { it.muscleId }.filter { it in SUBPART_GROUPS }.toSet()
+        if (coarseGroups.isEmpty()) return activations
+        val factors = activations
+            .filter { it.coarseMuscleId in coarseGroups }
+            .groupBy { it.coarseMuscleId }
+            .mapValues { (_, group) ->
+                val maxStimulus = group.maxOf { it.stimulus }
+                val total = group.sumOf { it.stimulus }
+                if (maxStimulus > 0.0) total / maxStimulus else 1.0
+            }
+        return activations
+            .map { part ->
+                val factor = factors[part.coarseMuscleId]
+                if (factor == null) part else part.copy(stimulus = part.stimulus * factor)
+            }
+            .sortedByDescending { it.stimulus }
+    }
+
     private fun rolePriority(role: ExerciseRole): Int = when (role) {
         ExerciseRole.PRIMARY -> 3
         ExerciseRole.SECONDARY -> 2

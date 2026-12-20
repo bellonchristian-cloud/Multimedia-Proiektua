@@ -1,9 +1,11 @@
 """Carga, valida y aplica la revisión anatómica curada de músculos del catálogo.
 
 `tools/exercise_muscle_review.json` contiene la revisión individual de los
-1.324 ejercicios (primarios, sinergistas y estabilizadores con coeficientes
-canónicos). Los importadores y `tools/apply_muscle_review.py` la aplican para
-que una reimportación del dataset no pierda la revisión.
+1.324 ejercicios (primarios, sinergistas y estabilizadores) con coeficientes
+graduados por músculo/parte dentro de rangos por rol (múltiplos de 0,05):
+PRIMARY 0,70–1,00 (al menos uno a 1,00 si hay primarios), SECONDARY 0,30–0,65
+y STABILIZER 0,10–0,30. Los importadores y `tools/apply_muscle_review.py` la
+aplican para que una reimportación del dataset no pierda la revisión.
 """
 from __future__ import annotations
 
@@ -12,6 +14,12 @@ from pathlib import Path
 from typing import Any
 
 ROLE_COEFF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
+ROLE_COEFF_RANGES = {
+    "PRIMARY": (0.70, 1.00),
+    "SECONDARY": (0.30, 0.65),
+    "STABILIZER": (0.10, 0.30),
+}
+COEFF_STEP = 0.05
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 DEFAULT_REVIEW_PATH = Path(__file__).resolve().with_name("exercise_muscle_review.json")
 
@@ -39,14 +47,15 @@ class MuscleReviewError(ValueError):
 
 
 def canonicalize_muscles(muscles: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Devuelve una copia ordenada por rol y muscleId, con coeficientes canónicos."""
+    """Devuelve una copia ordenada por rol y muscleId, conservando el coeficiente gradual."""
     result = []
     for muscle in muscles:
         role = muscle["role"]
+        coefficient = float(muscle.get("coefficient", ROLE_COEFF[role]))
         result.append({
             "muscleId": muscle["muscleId"],
             "role": role,
-            "coefficient": ROLE_COEFF[role],
+            "coefficient": round(coefficient, 2),
         })
     return sorted(result, key=lambda m: (ROLE_RANK[m["role"]], m["muscleId"]))
 
@@ -85,10 +94,30 @@ def validate_muscles(
             continue
         if role == "PRIMARY":
             has_primary = True
-        if abs(float(coefficient) - ROLE_COEFF[role]) > 1e-9:
+        try:
+            numeric = float(coefficient)
+        except (TypeError, ValueError):
+            errors.append(f"{exercise_id}: coeficiente no numérico {coefficient!r}")
+            continue
+        low, high = ROLE_COEFF_RANGES[role]
+        if numeric < low - 1e-9 or numeric > high + 1e-9:
             errors.append(
-                f"{exercise_id}: coeficiente {coefficient} no coincide con {role}"
+                f"{exercise_id}: coeficiente {coefficient} fuera de rango "
+                f"[{low:.2f}, {high:.2f}] para {role}"
             )
+        steps = numeric / COEFF_STEP
+        if abs(steps - round(steps)) > 1e-6:
+            errors.append(
+                f"{exercise_id}: coeficiente {coefficient} no es múltiplo de {COEFF_STEP}"
+            )
+    if has_primary and not any(
+        isinstance(muscle, dict)
+        and muscle.get("role") == "PRIMARY"
+        and isinstance(muscle.get("coefficient"), (int, float))
+        and abs(float(muscle["coefficient"]) - 1.0) < 1e-9
+        for muscle in muscles
+    ):
+        errors.append(f"{exercise_id}: sin PRIMARY con coeficiente 1.00")
     if is_cardio is False and not has_primary:
         errors.append(f"{exercise_id}: ejercicio de fuerza sin músculo PRIMARY")
     return errors

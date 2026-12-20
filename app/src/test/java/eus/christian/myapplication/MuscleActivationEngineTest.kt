@@ -280,6 +280,59 @@ class MuscleActivationEngineTest {
     }
 
     @Test
+    fun gradedCoefficientsDifferentiateMusclePartsAndSynergists() {
+        val tricepsHeads = listOf(
+            muscle("triceps-long-head", ExerciseRole.PRIMARY, 1.0),
+            muscle("triceps-lateral-head", ExerciseRole.PRIMARY, 0.75),
+            muscle("triceps-medial-head", ExerciseRole.PRIMARY, 0.65),
+        )
+        val triceps = stimulus("barbell lying triceps extension", tricepsHeads)
+        assertEquals(3, triceps.values.map { it }.toSet().size)
+        assertEquals(1.0, triceps.getValue("triceps-long-head"), 0.0001)
+        assertTrue(triceps.getValue("triceps-long-head") > triceps.getValue("triceps-lateral-head"))
+        assertTrue(triceps.getValue("triceps-lateral-head") > triceps.getValue("triceps-medial-head"))
+
+        val mixed = listOf(
+            muscle("chest", ExerciseRole.PRIMARY, 1.0),
+            muscle("front-deltoid", ExerciseRole.SECONDARY, 0.60),
+            muscle("triceps-long-head", ExerciseRole.SECONDARY, 0.45),
+            muscle("teres-minor", ExerciseRole.STABILIZER, 0.20),
+            muscle("rotator-cuff", ExerciseRole.STABILIZER, 0.10),
+        )
+        val parts = stimulus("barbell bench press", mixed)
+        assertTrue(parts.getValue("front-deltoid") > parts.getValue("triceps-long-head"))
+        assertTrue(parts.getValue("teres-minor") > parts.getValue("rotator-cuff"))
+        assertEquals(6, parts.size)
+        assertEquals(parts.size, parts.values.toSet().size)
+    }
+
+    @Test
+    fun displayPartsNormalizeCoarseGroupsForExerciseDetail() {
+        val muscles = listOf(
+            muscle("quadriceps", ExerciseRole.PRIMARY, 1.0),
+            muscle("gluteus-maximus", ExerciseRole.SECONDARY, 0.55),
+            muscle("erector-spinae", ExerciseRole.STABILIZER, 0.20),
+        )
+        val raw = MuscleActivationEngine.parts(context("barbell squat"), muscles).associateBy { it.muscleId }
+        val display = MuscleActivationEngine.displayParts(context("barbell squat"), muscles)
+            .associateBy { it.muscleId }
+        assertTrue(raw.getValue("central-quad").stimulus < 0.5)
+        assertEquals(1.0, display.getValue("central-quad").stimulus, 0.0001)
+        assertTrue(display.getValue("central-quad").stimulus > display.getValue("outer-quad").stimulus)
+        assertTrue(display.getValue("outer-quad").stimulus > display.getValue("inner-quad").stimulus)
+        assertTrue(display.getValue("central-quad").stimulus > display.getValue("gluteus-maximus").stimulus)
+        assertTrue(display.getValue("gluteus-maximus").stimulus > display.getValue("inner-quad").stimulus)
+
+        val leafTriceps = listOf(
+            muscle("triceps-long-head", ExerciseRole.PRIMARY, 1.0),
+            muscle("triceps-lateral-head", ExerciseRole.PRIMARY, 0.75),
+        )
+        val leafRaw = MuscleActivationEngine.parts(context("cable pushdown"), leafTriceps)
+        val leafDisplay = MuscleActivationEngine.displayParts(context("cable pushdown"), leafTriceps)
+        assertEquals(leafRaw, leafDisplay)
+    }
+
+    @Test
     fun forearmCompartmentsFollowWristAndGripPattern() {
         val forearm = listOf(muscle("forearm", ExerciseRole.PRIMARY, 1.0))
         val wristCurl = stimulus("barbell wrist curl", forearm)
