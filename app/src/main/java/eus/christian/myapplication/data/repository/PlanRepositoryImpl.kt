@@ -21,6 +21,7 @@ import eus.christian.myapplication.domain.model.ScheduleType
 import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.PlanRepository
+import eus.christian.myapplication.domain.repository.PlanSessionSummary
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -111,6 +112,11 @@ class PlanRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getSessions(planId: String): List<PlanSessionEntity> = planDao.getSessions(planId)
+
+    override suspend fun getSessionSummaries(planId: String): List<PlanSessionSummary> =
+        planDao.getSessionSummaries(planId).map {
+            PlanSessionSummary(it.id, it.name, it.exerciseCount, it.setCount)
+        }
 
     override suspend fun getSession(sessionId: String): PlanSessionEntity? = planDao.getSession(sessionId)
 
@@ -252,6 +258,9 @@ class PlanRepositoryImpl @Inject constructor(
 
     override suspend fun getPlanSets(planExerciseId: String): List<PlanSetEntity> =
         planDao.getSets(planExerciseId)
+
+    override suspend fun getPlanSetsForExercises(planExerciseIds: List<String>): List<PlanSetEntity> =
+        if (planExerciseIds.isEmpty()) emptyList() else planDao.getSetsForExercises(planExerciseIds)
 
     override suspend fun addSet(
         planExerciseId: String,

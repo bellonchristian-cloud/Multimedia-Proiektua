@@ -25,6 +25,9 @@ interface ProfileDao {
     @Query("SELECT * FROM body_weight_log ORDER BY measuredAt DESC LIMIT 1")
     fun observeLatestWeight(): Flow<BodyWeightLogEntity?>
 
+    @Query("SELECT * FROM body_weight_log ORDER BY measuredAt DESC LIMIT 1")
+    suspend fun getLatestWeight(): BodyWeightLogEntity?
+
     @Query("SELECT * FROM body_weight_log ORDER BY measuredAt DESC")
     suspend fun getWeightHistory(): List<BodyWeightLogEntity>
 }

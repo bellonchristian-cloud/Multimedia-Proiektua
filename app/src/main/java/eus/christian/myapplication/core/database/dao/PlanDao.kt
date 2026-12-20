@@ -15,6 +15,13 @@ import eus.christian.myapplication.core.database.entity.PlanSessionEntity
 import eus.christian.myapplication.core.database.entity.PlanSetEntity
 import kotlinx.coroutines.flow.Flow
 
+data class PlanSessionSummaryRow(
+    val id: String,
+    val name: String,
+    val exerciseCount: Int,
+    val setCount: Int,
+)
+
 @Dao
 interface PlanDao {
     @Query("SELECT * FROM plans ORDER BY createdAt DESC")
@@ -77,6 +84,21 @@ interface PlanDao {
     @Query("SELECT * FROM plan_sessions WHERE planId = :planId ORDER BY orderIndex")
     suspend fun getSessions(planId: String): List<PlanSessionEntity>
 
+    @Query(
+        """
+        SELECT ps.id AS id, ps.name AS name,
+               COUNT(DISTINCT pe.id) AS exerciseCount,
+               COUNT(pls.id) AS setCount
+        FROM plan_sessions ps
+        LEFT JOIN plan_exercises pe ON pe.planSessionId = ps.id
+        LEFT JOIN plan_sets pls ON pls.planExerciseId = pe.id
+        WHERE ps.planId = :planId
+        GROUP BY ps.id, ps.name, ps.orderIndex
+        ORDER BY ps.orderIndex
+        """,
+    )
+    suspend fun getSessionSummaries(planId: String): List<PlanSessionSummaryRow>
+
     @Query("SELECT * FROM plan_sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: String): PlanSessionEntity?
 
@@ -103,6 +125,9 @@ interface PlanDao {
 
     @Query("SELECT * FROM plan_sets WHERE planExerciseId = :planExerciseId ORDER BY setIndex")
     suspend fun getSets(planExerciseId: String): List<PlanSetEntity>
+
+    @Query("SELECT * FROM plan_sets WHERE planExerciseId IN (:planExerciseIds) ORDER BY planExerciseId, setIndex")
+    suspend fun getSetsForExercises(planExerciseIds: List<String>): List<PlanSetEntity>
 
     @Query("DELETE FROM plan_exercises WHERE id = :planExerciseId")
     suspend fun deletePlanExercise(planExerciseId: String)

@@ -14,6 +14,8 @@ import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.PlanRepository
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,14 +47,20 @@ class PlanDetailViewModel @Inject constructor(
             if (plan == null) {
                 PlanDetailUiState(loading = false)
             } else {
-                PlanDetailUiState(
-                    loading = false,
-                    plan = plan,
-                    sessions = repository.getSessions(planId),
-                    schedule = repository.getScheduleDays(planId).associateBy { it.dayOfWeek },
-                    cycleSteps = repository.getCycleSteps(planId),
-                    cycleState = repository.getCycleState(planId),
-                )
+                coroutineScope {
+                    val sessionsDeferred = async { repository.getSessions(planId) }
+                    val scheduleDeferred = async { repository.getScheduleDays(planId) }
+                    val cycleStepsDeferred = async { repository.getCycleSteps(planId) }
+                    val cycleStateDeferred = async { repository.getCycleState(planId) }
+                    PlanDetailUiState(
+                        loading = false,
+                        plan = plan,
+                        sessions = sessionsDeferred.await(),
+                        schedule = scheduleDeferred.await().associateBy { it.dayOfWeek },
+                        cycleSteps = cycleStepsDeferred.await(),
+                        cycleState = cycleStateDeferred.await(),
+                    )
+                }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanDetailUiState())

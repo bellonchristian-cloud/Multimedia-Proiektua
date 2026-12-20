@@ -71,7 +71,7 @@ Principios rectores:
 
 ## 4. Requisitos no funcionales
 
-- **Rendimiento**: listas largas perezosas (`LazyColumn`), carga diferida de GIFs locales desde `assets/` con Coil, mapa en `Canvas` nativo.
+- **Rendimiento**: listas largas perezosas (`LazyColumn`), carga diferida de GIFs locales desde `assets/` con Coil y caché de imágenes, mapa en `Canvas` nativo, Inicio con refresco ligero, consultas Room por lotes/en paralelo y caché por idioma de filas de biblioteca.
 - **Distribución**: solo **GitHub Releases** (APK firmado) y, opcionalmente, **F-Droid**. Sin Play Store: no aplican Play Asset Delivery ni los límites/formularios de Play. Para F-Droid el código debe tener licencia FLOSS, sin dependencias propietarias/Google Play Services, compilar desde las fuentes con los assets incluidos en el repo y declarar posibles anti-features (media © Gym visual, conexión opcional a Supabase); revisar también el tamaño y los assets binarios del repo.
 - **Tamaño de la app**: los recursos empaquetados suman ~131 MB de media (GIFs ~123 MB + miniaturas ~8,5 MB) más el JSON compacto; optimizar (GIF→WebP animado, JSON reducido, base Room pre-poblada) y medir el APK en Fase 0.
 - **Privacidad/seguridad**: datos locales por defecto; la única conexión de red es Supabase para la parte social opcional (permiso `INTERNET` documentado en privacidad); RLS en Supabase; claves de Supabase fuera de Git (`local.properties`/variables); nunca guardar contraseñas localmente.

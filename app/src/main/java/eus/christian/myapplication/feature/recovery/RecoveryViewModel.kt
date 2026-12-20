@@ -17,6 +17,8 @@ import eus.christian.myapplication.domain.model.MuscleRecovery
 import eus.christian.myapplication.domain.model.RecoveryOverview
 import eus.christian.myapplication.domain.repository.RecoveryRepository
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,18 +103,23 @@ class RecoveryViewModel @Inject constructor(
         viewModelScope.launch {
             val now = clock.now()
             val today = clock.today()
-            val overview = repository.getOverview(now, today)
             val current = _state.value
-            val effectiveGender = if (profileDao.getProfile()?.sex == Sex.FEMALE) "female" else "male"
-            val asset = muscleMapAssets.load(effectiveGender, current.side)
-            _state.update {
-                it.copy(
-                    loading = false,
-                    overview = overview,
-                    gender = effectiveGender,
-                    bodyAsset = asset,
-                    selectedMuscleId = it.selectedMuscleId ?: overview.muscles.keys.firstOrNull(),
-                )
+            coroutineScope {
+                val overviewDeferred = async { repository.getOverview(now, today) }
+                val profileDeferred = async { profileDao.getProfile() }
+                val effectiveGender = if (profileDeferred.await()?.sex == Sex.FEMALE) "female" else "male"
+                val assetDeferred = async { muscleMapAssets.load(effectiveGender, current.side) }
+                val overview = overviewDeferred.await()
+                val asset = assetDeferred.await()
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        overview = overview,
+                        gender = effectiveGender,
+                        bodyAsset = asset,
+                        selectedMuscleId = it.selectedMuscleId ?: overview.muscles.keys.firstOrNull(),
+                    )
+                }
             }
         }
     }

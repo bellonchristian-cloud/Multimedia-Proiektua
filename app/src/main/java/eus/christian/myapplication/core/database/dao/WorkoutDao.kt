@@ -183,6 +183,16 @@ interface WorkoutDao {
 
     @Query(
         """
+        SELECT s.* FROM session_sets s
+        INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        WHERE se.workoutSessionId = :sessionId
+        ORDER BY se.orderIndex, s.setIndex
+        """,
+    )
+    suspend fun getSessionSetsForSession(sessionId: String): List<SessionSetEntity>
+
+    @Query(
+        """
         SELECT s.id AS setId, s.sessionExerciseId AS sessionExerciseId, s.setIndex AS setIndex,
                s.repMin AS repMin, s.repMax AS repMax, s.targetWeightKg AS targetWeightKg,
                s.targetRir AS targetRir, s.isWarmup AS isWarmup, s.isExtraAdded AS isExtraAdded,

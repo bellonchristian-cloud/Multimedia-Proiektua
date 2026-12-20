@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -203,7 +204,12 @@ fun ProgressDashboard(
         expandedSections = if (id in expandedSections) expandedSections - id else expandedSections + id
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LaunchedEffect(Unit) {
+        if (viewModel.state.value.loading) viewModel.refresh()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!viewModel.state.value.loading) viewModel.refresh()
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),

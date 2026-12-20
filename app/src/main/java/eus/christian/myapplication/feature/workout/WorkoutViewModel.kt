@@ -32,6 +32,9 @@ import eus.christian.myapplication.service.SessionReminderWorker
 import eus.christian.myapplication.service.WorkoutTimerService
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -245,12 +248,21 @@ class WorkoutViewModel @Inject constructor(
         val known = _state.value.exerciseInfo
         val missing = exercises.map { it.exercise.exerciseId }.distinct().filter { it !in known }
         if (missing.isEmpty()) return
-        val info = missing.associateWith { id ->
-            runCatching { workoutRepository.getExerciseChoice(id, "es") }.getOrNull()
-        }.filterValues { it != null }.mapValues { it.value!! }
-        val last = missing.associateWith { id ->
-            runCatching { workoutRepository.getLastExercisePerformance(id) }.getOrDefault(emptyList())
+        val loaded = coroutineScope {
+            missing.map { id ->
+                async {
+                    val infoDeferred = async {
+                        runCatching { workoutRepository.getExerciseChoice(id, "es") }.getOrNull()
+                    }
+                    val lastDeferred = async {
+                        runCatching { workoutRepository.getLastExercisePerformance(id) }.getOrDefault(emptyList())
+                    }
+                    id to (infoDeferred.await() to lastDeferred.await())
+                }
+            }.awaitAll()
         }
+        val info = loaded.mapNotNull { (id, pair) -> pair.first?.let { id to it } }.toMap()
+        val last = loaded.associate { (id, pair) -> id to pair.second }
         _state.update {
             it.copy(
                 exerciseInfo = it.exerciseInfo + info,

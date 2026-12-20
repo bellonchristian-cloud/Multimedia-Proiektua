@@ -10,6 +10,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -31,20 +32,22 @@ class TimerSettingsViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(TimerSettingsUiState())
     val state: StateFlow<TimerSettingsUiState> = _state.asStateFlow()
-    private val names = MutableStateFlow<Map<String, String>>(emptyMap())
 
     init {
         viewModelScope.launch {
-            names.value = runCatching {
-                exerciseDao.getAllBasic().associate { item ->
-                    item.id to ExerciseNameFormatter.withoutVariant(item.nameOriginal)
+            combine(preferences.exerciseRestOverrides, preferences.defaultRestSec) { overrides, base ->
+                overrides.filterValues { it != base } to base
+            }.collectLatest { (overrides, base) ->
+                val exerciseNames = if (overrides.isEmpty()) {
+                    emptyMap()
+                } else {
+                    runCatching {
+                        exerciseDao.getByIds(overrides.keys.toList()).associate { item ->
+                            item.id to ExerciseNameFormatter.withoutVariant(item.nameOriginal)
+                        }
+                    }.getOrDefault(emptyMap())
                 }
-            }.getOrDefault(emptyMap())
-        }
-        viewModelScope.launch {
-            combine(preferences.exerciseRestOverrides, preferences.defaultRestSec, names) { overrides, base, exerciseNames ->
                 val items = overrides
-                    .filterValues { it != base }
                     .map { (id, seconds) ->
                         ExerciseTimerOverrideUi(
                             exerciseId = id,
@@ -53,8 +56,8 @@ class TimerSettingsViewModel @Inject constructor(
                         )
                     }
                     .sortedBy { it.name.lowercase() }
-                TimerSettingsUiState(defaultRestSec = base, overrides = items)
-            }.collect { _state.value = it }
+                _state.value = TimerSettingsUiState(defaultRestSec = base, overrides = items)
+            }
         }
     }
 

@@ -22,6 +22,8 @@ import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.repository.PlanRepository
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -76,11 +78,30 @@ class SessionEditorViewModel @Inject constructor(
     val picker: StateFlow<ExercisePickerState> = _picker.asStateFlow()
     private var pickerSearchJob: Job? = null
 
-    private suspend fun load(): SessionEditorUiState {
-        val session = planRepository.getSession(sessionId) ?: return SessionEditorUiState(loading = false)
-        val exercises = planRepository.getPlanExercises(sessionId).map { planExercise ->
-            val exercise = exerciseDao.getById(planExercise.exerciseId)
-            val translations = exerciseDao.getTranslations(planExercise.exerciseId)
+    private suspend fun load(): SessionEditorUiState = coroutineScope {
+        val sessionDeferred = async { planRepository.getSession(sessionId) }
+        val planExercisesDeferred = async { planRepository.getPlanExercises(sessionId) }
+        val cardioDeferred = async { planRepository.getCardioTemplates(sessionId) }
+        val restDeferred = async { preferences.defaultRestSec.first() }
+        val session = sessionDeferred.await() ?: return@coroutineScope SessionEditorUiState(loading = false)
+        val planExercises = planExercisesDeferred.await()
+        val exerciseIds = planExercises.map { it.exerciseId }.distinct()
+        val planExerciseIds = planExercises.map { it.id }
+        val setsDeferred = async {
+            if (planExerciseIds.isEmpty()) emptyList() else planRepository.getPlanSetsForExercises(planExerciseIds)
+        }
+        val exercisesDeferred = async {
+            if (exerciseIds.isEmpty()) emptyList() else exerciseDao.getByIds(exerciseIds)
+        }
+        val translationsDeferred = async {
+            if (exerciseIds.isEmpty()) emptyList() else exerciseDao.getTranslationsFor(exerciseIds)
+        }
+        val exercisesById = exercisesDeferred.await().associateBy { it.id }
+        val translationsByExercise = translationsDeferred.await().groupBy { it.exerciseId }
+        val setsByExercise = setsDeferred.await().groupBy { it.planExerciseId }
+        val exercises = planExercises.map { planExercise ->
+            val exercise = exercisesById[planExercise.exerciseId]
+            val translations = translationsByExercise[planExercise.exerciseId].orEmpty()
             val translated = translations.firstOrNull { it.lang == contentLang }?.name
                 ?: translations.firstOrNull { it.lang == "es" }?.name
             PlanExerciseUi(
@@ -88,16 +109,16 @@ class SessionEditorViewModel @Inject constructor(
                 name = ExerciseNameFormatter.withoutVariant(
                     translated ?: exercise?.nameOriginal ?: planExercise.exerciseId,
                 ),
-                sets = planRepository.getPlanSets(planExercise.id),
+                sets = setsByExercise[planExercise.id].orEmpty(),
                 isBodyWeight = BodyWeightLoad.isBodyWeightExercise(exercise?.equipment),
             )
         }
-        return SessionEditorUiState(
+        SessionEditorUiState(
             loading = false,
             session = session,
             exercises = exercises,
-            cardioTemplates = planRepository.getCardioTemplates(sessionId),
-            defaultRestSec = preferences.defaultRestSec.first(),
+            cardioTemplates = cardioDeferred.await(),
+            defaultRestSec = restDeferred.await(),
         )
     }
 

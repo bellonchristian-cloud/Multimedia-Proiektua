@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,10 +85,13 @@ fun HomeScreen(
     var showSkipDialog by remember { mutableStateOf<ScheduledOccurrenceEntity?>(null) }
     var showCardioDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        progressViewModel.refreshOverview()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         todayViewModel.refresh()
         if (!progressViewModel.state.value.loading) {
-            progressViewModel.refresh()
+            progressViewModel.refreshOverview()
         }
     }
 

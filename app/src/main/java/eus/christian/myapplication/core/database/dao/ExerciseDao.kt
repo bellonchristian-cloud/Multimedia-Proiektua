@@ -20,6 +20,12 @@ data class ExerciseBasic(
     val nameOriginal: String,
 )
 
+data class CatalogCounts(
+    val exerciseCount: Int,
+    val translationCount: Int,
+    val muscleMappingCount: Int,
+)
+
 @Dao
 interface ExerciseDao {
     @Query("SELECT COUNT(*) FROM exercises")
@@ -33,6 +39,34 @@ interface ExerciseDao {
 
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getById(id: String): ExerciseEntity?
+
+    @Query("SELECT * FROM exercises WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<ExerciseEntity>
+
+    @Query(
+        """
+        SELECT COALESCE(
+            (SELECT t.name FROM exercise_translations t
+             WHERE t.exerciseId = e.id AND t.lang = :lang LIMIT 1),
+            (SELECT t.name FROM exercise_translations t
+             WHERE t.exerciseId = e.id AND t.lang = 'es' LIMIT 1),
+            e.nameOriginal
+        )
+        FROM exercises e
+        WHERE e.id = :exerciseId
+        """,
+    )
+    suspend fun getLocalizedName(exerciseId: String, lang: String): String?
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM exercises) AS exerciseCount,
+            (SELECT COUNT(*) FROM exercise_translations WHERE lang = :lang) AS translationCount,
+            (SELECT COUNT(*) FROM exercise_muscles) AS muscleMappingCount
+        """,
+    )
+    suspend fun getCatalogCounts(lang: String): CatalogCounts
 
     @Query("SELECT id, nameOriginal FROM exercises")
     suspend fun getAllBasic(): List<ExerciseBasic>

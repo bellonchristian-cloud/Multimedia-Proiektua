@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 data class ExerciseMusclePartUi(
@@ -86,96 +87,106 @@ class ExerciseDetailViewModel @Inject constructor(
                 _state.value = ExerciseDetailUiState(loading = false)
                 return@launch
             }
-            val translations = exerciseDao.getTranslations(exerciseId).associateBy { it.lang }
-            val muscles = exerciseDao.getMuscles(exerciseId)
-            val activationContext = ExerciseActivationContext(
-                nameOriginal = exercise.nameOriginal,
-                target = exercise.target,
-                muscleGroup = exercise.muscleGroup,
-                equipment = exercise.equipment,
-                category = exercise.category,
-                bodyPart = exercise.bodyPart,
-            )
-            val activationParts = MuscleActivationEngine.parts(activationContext, muscles)
-            val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
-            val partUis = activationParts.map { part ->
-                ExerciseMusclePartUi(
-                    muscleId = part.muscleId,
-                    role = part.role,
-                    stimulus = part.stimulus,
-                    relativePercent = ((part.stimulus / maxStimulus) * 100.0)
-                        .roundToInt()
-                        .coerceIn(1, 100),
+            coroutineScope {
+                val translationsDeferred = async { exerciseDao.getTranslations(exerciseId) }
+                val musclesDeferred = async { exerciseDao.getMuscles(exerciseId) }
+                val bodyWeightDeferred = async {
+                    runCatching { profileDao.getLatestWeight()?.weightKg }.getOrNull()
+                }
+                val evolutionRowsDeferred = async {
+                    workoutDao.getStrengthEvolutionRows(exerciseId)
+                }
+                val translations = translationsDeferred.await().associateBy { it.lang }
+                val muscles = musclesDeferred.await()
+                val activationContext = ExerciseActivationContext(
+                    nameOriginal = exercise.nameOriginal,
+                    target = exercise.target,
+                    muscleGroup = exercise.muscleGroup,
+                    equipment = exercise.equipment,
+                    category = exercise.category,
+                    bodyPart = exercise.bodyPart,
                 )
-            }
-            fun roleRank(role: ExerciseRole): Int = when (role) {
-                ExerciseRole.PRIMARY -> 3
-                ExerciseRole.SECONDARY -> 2
-                ExerciseRole.STABILIZER -> 1
-            }
-            val muscleGroups = activationParts.zip(partUis)
-                .groupBy { (activation, _) -> activation.coarseMuscleId }
-                .map { (groupId, items) ->
-                    val parts = items.map { it.second }.sortedWith(
-                        compareByDescending<ExerciseMusclePartUi> { roleRank(it.role) }
-                            .thenByDescending { it.stimulus },
-                    )
-                    ExerciseMuscleGroupUi(
-                        groupId = groupId,
-                        role = parts.first().role,
-                        parts = parts,
+                val activationParts = MuscleActivationEngine.parts(activationContext, muscles)
+                val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
+                val partUis = activationParts.map { part ->
+                    ExerciseMusclePartUi(
+                        muscleId = part.muscleId,
+                        role = part.role,
+                        stimulus = part.stimulus,
+                        relativePercent = ((part.stimulus / maxStimulus) * 100.0)
+                            .roundToInt()
+                            .coerceIn(1, 100),
                     )
                 }
-                .sortedWith(
-                    compareByDescending<ExerciseMuscleGroupUi> { roleRank(it.role) }
-                        .thenByDescending { group -> group.parts.maxOfOrNull { it.stimulus } ?: 0.0 },
-                )
-            val langs = listOf("es", "eu", "en")
-            val labelIds = (
-                muscles.map { it.muscleId } +
-                    activationParts.map { it.muscleId } +
-                    muscleGroups.map { it.groupId }
-                ).distinct()
-            val muscleLabels = langs.associateWith { lang ->
-                labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
-            }
-            val bodyWeightKg = runCatching { profileDao.observeLatestWeight().first()?.weightKg }.getOrNull()
-            val strengthEvolution = StrengthEvolutionEngine.points(
-                rows = workoutDao.getStrengthEvolutionRows(exerciseId).map { row ->
-                    StrengthEvolutionInput(
-                        sessionId = row.sessionId,
-                        localDate = row.localDate,
-                        weightKg = row.weightKg,
-                        reps = row.reps,
-                        repsRight = row.repsRight,
-                        rir = row.rir,
-                        isPerSide = row.isPerSide,
-                        equipment = row.equipment,
-                    )
-                },
-                bodyWeightKg = bodyWeightKg,
-            )
-            val primaryIds = muscles.filter { it.role == ExerciseRole.PRIMARY }.map { it.muscleId }
-            val targetLabels = langs.associateWith { lang ->
-                if (primaryIds.isNotEmpty()) {
-                    primaryIds.joinToString(", ") { muscleLabels[lang]?.get(it) ?: it }
-                } else {
-                    taxonomy.targetLabel(exercise.target, lang)
+                fun roleRank(role: ExerciseRole): Int = when (role) {
+                    ExerciseRole.PRIMARY -> 3
+                    ExerciseRole.SECONDARY -> 2
+                    ExerciseRole.STABILIZER -> 1
                 }
+                val muscleGroups = activationParts.zip(partUis)
+                    .groupBy { (activation, _) -> activation.coarseMuscleId }
+                    .map { (groupId, items) ->
+                        val parts = items.map { it.second }.sortedWith(
+                            compareByDescending<ExerciseMusclePartUi> { roleRank(it.role) }
+                                .thenByDescending { it.stimulus },
+                        )
+                        ExerciseMuscleGroupUi(
+                            groupId = groupId,
+                            role = parts.first().role,
+                            parts = parts,
+                        )
+                    }
+                    .sortedWith(
+                        compareByDescending<ExerciseMuscleGroupUi> { roleRank(it.role) }
+                            .thenByDescending { group -> group.parts.maxOfOrNull { it.stimulus } ?: 0.0 },
+                    )
+                val langs = listOf("es", "eu", "en")
+                val labelIds = (
+                    muscles.map { it.muscleId } +
+                        activationParts.map { it.muscleId } +
+                        muscleGroups.map { it.groupId }
+                    ).distinct()
+                val muscleLabels = langs.associateWith { lang ->
+                    labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
+                }
+                val bodyWeightKg = bodyWeightDeferred.await()
+                val strengthEvolution = StrengthEvolutionEngine.points(
+                    rows = evolutionRowsDeferred.await().map { row ->
+                        StrengthEvolutionInput(
+                            sessionId = row.sessionId,
+                            localDate = row.localDate,
+                            weightKg = row.weightKg,
+                            reps = row.reps,
+                            repsRight = row.repsRight,
+                            rir = row.rir,
+                            isPerSide = row.isPerSide,
+                            equipment = row.equipment,
+                        )
+                    },
+                    bodyWeightKg = bodyWeightKg,
+                )
+                val primaryIds = muscles.filter { it.role == ExerciseRole.PRIMARY }.map { it.muscleId }
+                val targetLabels = langs.associateWith { lang ->
+                    if (primaryIds.isNotEmpty()) {
+                        primaryIds.joinToString(", ") { muscleLabels[lang]?.get(it) ?: it }
+                    } else {
+                        taxonomy.targetLabel(exercise.target, lang)
+                    }
+                }
+                _state.value = _state.value.copy(
+                    loading = false,
+                    exercise = exercise,
+                    translations = translations,
+                    muscles = muscles,
+                    muscleParts = partUis,
+                    muscleGroups = muscleGroups,
+                    categoryLabels = langs.associateWith { taxonomy.categoryLabel(exercise.category, it) },
+                    equipmentLabels = langs.associateWith { taxonomy.equipmentLabel(exercise.equipment, it) },
+                    muscleLabels = muscleLabels,
+                    targetLabels = targetLabels,
+                    strengthEvolution = strengthEvolution,
+                )
             }
-            _state.value = _state.value.copy(
-                loading = false,
-                exercise = exercise,
-                translations = translations,
-                muscles = muscles,
-                muscleParts = partUis,
-                muscleGroups = muscleGroups,
-                categoryLabels = langs.associateWith { taxonomy.categoryLabel(exercise.category, it) },
-                equipmentLabels = langs.associateWith { taxonomy.equipmentLabel(exercise.equipment, it) },
-                muscleLabels = muscleLabels,
-                targetLabels = targetLabels,
-                strengthEvolution = strengthEvolution,
-            )
         }
     }
 

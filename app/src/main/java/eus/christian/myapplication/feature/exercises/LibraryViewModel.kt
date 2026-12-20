@@ -13,8 +13,12 @@ import eus.christian.myapplication.core.util.TextNormalizer
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.model.ExerciseRole
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +64,11 @@ class LibraryViewModel @Inject constructor(
     private var allRows: List<ExerciseRowUi> = emptyList()
     private var loadJob: Job? = null
 
+    companion object {
+        // El catálogo empaquetado es estático durante el proceso; evita reconstruir 1.324 filas al reabrir la biblioteca.
+        private val libraryCache = ConcurrentHashMap<String, LibraryUiState>()
+    }
+
     fun load(lang: String, query: String) {
         val normalizedLang = when (lang) {
             "eu" -> "eu"
@@ -72,53 +81,77 @@ class LibraryViewModel @Inject constructor(
             applyFilters()
             return
         }
+        val cached = libraryCache[normalizedLang]
+        if (cached != null) {
+            allRows = cached.rows
+            _state.value = cached.copy(query = query)
+            applyFilters()
+            return
+        }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.value = LibraryUiState(loading = true, lang = normalizedLang, query = query)
             runCatching {
-                exerciseDao.getDisplayPage(lang = normalizedLang, limit = 2000, offset = 0)
-            }.onSuccess { data ->
-                val musclesByExercise = exerciseDao.getAllMuscles().groupBy { it.exerciseId }
+                coroutineScope {
+                    val pageDeferred = async {
+                        exerciseDao.getDisplayPage(lang = normalizedLang, limit = 2000, offset = 0)
+                    }
+                    val musclesDeferred = async { exerciseDao.getAllMuscles() }
+                    pageDeferred.await() to musclesDeferred.await()
+                }
+            }.onSuccess { (data, allMuscles) ->
+                val musclesByExercise = allMuscles.groupBy { it.exerciseId }
                 val rows = withContext(Dispatchers.Default) {
                     val lang = _state.value.lang
-                    data.map { row ->
-                        val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
-                        val searchText = display + " " +
-                            ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal)
-                        ExerciseRowUi(
-                            row = row,
-                            categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
-                            equipmentLabel = taxonomy.equipmentLabel(row.exercise.equipment, lang),
-                            targetLabel = row.primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
-                                ?: taxonomy.targetLabel(row.exercise.target, lang),
-                            searchText = searchText,
-                            normalizedSearchText = TextNormalizer.normalize(searchText),
-                            emphasizedMuscleIds = emphasizedMuscleIds(
-                                row.exercise,
-                                musclesByExercise[row.exercise.id].orEmpty(),
-                            ),
-                        )
-                    }
+                    data.chunked(256).map { chunk ->
+                        async {
+                            chunk.map { row ->
+                                val display = ExerciseNameFormatter.withoutVariant(row.displayName ?: row.exercise.nameOriginal)
+                                val searchText = display + " " +
+                                    ExerciseNameFormatter.withoutVariant(row.exercise.nameOriginal)
+                                ExerciseRowUi(
+                                    row = row,
+                                    categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
+                                    equipmentLabel = taxonomy.equipmentLabel(row.exercise.equipment, lang),
+                                    targetLabel = row.primaryMuscleId?.let { taxonomy.muscleLabel(it, lang) }
+                                        ?: taxonomy.targetLabel(row.exercise.target, lang),
+                                    searchText = searchText,
+                                    normalizedSearchText = TextNormalizer.normalize(searchText),
+                                    emphasizedMuscleIds = emphasizedMuscleIds(
+                                        row.exercise,
+                                        musclesByExercise[row.exercise.id].orEmpty(),
+                                    ),
+                                )
+                            }
+                        }
+                    }.awaitAll().flatten()
                 }
                 allRows = rows
                 val emphasisOptions = rows.flatMap { it.emphasizedMuscleIds }.distinct()
                     .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
-                _state.value = _state.value.copy(
+                val bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted()
+                val equipments = data.map { it.exercise.equipment }.distinct().sorted()
+                val loadedState = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
-                    bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted(),
-                    equipments = data.map { it.exercise.equipment }.distinct().sorted(),
+                    bodyParts = bodyParts,
+                    equipments = equipments,
                     muscleEmphasisOptions = emphasisOptions,
-                    bodyPartLabels = data.map { it.exercise.bodyPart }.distinct()
-                        .associateWith { taxonomy.categoryLabel(it, _state.value.lang) },
-                    equipmentLabels = data.map { it.exercise.equipment }.distinct()
-                        .associateWith { taxonomy.equipmentLabel(it, _state.value.lang) },
+                    bodyPartLabels = bodyParts.associateWith {
+                        taxonomy.categoryLabel(it, _state.value.lang)
+                    },
+                    equipmentLabels = equipments.associateWith {
+                        taxonomy.equipmentLabel(it, _state.value.lang)
+                    },
                     muscleEmphasisLabels = emphasisOptions.associateWith {
                         taxonomy.muscleLabel(it, normalizedLang)
                     },
                     error = null,
+                    rows = rows,
                 )
+                _state.value = loadedState
                 applyFilters()
+                libraryCache[normalizedLang] = loadedState.copy(query = "")
             }.onFailure { error ->
                 _state.value = _state.value.copy(
                     loading = false,

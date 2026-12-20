@@ -239,6 +239,31 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun planSessionSummariesAndLatestWeightUseBatchedQueries() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Resumen", null, ScheduleType.FIXED_WEEKDAYS)
+        val firstSession = plans.addSession(planId, "Fuerza", SessionType.STRENGTH)
+        plans.addExerciseToSession(firstSession, "ex1")
+        val secondSession = plans.addSession(planId, "Vacía", SessionType.STRENGTH)
+
+        val summaries = plans.getSessionSummaries(planId)
+        assertEquals(listOf("Fuerza", "Vacía"), summaries.map { it.name })
+        assertEquals(1, summaries.first { it.id == firstSession }.exerciseCount)
+        assertEquals(3, summaries.first { it.id == firstSession }.setCount)
+        assertEquals(0, summaries.first { it.id == secondSession }.exerciseCount)
+        assertEquals(0, summaries.first { it.id == secondSession }.setCount)
+
+        val now = clock.now()
+        database.profileDao().insertBodyWeight(
+            BodyWeightLogEntity("w1", now, clock.today(), 70.0),
+        )
+        database.profileDao().insertBodyWeight(
+            BodyWeightLogEntity("w2", now.plusSeconds(60), clock.today(), 71.5),
+        )
+        assertEquals(71.5, database.profileDao().getLatestWeight()?.weightKg)
+    }
+
+    @Test
     fun addSessionTemplateToDayCreatesCompletedExtraSession() = runBlocking {
         seedExercise()
         val planId = plans.createPlan("Push Pull", null, ScheduleType.CYCLIC_ROTATION)

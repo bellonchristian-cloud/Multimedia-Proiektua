@@ -86,7 +86,6 @@ fun SettingsScreen(
     val colors = LocalExtendedColors.current
     val cycleViewModel: CycleSettingsViewModel = hiltViewModel()
     val cycleState by cycleViewModel.state.collectAsStateWithLifecycle()
-    val stepsViewModel: StepsSettingsViewModel = hiltViewModel()
     val timerSettingsViewModel: TimerSettingsViewModel = hiltViewModel()
     val timerSettingsState by timerSettingsViewModel.state.collectAsStateWithLifecycle()
     val importViewModel: GymManeImportViewModel = hiltViewModel()
@@ -398,6 +397,7 @@ fun SettingsScreen(
                 },
             )
             if (isExpanded("steps")) {
+                val stepsViewModel: StepsSettingsViewModel = hiltViewModel()
                 StepsSettingsCard(stepsViewModel)
                 GroupSeparator()
             }

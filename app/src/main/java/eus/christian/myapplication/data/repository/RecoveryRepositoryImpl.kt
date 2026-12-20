@@ -34,6 +34,9 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -66,14 +69,33 @@ class RecoveryRepositoryImpl @Inject constructor(
         return stimuliCache.putIfAbsent(exerciseId, computed) ?: computed
     }
 
-    override suspend fun getOverview(now: Instant, today: LocalDate): RecoveryOverview {
+    override suspend fun getOverview(now: Instant, today: LocalDate): RecoveryOverview = coroutineScope {
         // La fatiga tiene un máximo fisiológico de 7 días; no hace falta cargar histórico anterior.
         val sinceMillis = now.minus(7, ChronoUnit.DAYS).toEpochMilli()
-        val calibrations = recoveryDao.getAllCalibrations().associateBy { it.muscleId }
-        val rawRows = recoveryDao.getRecoverySetRows(sinceMillis).filter { it.completedAt != null }
-        val stimuliByExercise = rawRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-            stimuliFor(exerciseId)
+        val calibrationsDeferred = async {
+            recoveryDao.getAllCalibrations().associateBy { it.muscleId }
         }
+        val rawRowsDeferred = async {
+            recoveryDao.getRecoverySetRows(sinceMillis).filter { it.completedAt != null }
+        }
+        val cardioDeferred = async {
+            workoutDao.getCardioSince(sinceMillis).map {
+                CardioRecoveryInput(performedAt = it.performedAt, type = it.type, intensity = it.intensity)
+            }
+        }
+        val profileDeferred = async { profileDao.getProfile() }
+        val checkedDeferred = async {
+            recoveryDao.getCheckinsForDate(today).map { it.muscleId }.toSet()
+        }
+        val recentDeferred = async { recoveryDao.getRecentCheckins(15) }
+        val failureDeferred = async {
+            workoutDao.countCompletedFailureSetsBetween(today.minusDays(6), today)
+        }
+
+        val rawRows = rawRowsDeferred.await()
+        val stimuliByExercise = rawRows.map { it.exerciseId }.distinct().map { exerciseId ->
+            async { exerciseId to stimuliFor(exerciseId) }
+        }.awaitAll().toMap()
         val sets = rawRows.flatMap { row ->
             val completedAt = row.completedAt ?: return@flatMap emptyList()
             val leftReps = row.reps
@@ -96,16 +118,15 @@ class RecoveryRepositoryImpl @Inject constructor(
                 )
             }
         }
-        val cardio = workoutDao.getCardioSince(sinceMillis).map {
-            CardioRecoveryInput(performedAt = it.performedAt, type = it.type, intensity = it.intensity)
-        }
-        val profile = profileDao.getProfile()
+        val profile = profileDeferred.await()
         val cycleMultiplier = if (profile?.sex == Sex.FEMALE) {
             val cycleSettings = preferences.cycleSettings.first()
             CycleEngine.evaluate(cycleSettings, today).impact.fatigueMultiplier
         } else {
             1.0
         }
+        val calibrations = calibrationsDeferred.await()
+        val cardio = cardioDeferred.await()
         val states = withContext(Dispatchers.Default) {
             // Los ajustes de check-in se aplican solo al músculo/grupo ajustado (calibración propia),
             // no como modificador general para todos los músculos.
@@ -119,7 +140,7 @@ class RecoveryRepositoryImpl @Inject constructor(
                 cycleFatigueMultiplier = cycleMultiplier,
             )
         }
-        val checked = recoveryDao.getCheckinsForDate(today).map { it.muscleId }.toSet()
+        val checked = checkedDeferred.await()
         val eligible = if (checked.size >= 3) {
             emptyList()
         } else {
@@ -132,14 +153,12 @@ class RecoveryRepositoryImpl @Inject constructor(
                 )
             }
         }
-        val recent = recoveryDao.getRecentCheckins(15)
-        val recentFailureSets = workoutDao.countCompletedFailureSetsBetween(today.minusDays(6), today)
-        return RecoveryOverview(
+        RecoveryOverview(
             muscles = states,
             eligibleForCheckin = eligible,
             checkedToday = checked,
-            recentCheckins = recent,
-            recentFailureSets = recentFailureSets,
+            recentCheckins = recentDeferred.await(),
+            recentFailureSets = failureDeferred.await(),
         )
     }
 

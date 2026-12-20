@@ -12,6 +12,8 @@ import eus.christian.myapplication.core.database.dao.ProgressDao
 import eus.christian.myapplication.core.database.dao.StepsDao
 import eus.christian.myapplication.core.database.dao.WorkoutDao
 import eus.christian.myapplication.core.database.entity.BodyWeightLogEntity
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.database.entity.CardioLogEntity
 import eus.christian.myapplication.core.database.entity.StepDayEntity
 import eus.christian.myapplication.core.database.entity.UserProfileEntity
@@ -61,6 +63,9 @@ import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -184,6 +189,19 @@ class ProgressViewModel @Inject constructor(
     private var selectedCalendarMonth: YearMonth? = null
     private var refreshJob: Job? = null
     private var historyPickerSearchJob: Job? = null
+    private var overviewMode = false
+
+    private data class ConsistencyCore(
+        val today: LocalDate,
+        val weekly: PeriodConsistency,
+        val monthly: PeriodConsistency,
+        val streak: Int,
+        val currentMonth: YearMonth,
+        val latestMonth: YearMonth,
+        val marks: Map<LocalDate, CalendarDayMark>,
+        val calendarConsistency: PeriodConsistency?,
+        val calendarStats: CalendarMonthStats?,
+    )
 
     init {
         viewModelScope.launch {
@@ -221,33 +239,93 @@ class ProgressViewModel @Inject constructor(
                 _state.update { it.copy(unlockedAchievements = states.filter { s -> s.unlockedAt != null }.map { s -> s.achievementId }.toSet()) }
             }
         }
-        refresh()
+    }
+
+    private fun refreshCurrentMode() {
+        if (overviewMode) refreshOverview() else refresh()
+    }
+
+    /** Carga ligera para Inicio: consistencia/calendario y pasos, sin métricas pesadas de Rendimiento. */
+    fun refreshOverview() {
+        overviewMode = true
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            withContext(Dispatchers.Default) {
+                val today = clock.today()
+                val bodyWeightDeferred = async { profileDao.getLatestWeight()?.weightKg }
+                val core = loadConsistencyCore(today)
+                val bodyWeight = bodyWeightDeferred.await()
+                refreshSteps()
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        today = core.today,
+                        weekly = core.weekly,
+                        monthly = core.monthly,
+                        streak = core.streak,
+                        calendarMarks = core.marks,
+                        currentMonth = core.currentMonth,
+                        calendarMonthStats = core.calendarStats,
+                        calendarMonthConsistency = core.calendarConsistency,
+                        calendarCanGoNext = core.currentMonth < core.latestMonth,
+                        bodyWeightKg = bodyWeight,
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun loadConsistencyCore(today: LocalDate): ConsistencyCore {
+        runCatching { workoutRepository.ensureSchedule(today) }
+        val occurrences = workoutDao.getOccurrencesBetween(LocalDate.of(2000, 1, 1), today)
+        val inputs = occurrences.map { OccurrenceInput(it.plannedDate, it.status, it.stepType) }
+        occurrenceInputs = inputs
+        val weekly = ConsistencyEngine.weekly(inputs, today)
+        val monthly = ConsistencyEngine.monthly(inputs, today)
+        val streak = ConsistencyEngine.streak(inputs, today)
+        val latestMonth = YearMonth.from(today)
+        val currentMonth = selectedCalendarMonth
+            ?.takeIf { !it.isAfter(latestMonth) }
+            ?: latestMonth
+        selectedCalendarMonth = currentMonth
+        val marks = ConsistencyEngine.calendarMarks(inputs, currentMonth, today)
+        val calendarConsistency = ConsistencyEngine.monthly(inputs, today, currentMonth)
+        val calendarStats = computeCalendarMonthStats(currentMonth)
+        return ConsistencyCore(
+            today = today,
+            weekly = weekly,
+            monthly = monthly,
+            streak = streak,
+            currentMonth = currentMonth,
+            latestMonth = latestMonth,
+            marks = marks,
+            calendarConsistency = calendarConsistency,
+            calendarStats = calendarStats,
+        )
     }
 
     fun refresh() {
+        overviewMode = false
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             withContext(Dispatchers.Default) {
             val today = clock.today()
             val now = clock.now()
-            runCatching { workoutRepository.ensureSchedule(today) }
-            val occurrences = workoutDao.getOccurrencesBetween(LocalDate.of(2000, 1, 1), today)
-            val inputs = occurrences.map { OccurrenceInput(it.plannedDate, it.status, it.stepType) }
-            occurrenceInputs = inputs
-            val weekly = ConsistencyEngine.weekly(inputs, today)
-            val monthly = ConsistencyEngine.monthly(inputs, today)
-            val streak = ConsistencyEngine.streak(inputs, today)
-            val latestMonth = YearMonth.from(today)
-            val currentMonth = selectedCalendarMonth
-                ?.takeIf { !it.isAfter(latestMonth) }
-                ?: latestMonth
-            selectedCalendarMonth = currentMonth
-            val marks = ConsistencyEngine.calendarMarks(inputs, currentMonth, today)
-            val calendarConsistency = ConsistencyEngine.monthly(inputs, today, currentMonth)
-            val calendarStats = computeCalendarMonthStats(currentMonth)
-
-            val profile = profileDao.getProfile()
-            val latestWeight = profileDao.observeLatestWeight().first()
+            val profileDeferred = async { profileDao.getProfile() }
+            val latestWeightDeferred = async { profileDao.getLatestWeight() }
+            val rawPrsDeferred = async { progressDao.getAllPrs() }
+            val activePlanDeferred = async { planDao.getActivePlan() }
+            val totalSessionsDeferred = async {
+                workoutDao.countSessionsWithStatus(SessionStatus.COMPLETED)
+            }
+            val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+            val volumeRowsDeferred = async { workoutDao.getVolumeSetRows() }
+            val weekSetRowsDeferred = async {
+                workoutDao.getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
+            }
+            val core = loadConsistencyCore(today)
+            val profile = profileDeferred.await()
+            val latestWeight = latestWeightDeferred.await()
             val sex = profile?.sex ?: Sex.UNSPECIFIED
             val bodyWeight = latestWeight?.weightKg
             val cycleState = if (sex == Sex.FEMALE) {
@@ -258,16 +336,29 @@ class ProgressViewModel @Inject constructor(
             val cyclePerformanceFactor = cycleState?.impact?.performanceFactor ?: 1.0
             refreshSteps()
 
-            val rawPrs = progressDao.getAllPrs()
+            val exerciseCache = mutableMapOf<String, ExerciseEntity?>()
+            val musclesCache = mutableMapOf<String, List<ExerciseMuscleEntity>>()
+            suspend fun exerciseFor(id: String): ExerciseEntity? {
+                if (exerciseCache.containsKey(id)) return exerciseCache[id]
+                val value = exerciseDao.getById(id)
+                exerciseCache[id] = value
+                return value
+            }
+            suspend fun musclesFor(id: String): List<ExerciseMuscleEntity> {
+                musclesCache[id]?.let { return it }
+                val value = exerciseDao.getMuscles(id)
+                musclesCache[id] = value
+                return value
+            }
+
+            val rawPrs = rawPrsDeferred.await()
             val nameCache = mutableMapOf<String, String>()
-            suspend fun exerciseName(id: String): String = nameCache.getOrPut(id) {
-                val translations = exerciseDao.getTranslations(id)
-                ExerciseNameFormatter.withoutVariant(
-                    translations.firstOrNull { it.lang == contentLang }?.name
-                        ?: translations.firstOrNull { it.lang == "es" }?.name
-                        ?: exerciseDao.getById(id)?.nameOriginal
-                        ?: id,
-                )
+            suspend fun exerciseName(id: String): String {
+                nameCache[id]?.let { return it }
+                val raw = exerciseDao.getLocalizedName(id, contentLang) ?: id
+                val value = ExerciseNameFormatter.withoutVariant(raw)
+                nameCache[id] = value
+                return value
             }
             val prUis = rawPrs.map { pr ->
                 PrUi(
@@ -291,7 +382,7 @@ class ProgressViewModel @Inject constructor(
                 StrengthLevelUi(pattern, level)
             }
 
-            val activePlan = planDao.getActivePlan()
+            val activePlan = activePlanDeferred.await()
             val todayOccurrence = if (activePlan != null) {
                 workoutDao.getOccurrencesForDate(today).firstOrNull {
                     it.planId == activePlan.id && it.stepType != StepType.REST &&
@@ -305,9 +396,15 @@ class ProgressViewModel @Inject constructor(
                 if (planSessionId != null) {
                     val overview = recoveryRepository.getOverview(now, today)
                     val planExercises = planDao.getExercises(planSessionId)
+                    val planSetsByExercise = if (planExercises.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        planDao.getSetsForExercises(planExercises.map { it.id })
+                            .groupBy { it.planExerciseId }
+                    }
                     planExercises.forEach { planExercise ->
-                        val exercise = exerciseDao.getById(planExercise.exerciseId)
-                        val planSets = planDao.getSets(planExercise.id)
+                        val exercise = exerciseFor(planExercise.exerciseId)
+                        val planSets = planSetsByExercise[planExercise.id].orEmpty()
                         val workingPlanSets = planSets.filter { !it.isWarmup }.ifEmpty { planSets }
                         val firstSet = workingPlanSets.firstOrNull() ?: return@forEach
                         val increment = planExercise.weightIncrementKg ?: defaultIncrementForEquipment(exercise?.equipment)
@@ -327,7 +424,7 @@ class ProgressViewModel @Inject constructor(
                         val recentSessionsCount = recentRows.map { it.sessionId }.distinct().size
                         val latestAt = lastSessionRows.mapNotNull { it.completedAt }.maxOrNull()
                         val daysSince = latestAt?.let { Duration.between(it, now).toDays() }
-                        val primaryMuscle = exerciseDao.getMuscles(planExercise.exerciseId)
+                        val primaryMuscle = musclesFor(planExercise.exerciseId)
                             .firstOrNull { it.role == ExerciseRole.PRIMARY }?.muscleId
                         val recoveryPercent = primaryMuscle?.let { overview.muscles[it]?.recoveryPercent }
                         val prediction = RepPredictionEngine.predict(
@@ -356,12 +453,23 @@ class ProgressViewModel @Inject constructor(
                 }
             }
 
-            runCatching { AchievementEvaluator.evaluate(database, now, today) }
-            val unlocked = progressDao.getAchievements().filter { it.unlockedAt != null }.map { it.achievementId }.toSet()
+            val unlocked = runCatching {
+                AchievementEvaluator.evaluateAll(
+                    database = database,
+                    now = now,
+                    today = today,
+                    occurrenceInputs = occurrenceInputs,
+                ).unlockedIds
+            }.getOrElse {
+                progressDao.getAchievements()
+                    .filter { it.unlockedAt != null }
+                    .map { it.achievementId }
+                    .toSet()
+            }
 
-            val volumeRows = workoutDao.getVolumeSetRows()
+            val volumeRows = volumeRowsDeferred.await()
             val sharesByExercise = volumeRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-                val exercise = exerciseDao.getById(exerciseId)
+                val exercise = exerciseFor(exerciseId)
                 if (exercise == null) {
                     emptyMap()
                 } else {
@@ -374,7 +482,7 @@ class ProgressViewModel @Inject constructor(
                             category = exercise.category,
                             bodyPart = exercise.bodyPart,
                         ),
-                        exerciseDao.getMuscles(exerciseId),
+                        musclesFor(exerciseId),
                     )
                 }
             }
@@ -400,10 +508,9 @@ class ProgressViewModel @Inject constructor(
                 .take(12)
                 .map { MuscleVolumeUi(it.key, it.value) }
 
-            val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-            val weekSetRows = workoutDao.getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
+            val weekSetRows = weekSetRowsDeferred.await()
             val weekSharesByExercise = weekSetRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-                val exercise = exerciseDao.getById(exerciseId)
+                val exercise = exerciseFor(exerciseId)
                 if (exercise == null) {
                     emptyMap()
                 } else {
@@ -415,7 +522,7 @@ class ProgressViewModel @Inject constructor(
                         category = exercise.category,
                         bodyPart = exercise.bodyPart,
                     )
-                    MuscleActivationEngine.parts(activationContext, exerciseDao.getMuscles(exerciseId))
+                    MuscleActivationEngine.parts(activationContext, musclesFor(exerciseId))
                         .associate { part ->
                             part.muscleId to MuscleSetShare(part.stimulus, part.role)
                         }
@@ -441,18 +548,19 @@ class ProgressViewModel @Inject constructor(
                     )
                 }
 
+            val totalSessions = totalSessionsDeferred.await()
             _state.update {
                 it.copy(
                     loading = false,
-                    today = today,
-                    weekly = weekly,
-                    monthly = monthly,
-                    streak = streak,
-                    calendarMarks = marks,
-                    currentMonth = currentMonth,
-                    calendarMonthStats = calendarStats,
-                    calendarMonthConsistency = calendarConsistency,
-                    calendarCanGoNext = currentMonth < latestMonth,
+                    today = core.today,
+                    weekly = core.weekly,
+                    monthly = core.monthly,
+                    streak = core.streak,
+                    calendarMarks = core.marks,
+                    currentMonth = core.currentMonth,
+                    calendarMonthStats = core.calendarStats,
+                    calendarMonthConsistency = core.calendarConsistency,
+                    calendarCanGoNext = core.currentMonth < core.latestMonth,
                     suggestions = suggestions,
                     prs = prUis,
                     strengthLevels = strengthLevels,
@@ -460,7 +568,7 @@ class ProgressViewModel @Inject constructor(
                     bodyWeightKg = bodyWeight,
                     hasProfile = profile != null && bodyWeight != null && sex != Sex.UNSPECIFIED,
                     unlockedAchievements = unlocked,
-                    totalSessions = workoutDao.countSessionsWithStatus(SessionStatus.COMPLETED),
+                    totalSessions = totalSessions,
                     cycleState = cycleState,
                     muscleVolumes = muscleVolumes,
                     effectiveSets = effectiveSets,
@@ -506,30 +614,36 @@ class ProgressViewModel @Inject constructor(
         }
     }
 
-    private suspend fun computeCalendarMonthStats(month: YearMonth): CalendarMonthStats {
-        val from = month.atDay(1)
-        val to = month.atEndOfMonth()
-        val sessions = workoutDao.getCompletedSessionsBetween(from, to)
-        val previous = month.minusMonths(1)
-        val previousCount = workoutDao.countCompletedSessionsBetween(previous.atDay(1), previous.atEndOfMonth())
-        val durationMinutes = sessions.sumOf { session ->
-            val startedAt = session.startedAt
-            val finishedAt = session.finishedAt
-            if (startedAt != null && finishedAt != null) {
-                Duration.between(startedAt, finishedAt).toMinutes().coerceAtLeast(0).toInt()
-            } else {
-                0
+    private suspend fun computeCalendarMonthStats(month: YearMonth): CalendarMonthStats =
+        coroutineScope {
+            val from = month.atDay(1)
+            val to = month.atEndOfMonth()
+            val previous = month.minusMonths(1)
+            val sessionsDeferred = async { workoutDao.getCompletedSessionsBetween(from, to) }
+            val previousCountDeferred = async {
+                workoutDao.countCompletedSessionsBetween(previous.atDay(1), previous.atEndOfMonth())
             }
+            val setsDeferred = async { workoutDao.countCompletedWorkingSetsBetween(from, to) }
+            val volumeDeferred = async { workoutDao.volumeKgBetween(from, to) }
+            val sessions = sessionsDeferred.await()
+            val durationMinutes = sessions.sumOf { session ->
+                val startedAt = session.startedAt
+                val finishedAt = session.finishedAt
+                if (startedAt != null && finishedAt != null) {
+                    Duration.between(startedAt, finishedAt).toMinutes().coerceAtLeast(0).toInt()
+                } else {
+                    0
+                }
+            }
+            CalendarMonthStats(
+                month = month,
+                workouts = sessions.size,
+                sets = setsDeferred.await(),
+                volumeKg = volumeDeferred.await(),
+                durationMinutes = durationMinutes,
+                workoutsDelta = sessions.size - previousCountDeferred.await(),
+            )
         }
-        return CalendarMonthStats(
-            month = month,
-            workouts = sessions.size,
-            sets = workoutDao.countCompletedWorkingSetsBetween(from, to),
-            volumeKg = workoutDao.volumeKgBetween(from, to),
-            durationMinutes = durationMinutes,
-            workoutsDelta = sessions.size - previousCount,
-        )
-    }
 
     fun muscleLabel(muscleId: String, lang: String): String = taxonomy.muscleLabel(muscleId, lang)
 
@@ -560,7 +674,7 @@ class ProgressViewModel @Inject constructor(
                     weightKg = weightKg,
                 ),
             )
-            refresh()
+            refreshCurrentMode()
         }
     }
 
@@ -610,28 +724,36 @@ class ProgressViewModel @Inject constructor(
     fun openHistoryDay(date: LocalDate) {
         viewModelScope.launch {
             _state.update { it.copy(historyDayLoading = true) }
-            val detail = loadHistoryDay(date)
-            val sessionOptions = runCatching {
-                planRepository.observePlans().first()
-                    .filter { it.archivedAt == null }
-                    .flatMap { plan ->
-                        planRepository.getSessions(plan.id).map { session ->
-                            HistorySessionOption(
-                                planSessionId = session.id,
-                                planName = plan.name,
-                                sessionName = session.name,
-                            )
-                        }
-                    }
-            }.getOrDefault(emptyList())
-            _state.update {
-                it.copy(
-                    historyDay = detail,
-                    historyDayLoading = false,
-                    historyDayCanRepeat = date == clock.today(),
-                    historySessionOptions = sessionOptions,
-                    historySessionPickerVisible = false,
-                )
+            coroutineScope {
+                val detailDeferred = async { loadHistoryDay(date) }
+                val optionsDeferred = async {
+                    runCatching {
+                        val plans = planRepository.observePlans().first()
+                            .filter { it.archivedAt == null }
+                        plans.map { plan ->
+                            async {
+                                planRepository.getSessions(plan.id).map { session ->
+                                    HistorySessionOption(
+                                        planSessionId = session.id,
+                                        planName = plan.name,
+                                        sessionName = session.name,
+                                    )
+                                }
+                            }
+                        }.awaitAll().flatten()
+                    }.getOrDefault(emptyList())
+                }
+                val detail = detailDeferred.await()
+                val sessionOptions = optionsDeferred.await()
+                _state.update {
+                    it.copy(
+                        historyDay = detail,
+                        historyDayLoading = false,
+                        historyDayCanRepeat = date == clock.today(),
+                        historySessionOptions = sessionOptions,
+                        historySessionPickerVisible = false,
+                    )
+                }
             }
         }
     }
@@ -718,7 +840,7 @@ class ProgressViewModel @Inject constructor(
             val created = workoutRepository.addSessionTemplateForDate(date, planSessionId)
             if (created != null) {
                 reloadHistoryDay()
-                refresh()
+                refreshCurrentMode()
             }
         }
     }
@@ -730,20 +852,30 @@ class ProgressViewModel @Inject constructor(
             val created = workoutRepository.addLooseExercise(date, exerciseId, sessionName)
             if (created != null) {
                 reloadHistoryDay()
-                refresh()
+                refreshCurrentMode()
             }
         }
     }
 
-    private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail {
-        val bodyWeightKg = profileDao.getWeightHistory().firstOrNull()?.weightKg
-        val sessions = workoutRepository.getCompletedSessionsForDate(date).mapNotNull { session ->
-            val detail = workoutRepository.getSessionDetail(session.id) ?: return@mapNotNull null
-            val bodyWeightByExercise = detail.exercises.associate { item ->
-                item.exercise.exerciseId to BodyWeightLoad.isBodyWeightExercise(
-                    exerciseDao.getById(item.exercise.exerciseId)?.equipment,
-                )
+    private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail = coroutineScope {
+        val bodyWeightDeferred = async { profileDao.getLatestWeight()?.weightKg }
+        val sessions = workoutRepository.getCompletedSessionsForDate(date)
+        val details = sessions.map { session ->
+            async { workoutRepository.getSessionDetail(session.id) }
+        }.awaitAll().filterNotNull()
+        val bodyWeightKg = bodyWeightDeferred.await()
+        val exerciseIds = details.flatMap { detail ->
+            detail.exercises.map { it.exercise.exerciseId }
+        }.distinct()
+        val bodyWeightByExercise = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getByIds(exerciseIds).associate { exercise ->
+                exercise.id to BodyWeightLoad.isBodyWeightExercise(exercise.equipment)
             }
+        }
+        val daySessions = details.map { detail ->
+            val session = detail.session
             val exercises = detail.exercises.map { item ->
                 DayHistoryExercise(
                     sessionExerciseId = item.exercise.id,
@@ -783,13 +915,13 @@ class ProgressViewModel @Inject constructor(
                 durationMinutes = durationMinutes,
             )
         }
-        return DayHistoryDetail(
+        DayHistoryDetail(
             date = date,
-            sessions = sessions,
-            exerciseCount = sessions.sumOf { it.exercises.size },
-            setsCount = sessions.sumOf { it.completedSets },
-            volumeKg = sessions.sumOf { it.volumeKg },
-            durationMinutes = sessions.sumOf { it.durationMinutes },
+            sessions = daySessions,
+            exerciseCount = daySessions.sumOf { it.exercises.size },
+            setsCount = daySessions.sumOf { it.completedSets },
+            volumeKg = daySessions.sumOf { it.volumeKg },
+            durationMinutes = daySessions.sumOf { it.durationMinutes },
         )
     }
 
@@ -821,7 +953,7 @@ class ProgressViewModel @Inject constructor(
                 )
             }
             reloadHistoryDay()
-            refresh()
+            refreshCurrentMode()
             onDone()
         }
     }
@@ -830,7 +962,7 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             workoutRepository.addExtraSet(sessionExerciseId)
             reloadHistoryDay()
-            refresh()
+            refreshCurrentMode()
         }
     }
 
@@ -838,7 +970,7 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             workoutRepository.deleteSessionSet(setId)
             reloadHistoryDay()
-            refresh()
+            refreshCurrentMode()
         }
     }
 
@@ -846,7 +978,7 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             workoutRepository.removeSessionExercise(sessionExerciseId)
             reloadHistoryDay()
-            refresh()
+            refreshCurrentMode()
         }
     }
 
@@ -861,7 +993,7 @@ class ProgressViewModel @Inject constructor(
             } else {
                 reloadHistoryDay()
             }
-            refresh()
+            refreshCurrentMode()
         }
     }
 
@@ -870,7 +1002,7 @@ class ProgressViewModel @Inject constructor(
             val id = workoutRepository.startRepeatSession(sourceSessionId, clock.today())
             if (id != null) {
                 _state.update { it.copy(historyDay = null, historyDayLoading = false) }
-                refresh()
+                refreshCurrentMode()
                 onStarted()
             }
         }

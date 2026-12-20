@@ -55,13 +55,13 @@ class CatalogSeeder @Inject constructor(
         runCatching {
             val storedVersion = preferences.catalogVersion.first()
             val dao = database.exerciseDao()
-            val existing = dao.count()
+            val counts = dao.getCatalogCounts("es")
             val bundledVersion = readBundledCatalogVersion()
-            if (existing > 0 && storedVersion >= bundledVersion) {
+            if (counts.exerciseCount > 0 && storedVersion >= bundledVersion) {
                 return@runCatching CatalogSeedResult.Ready(
-                    exerciseCount = existing,
-                    translationCount = dao.translationCount("es"),
-                    muscleMappingCount = dao.muscleMappingCount(),
+                    exerciseCount = counts.exerciseCount,
+                    translationCount = counts.translationCount,
+                    muscleMappingCount = counts.muscleMappingCount,
                     catalogVersion = storedVersion,
                 )
             }

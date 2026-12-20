@@ -15,6 +15,13 @@ import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.StepType
 import kotlinx.coroutines.flow.Flow
 
+data class PlanSessionSummary(
+    val id: String,
+    val name: String,
+    val exerciseCount: Int,
+    val setCount: Int,
+)
+
 interface PlanRepository {
     fun observePlans(): Flow<List<PlanEntity>>
     fun observeActivePlan(): Flow<PlanEntity?>
@@ -26,6 +33,7 @@ interface PlanRepository {
     suspend fun deletePlan(planId: String)
 
     suspend fun getSessions(planId: String): List<PlanSessionEntity>
+    suspend fun getSessionSummaries(planId: String): List<PlanSessionSummary>
     suspend fun getSession(sessionId: String): PlanSessionEntity?
     suspend fun addSession(planId: String, name: String, type: SessionType): String
     suspend fun updateSession(session: PlanSessionEntity)
@@ -46,6 +54,7 @@ interface PlanRepository {
     suspend fun updatePlanExercise(exercise: PlanExerciseEntity)
 
     suspend fun getPlanSets(planExerciseId: String): List<PlanSetEntity>
+    suspend fun getPlanSetsForExercises(planExerciseIds: List<String>): List<PlanSetEntity>
     suspend fun addSet(
         planExerciseId: String,
         repMin: Int,

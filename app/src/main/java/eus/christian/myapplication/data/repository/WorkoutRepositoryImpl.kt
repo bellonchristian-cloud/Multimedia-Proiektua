@@ -49,6 +49,8 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -65,12 +67,8 @@ class WorkoutRepositoryImpl @Inject constructor(
     private val contentLang: String
         get() = contentLanguage(context.resources.configuration.locales[0].language)
 
-    private suspend fun localizedExerciseName(exerciseId: String, fallback: String): String {
-        val translations = exerciseDao.getTranslations(exerciseId)
-        return translations.firstOrNull { it.lang == contentLang }?.name
-            ?: translations.firstOrNull { it.lang == "es" }?.name
-            ?: fallback
-    }
+    private suspend fun localizedExerciseName(exerciseId: String, fallback: String): String =
+        exerciseDao.getLocalizedName(exerciseId, contentLang) ?: fallback
 
     override suspend fun ensureSchedule(today: LocalDate): List<ScheduledOccurrenceEntity> =
         database.withTransaction {
@@ -307,28 +305,45 @@ class WorkoutRepositoryImpl @Inject constructor(
             workoutDao.updateOccurrence(occurrence.copy(status = OccurrenceStatus.IN_PROGRESS, updatedAt = now))
         }
         val planExercises = planDao.getExercises(planSessionId)
+        val planSetsByExercise = if (planExercises.isEmpty()) {
+            emptyMap()
+        } else {
+            planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
+        }
+        val exerciseIds = planExercises.map { it.exerciseId }.distinct()
+        val exercisesById = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+        }
+        val translationsByExercise = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+        }
         val restOverrides = preferences.exerciseRestOverrides.first()
-        var order = 0
-        planExercises.forEach { planExercise ->
-            val exercise = exerciseDao.getById(planExercise.exerciseId)
-            val snapshotName = localizedExerciseName(
-                planExercise.exerciseId,
-                exercise?.nameOriginal ?: planExercise.exerciseId,
+        val sessionExercises = planExercises.mapIndexed { index, planExercise ->
+            val exercise = exercisesById[planExercise.exerciseId]
+            val translations = translationsByExercise[planExercise.exerciseId].orEmpty()
+            val snapshotName = translations.firstOrNull { it.lang == contentLang }?.name
+                ?: translations.firstOrNull { it.lang == "es" }?.name
+                ?: exercise?.nameOriginal
+                ?: planExercise.exerciseId
+            SessionExerciseEntity(
+                id = UUID.randomUUID().toString(),
+                workoutSessionId = sessionId,
+                exerciseId = planExercise.exerciseId,
+                nameSnapshot = snapshotName,
+                orderIndex = index,
+                restSec = restOverrides[planExercise.exerciseId] ?: planExercise.restSec,
             )
-            val sessionExerciseId = UUID.randomUUID().toString()
-            workoutDao.upsertSessionExercises(
-                listOf(
-                    SessionExerciseEntity(
-                        id = sessionExerciseId,
-                        workoutSessionId = sessionId,
-                        exerciseId = planExercise.exerciseId,
-                        nameSnapshot = snapshotName,
-                        orderIndex = order++,
-                        restSec = restOverrides[planExercise.exerciseId] ?: planExercise.restSec,
-                    ),
-                ),
-            )
-            val planSets = planDao.getSets(planExercise.id).ifEmpty {
+        }
+        if (sessionExercises.isNotEmpty()) {
+            workoutDao.upsertSessionExercises(sessionExercises)
+        }
+        val sessionSets = planExercises.flatMapIndexed { index, planExercise ->
+            val sessionExerciseId = sessionExercises[index].id
+            val planSets = planSetsByExercise[planExercise.id].orEmpty().ifEmpty {
                 listOf(
                     eus.christian.myapplication.core.database.entity.PlanSetEntity(
                         id = "virtual-${planExercise.id}",
@@ -339,25 +354,24 @@ class WorkoutRepositoryImpl @Inject constructor(
                     ),
                 )
             }
-            planSets.forEach { planSet ->
-                workoutDao.upsertSessionSets(
-                    listOf(
-                        SessionSetEntity(
-                            id = UUID.randomUUID().toString(),
-                            sessionExerciseId = sessionExerciseId,
-                            setIndex = planSet.setIndex,
-                            repMin = planSet.repMin,
-                            repMax = planSet.repMax,
-                            targetWeightKg = planSet.targetWeightKg,
-                            targetRir = planSet.targetRir ?: planExercise.targetRir,
-                            isWarmup = planSet.isWarmup,
-                            isExtraAdded = false,
-                            isPerSide = planSet.isPerSide,
-                            setType = if (planSet.isWarmup) SetType.WARMUP else SetType.EFFECTIVE,
-                        ),
-                    ),
+            planSets.map { planSet ->
+                SessionSetEntity(
+                    id = UUID.randomUUID().toString(),
+                    sessionExerciseId = sessionExerciseId,
+                    setIndex = planSet.setIndex,
+                    repMin = planSet.repMin,
+                    repMax = planSet.repMax,
+                    targetWeightKg = planSet.targetWeightKg,
+                    targetRir = planSet.targetRir ?: planExercise.targetRir,
+                    isWarmup = planSet.isWarmup,
+                    isExtraAdded = false,
+                    isPerSide = planSet.isPerSide,
+                    setType = if (planSet.isWarmup) SetType.WARMUP else SetType.EFFECTIVE,
                 )
             }
+        }
+        if (sessionSets.isNotEmpty()) {
+            workoutDao.upsertSessionSets(sessionSets)
         }
         return sessionId
     }
@@ -401,27 +415,28 @@ class WorkoutRepositoryImpl @Inject constructor(
                     ),
                 )
                 val sourceExercises = workoutDao.getSessionExercises(source.id)
-                sourceExercises.forEachIndexed { index, sourceExercise ->
-                    val newExerciseId = UUID.randomUUID().toString()
-                    workoutDao.upsertSessionExercises(
-                        listOf(
-                            sourceExercise.copy(
-                                id = newExerciseId,
-                                workoutSessionId = newId,
-                                orderIndex = index,
-                            ),
-                        ),
+                val newExercises = sourceExercises.mapIndexed { index, sourceExercise ->
+                    sourceExercise.copy(
+                        id = UUID.randomUUID().toString(),
+                        workoutSessionId = newId,
+                        orderIndex = index,
                     )
-                    workoutDao.getSessionSets(sourceExercise.id).forEach { sourceSet ->
-                        workoutDao.upsertSessionSets(
-                            listOf(
-                                sourceSet.copy(
-                                    id = UUID.randomUUID().toString(),
-                                    sessionExerciseId = newExerciseId,
-                                ),
-                            ),
+                }
+                if (newExercises.isNotEmpty()) {
+                    workoutDao.upsertSessionExercises(newExercises)
+                }
+                val setsByExercise = workoutDao.getSessionSetsForSession(source.id)
+                    .groupBy { it.sessionExerciseId }
+                val newSets = sourceExercises.zip(newExercises).flatMap { (sourceExercise, newExercise) ->
+                    setsByExercise[sourceExercise.id].orEmpty().map { sourceSet ->
+                        sourceSet.copy(
+                            id = UUID.randomUUID().toString(),
+                            sessionExerciseId = newExercise.id,
                         )
                     }
+                }
+                if (newSets.isNotEmpty()) {
+                    workoutDao.upsertSessionSets(newSets)
                 }
                 newId
             }
@@ -540,26 +555,46 @@ class WorkoutRepositoryImpl @Inject constructor(
                 ),
             )
             val restOverrides = preferences.exerciseRestOverrides.first()
-            planDao.getExercises(planSessionId).forEachIndexed { index, planExercise ->
-                val exercise = exerciseDao.getById(planExercise.exerciseId)
-                val sessionExerciseId = UUID.randomUUID().toString()
-                workoutDao.upsertSessionExercises(
-                    listOf(
-                        SessionExerciseEntity(
-                            id = sessionExerciseId,
-                            workoutSessionId = sessionId,
-                            exerciseId = planExercise.exerciseId,
-                            nameSnapshot = localizedExerciseName(
-                                planExercise.exerciseId,
-                                exercise?.nameOriginal ?: planExercise.exerciseId,
-                            ),
-                            orderIndex = index,
-                            restSec = restOverrides[planExercise.exerciseId] ?: planExercise.restSec,
-                            notes = null,
-                        ),
-                    ),
+            val planExercises = planDao.getExercises(planSessionId)
+            val planSetsByExercise = if (planExercises.isEmpty()) {
+                emptyMap()
+            } else {
+                planDao.getSetsForExercises(planExercises.map { it.id }).groupBy { it.planExerciseId }
+            }
+            val exerciseIds = planExercises.map { it.exerciseId }.distinct()
+            val exercisesById = if (exerciseIds.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+            }
+            val translationsByExercise = if (exerciseIds.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+            }
+            val sessionExercises = planExercises.mapIndexed { index, planExercise ->
+                val exercise = exercisesById[planExercise.exerciseId]
+                val translations = translationsByExercise[planExercise.exerciseId].orEmpty()
+                val snapshotName = translations.firstOrNull { it.lang == contentLang }?.name
+                    ?: translations.firstOrNull { it.lang == "es" }?.name
+                    ?: exercise?.nameOriginal
+                    ?: planExercise.exerciseId
+                SessionExerciseEntity(
+                    id = UUID.randomUUID().toString(),
+                    workoutSessionId = sessionId,
+                    exerciseId = planExercise.exerciseId,
+                    nameSnapshot = snapshotName,
+                    orderIndex = index,
+                    restSec = restOverrides[planExercise.exerciseId] ?: planExercise.restSec,
+                    notes = null,
                 )
-                val sets = planDao.getSets(planExercise.id).map { planSet ->
+            }
+            if (sessionExercises.isNotEmpty()) {
+                workoutDao.upsertSessionExercises(sessionExercises)
+            }
+            val sessionSets = planExercises.flatMapIndexed { index, planExercise ->
+                val sessionExerciseId = sessionExercises[index].id
+                planSetsByExercise[planExercise.id].orEmpty().map { planSet ->
                     SessionSetEntity(
                         id = UUID.randomUUID().toString(),
                         sessionExerciseId = sessionExerciseId,
@@ -575,7 +610,9 @@ class WorkoutRepositoryImpl @Inject constructor(
                         restSec = null,
                     )
                 }
-                if (sets.isNotEmpty()) workoutDao.upsertSessionSets(sets)
+            }
+            if (sessionSets.isNotEmpty()) {
+                workoutDao.upsertSessionSets(sessionSets)
             }
             sessionId
         }
@@ -585,24 +622,32 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override suspend fun getSessionDetail(sessionId: String): SessionDetail? {
         val session = workoutDao.getSessionById(sessionId) ?: return null
-        val sessionExercises = workoutDao.getSessionExercises(sessionId)
-        val rowsByExercise = workoutDao.getSessionSetLogs(sessionId).groupBy { it.sessionExerciseId }
-        val exerciseIds = sessionExercises.map { it.exerciseId }.distinct()
-        val translationsByExercise = if (exerciseIds.isEmpty()) {
-            emptyMap()
-        } else {
-            exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+        return coroutineScope {
+            val exercisesDeferred = async { workoutDao.getSessionExercises(sessionId) }
+            val rowsDeferred = async { workoutDao.getSessionSetLogs(sessionId) }
+            val cardioDeferred = async { workoutDao.getCardioForSession(sessionId) }
+            val sessionExercises = exercisesDeferred.await()
+            val rowsByExercise = rowsDeferred.await().groupBy { it.sessionExerciseId }
+            val exerciseIds = sessionExercises.map { it.exerciseId }.distinct()
+            val translationsByExercise = if (exerciseIds.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseDao.getTranslationsFor(exerciseIds).groupBy { it.exerciseId }
+            }
+            val exercises = sessionExercises.map { sessionExercise ->
+                val sets = rowsByExercise[sessionExercise.id].orEmpty().map { it.toSessionSetData() }
+                val translations = translationsByExercise[sessionExercise.exerciseId].orEmpty()
+                val exerciseName = translations.firstOrNull { it.lang == contentLang }?.name
+                    ?: translations.firstOrNull { it.lang == "es" }?.name
+                    ?: sessionExercise.nameSnapshot
+                SessionExerciseData(exercise = sessionExercise, displayName = exerciseName, sets = sets)
+            }
+            SessionDetail(
+                session = session,
+                exercises = exercises,
+                cardioLogs = cardioDeferred.await(),
+            )
         }
-        val exercises = sessionExercises.map { sessionExercise ->
-            val sets = rowsByExercise[sessionExercise.id].orEmpty().map { it.toSessionSetData() }
-            val translations = translationsByExercise[sessionExercise.exerciseId].orEmpty()
-            val exerciseName = translations.firstOrNull { it.lang == contentLang }?.name
-                ?: translations.firstOrNull { it.lang == "es" }?.name
-                ?: sessionExercise.nameSnapshot
-            SessionExerciseData(exercise = sessionExercise, displayName = exerciseName, sets = sets)
-        }
-        val cardioLogs = workoutDao.getCardioForSession(sessionId)
-        return SessionDetail(session = session, exercises = exercises, cardioLogs = cardioLogs)
     }
 
     private fun SessionSetLogRow.toSessionSetData(): SessionSetData {
@@ -812,20 +857,26 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override suspend fun getExerciseChoice(exerciseId: String, lang: String): ExerciseChoice? {
         val exercise = exerciseDao.getById(exerciseId) ?: return null
-        val translations = exerciseDao.getTranslations(exerciseId)
-        val name = translations.firstOrNull { it.lang == lang }?.name
-            ?: translations.firstOrNull { it.lang == "es" }?.name
-            ?: exercise.nameOriginal
-        val primary = exerciseDao.getMuscles(exerciseId).firstOrNull { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }?.muscleId
-        return ExerciseChoice(
-            id = exercise.id,
-            name = name,
-            imageAsset = exercise.imageAsset,
-            gifAsset = exercise.gifAsset,
-            target = exercise.target,
-            primaryMuscleId = primary,
-            equipment = exercise.equipment,
-        )
+        return coroutineScope {
+            val translationsDeferred = async { exerciseDao.getTranslations(exerciseId) }
+            val musclesDeferred = async { exerciseDao.getMuscles(exerciseId) }
+            val translations = translationsDeferred.await()
+            val name = translations.firstOrNull { it.lang == lang }?.name
+                ?: translations.firstOrNull { it.lang == "es" }?.name
+                ?: exercise.nameOriginal
+            val primary = musclesDeferred.await()
+                .firstOrNull { it.role == eus.christian.myapplication.domain.model.ExerciseRole.PRIMARY }
+                ?.muscleId
+            ExerciseChoice(
+                id = exercise.id,
+                name = name,
+                imageAsset = exercise.imageAsset,
+                gifAsset = exercise.gifAsset,
+                target = exercise.target,
+                primaryMuscleId = primary,
+                equipment = exercise.equipment,
+            )
+        }
     }
 
     override suspend fun getLastExercisePerformance(exerciseId: String): List<LastPerformanceSet> {
@@ -844,21 +895,25 @@ class WorkoutRepositoryImpl @Inject constructor(
             }
     }
 
-    override suspend fun getSessionVolumeComparison(sessionId: String): SessionVolumeComparison {
-        val session = workoutDao.getSessionById(sessionId)
-        val current = workoutDao.volumeKgForSession(sessionId)
-        val planSessionId = session?.planSessionId
-        val previous = if (planSessionId != null) {
-            workoutDao.getPreviousCompletedSession(planSessionId, sessionId)
-        } else {
-            null
+    override suspend fun getSessionVolumeComparison(sessionId: String): SessionVolumeComparison =
+        coroutineScope {
+            val session = workoutDao.getSessionById(sessionId)
+            val currentDeferred = async { workoutDao.volumeKgForSession(sessionId) }
+            val previousDeferred = async {
+                val planSessionId = session?.planSessionId
+                if (planSessionId != null) {
+                    workoutDao.getPreviousCompletedSession(planSessionId, sessionId)
+                } else {
+                    null
+                }
+            }
+            val previous = previousDeferred.await()
+            SessionVolumeComparison(
+                currentKg = currentDeferred.await(),
+                previousKg = previous?.let { workoutDao.volumeKgForSession(it.id) },
+                previousDate = previous?.localDate,
+            )
         }
-        return SessionVolumeComparison(
-            currentKg = current,
-            previousKg = previous?.let { workoutDao.volumeKgForSession(it.id) },
-            previousDate = previous?.localDate,
-        )
-    }
 
     private suspend fun recordPrIfNeeded(setId: String, log: SetLogEntity) {
         val set = workoutDao.getSessionSet(setId) ?: return
@@ -871,7 +926,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         val isBodyWeight = BodyWeightLoad.isBodyWeightExercise(exercise?.equipment)
         if (!isBodyWeight && log.weightKg == null) return
         val bodyWeightKg = if (isBodyWeight) {
-            database.profileDao().getWeightHistory().firstOrNull()?.weightKg
+            database.profileDao().getLatestWeight()?.weightKg
         } else {
             null
         }
