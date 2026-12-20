@@ -46,7 +46,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 19)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 21)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -101,6 +101,10 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("biceps-femoris-long-head").role)
         assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("gluteus-maximus").role)
         assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("upper-trapezius").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("lower-trapezius").role)
+        val romanianDeadlift = byId.getValue("0085").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.STABILIZER.name, romanianDeadlift.getValue("upper-trapezius").role)
         assertFalse(byId.getValue("0727").muscles.any { it.muscleId == "feet" })
         // Los compuestos no tienen límite artificial de músculos por ejercicio.
         val cleanAndJerk = byId.getValue("0537").muscles

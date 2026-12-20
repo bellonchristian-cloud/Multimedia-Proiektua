@@ -77,6 +77,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise_muscles WHERE exerciseId = :exerciseId")
     suspend fun getMuscles(exerciseId: String): List<ExerciseMuscleEntity>
 
+    @Query("SELECT * FROM exercise_muscles")
+    suspend fun getAllMuscles(): List<ExerciseMuscleEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(exercises: List<ExerciseEntity>)
 

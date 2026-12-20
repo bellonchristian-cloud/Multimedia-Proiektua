@@ -5,9 +5,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eus.christian.myapplication.core.database.dao.ExerciseDao
 import eus.christian.myapplication.core.database.dao.ExerciseDisplayRow
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.core.util.TextNormalizer
+import eus.christian.myapplication.domain.engine.ExerciseActivationContext
+import eus.christian.myapplication.domain.engine.MuscleActivationEngine
+import eus.christian.myapplication.domain.model.ExerciseRole
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +29,7 @@ data class ExerciseRowUi(
     val targetLabel: String = "",
     val searchText: String = "",
     val normalizedSearchText: String = "",
+    val emphasizedMuscleIds: Set<String> = emptySet(),
 )
 
 data class LibraryUiState(
@@ -32,10 +38,13 @@ data class LibraryUiState(
     val query: String = "",
     val bodyPartFilter: String? = null,
     val equipmentFilter: String? = null,
+    val muscleEmphasisFilter: String? = null,
     val bodyParts: List<String> = emptyList(),
     val equipments: List<String> = emptyList(),
+    val muscleEmphasisOptions: List<String> = emptyList(),
     val bodyPartLabels: Map<String, String> = emptyMap(),
     val equipmentLabels: Map<String, String> = emptyMap(),
+    val muscleEmphasisLabels: Map<String, String> = emptyMap(),
     val totalCount: Int = 0,
     val rows: List<ExerciseRowUi> = emptyList(),
     val error: String? = null,
@@ -69,6 +78,7 @@ class LibraryViewModel @Inject constructor(
             runCatching {
                 exerciseDao.getDisplayPage(lang = normalizedLang, limit = 2000, offset = 0)
             }.onSuccess { data ->
+                val musclesByExercise = exerciseDao.getAllMuscles().groupBy { it.exerciseId }
                 val rows = withContext(Dispatchers.Default) {
                     val lang = _state.value.lang
                     data.map { row ->
@@ -83,19 +93,29 @@ class LibraryViewModel @Inject constructor(
                                 ?: taxonomy.targetLabel(row.exercise.target, lang),
                             searchText = searchText,
                             normalizedSearchText = TextNormalizer.normalize(searchText),
+                            emphasizedMuscleIds = emphasizedMuscleIds(
+                                row.exercise,
+                                musclesByExercise[row.exercise.id].orEmpty(),
+                            ),
                         )
                     }
                 }
                 allRows = rows
+                val emphasisOptions = rows.flatMap { it.emphasizedMuscleIds }.distinct()
+                    .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
                 _state.value = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
                     bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted(),
                     equipments = data.map { it.exercise.equipment }.distinct().sorted(),
+                    muscleEmphasisOptions = emphasisOptions,
                     bodyPartLabels = data.map { it.exercise.bodyPart }.distinct()
                         .associateWith { taxonomy.categoryLabel(it, _state.value.lang) },
                     equipmentLabels = data.map { it.exercise.equipment }.distinct()
                         .associateWith { taxonomy.equipmentLabel(it, _state.value.lang) },
+                    muscleEmphasisLabels = emphasisOptions.associateWith {
+                        taxonomy.muscleLabel(it, normalizedLang)
+                    },
                     error = null,
                 )
                 applyFilters()
@@ -107,6 +127,30 @@ class LibraryViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun emphasizedMuscleIds(
+        exercise: ExerciseEntity,
+        muscles: List<ExerciseMuscleEntity>,
+    ): Set<String> {
+        if (muscles.isEmpty()) return emptySet()
+        val activationParts = MuscleActivationEngine.parts(
+            ExerciseActivationContext(
+                nameOriginal = exercise.nameOriginal,
+                target = exercise.target,
+                muscleGroup = exercise.muscleGroup,
+                equipment = exercise.equipment,
+                category = exercise.category,
+                bodyPart = exercise.bodyPart,
+            ),
+            muscles,
+        )
+        val primary = activationParts.filter { it.role == ExerciseRole.PRIMARY }
+        if (primary.isEmpty()) return emptySet()
+        return primary.groupBy { it.coarseMuscleId }.flatMap { (_, group) ->
+            val maxStimulus = group.maxOf { it.stimulus }
+            group.filter { it.stimulus >= maxStimulus - 1e-9 }.map { it.muscleId }
+        }.toSet()
     }
 
     fun setQuery(query: String) {
@@ -134,22 +178,30 @@ class LibraryViewModel @Inject constructor(
         applyFilters()
     }
 
+    fun setMuscleEmphasisFilter(muscleId: String?) {
+        _state.value = _state.value.copy(muscleEmphasisFilter = muscleId)
+        applyFilters()
+    }
+
     private fun applyFilters() {
         val current = _state.value
         val bodyPartFilter = current.bodyPartFilter
         val equipmentFilter = current.equipmentFilter
+        val emphasisFilter = current.muscleEmphasisFilter
         val query = TextNormalizer.normalize(current.query)
         val terms = if (query.isBlank()) emptyList() else query.split(' ').filter { it.isNotEmpty() }
-        val noFilters = bodyPartFilter == null && equipmentFilter == null
+        val noFilters = bodyPartFilter == null && equipmentFilter == null && emphasisFilter == null
         val filtered = when {
             terms.isEmpty() && noFilters -> allRows
             terms.isEmpty() -> allRows.filter { row ->
                 (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
-                    (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter)
+                    (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter) &&
+                    (emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds)
             }
             else -> allRows.filter { row ->
                 (bodyPartFilter == null || row.row.exercise.bodyPart == bodyPartFilter) &&
                     (equipmentFilter == null || row.row.exercise.equipment == equipmentFilter) &&
+                    (emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds) &&
                     terms.all { term -> row.normalizedSearchText.contains(term) }
             }
         }

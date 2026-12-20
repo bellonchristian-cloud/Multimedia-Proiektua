@@ -58,6 +58,7 @@
     <string name="library_muscles_stabilizer">Stabilizers</string>
     <string name="library_filter_body_part">Muscle group</string>
     <string name="library_filter_equipment">Equipment</string>
+    <string name="library_filter_muscle_emphasis">Muscle-part emphasis</string>
     <string name="library_filter_all">All</string>
     <string name="library_muscles_label">Muscles</string>
     <string name="library_steps_label">Steps</string>

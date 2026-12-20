@@ -94,6 +94,8 @@ class CatalogSeederTest {
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("abs").role)
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("forearm-anterior").role)
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("gluteus-medius").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("upper-trapezius").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("lower-trapezius").role)
 
         // "Cabeza" se excluye de la recuperación (no hay ejercicios); el cuello se mantiene.
         val allMuscleIds = eus.christian.myapplication.core.util.Taxonomy(context).allMuscleIds

@@ -117,6 +117,19 @@ fun LibraryScreen(
             )
         }
         Spacer(Modifier.height(8.dp))
+        FilterDropdown(
+            label = stringResource(R.string.library_filter_muscle_emphasis),
+            value = state.muscleEmphasisFilter?.let {
+                state.muscleEmphasisLabels[it] ?: it
+            } ?: allLabel,
+            options = state.muscleEmphasisOptions.map {
+                it to (state.muscleEmphasisLabels[it] ?: it)
+            },
+            allLabel = allLabel,
+            onSelect = viewModel::setMuscleEmphasisFilter,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
 
         when {
             state.loading && state.rows.isEmpty() -> Box(
