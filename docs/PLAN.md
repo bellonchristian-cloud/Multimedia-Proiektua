@@ -161,7 +161,7 @@ eus/christian/myapplication/
 | `CalibrationEvent` | id, fecha, muscleId, tipo (CHECKIN_ACCURATE/CHECKIN_NO_REASON/CONTEXT_REPEAT/MANUAL), valores antes/después, nota (auditoría/versionado) |
 | `DailyCheckin` | id, fecha, `muscleId` (único por fecha/músculo), recuperación percibida, recuperación predicha, esAcertado, motivo (SLEEP/CALORIES/OTHER_EFFORT/STRESS/ILLNESS/NO_REASON), nota |
 | `ContextLog` | fecha local (PK, compartido por día), sueño adecuado?, calorías adecuadas?, esfuerzo extra?, estrés?, enfermedad?, nota |
-| `PRRecord` | id, exerciseId, tipo (MAX_WEIGHT/MAX_E1RM/MAX_REPS), valor, peso, reps, RIR, estimado, fecha, sessionId |
+| `PRRecord` | id, exerciseId, tipo (MAX_WEIGHT/MAX_E1RM; MAX_REPS legado ignorado), valor, peso, reps, RIR, estimado, fecha, sessionId |
 | `StepDay` | fecha (PK), pasos, fuente (SENSOR), actualizado |
 | `AchievementState` | achievementId (PK), desbloqueadoEn, progreso (JSON) |
 

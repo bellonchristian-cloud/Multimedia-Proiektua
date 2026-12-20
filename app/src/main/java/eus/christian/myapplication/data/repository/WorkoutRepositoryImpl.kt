@@ -455,92 +455,6 @@ class WorkoutRepositoryImpl @Inject constructor(
     override suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity> =
         workoutDao.getCompletedSessionsForDate(date)
 
-    override suspend fun addLooseExercise(
-        date: LocalDate,
-        exerciseId: String,
-        sessionName: String,
-    ): String? = database.withTransaction {
-        val today = clock.today()
-        if (date.isAfter(today)) return@withTransaction null
-        val exercise = exerciseDao.getById(exerciseId) ?: return@withTransaction null
-        val now = clock.now()
-        val completedAt = if (date == today) {
-            now
-        } else {
-            date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
-        }
-        val session = workoutDao.getLooseSessionForDate(date) ?: WorkoutSessionEntity(
-            id = UUID.randomUUID().toString(),
-            occurrenceId = null,
-            planId = null,
-            planSessionId = null,
-            sessionName = sessionName,
-            startedAt = null,
-            finishedAt = null,
-            status = SessionStatus.COMPLETED,
-            isLight = false,
-            notes = null,
-            localDate = date,
-            createdAt = now,
-            updatedAt = now,
-        ).also { workoutDao.upsertSession(it) }
-        val existingExercises = workoutDao.getSessionExercises(session.id)
-        val existingExercise = existingExercises.firstOrNull { it.exerciseId == exerciseId }
-        val sessionExerciseId = existingExercise?.id ?: UUID.randomUUID().toString()
-        if (existingExercise == null) {
-            val orderIndex = (existingExercises.maxOfOrNull { it.orderIndex } ?: -1) + 1
-            workoutDao.upsertSessionExercises(
-                listOf(
-                    SessionExerciseEntity(
-                        id = sessionExerciseId,
-                        workoutSessionId = session.id,
-                        exerciseId = exerciseId,
-                        nameSnapshot = localizedExerciseName(exerciseId, exercise.nameOriginal),
-                        orderIndex = orderIndex,
-                        restSec = preferences.effectiveRestSec(exerciseId),
-                    ),
-                ),
-            )
-        }
-        val existingSets = workoutDao.getSessionSets(sessionExerciseId)
-        val lastSet = existingSets.lastOrNull()
-        val setId = UUID.randomUUID().toString()
-        workoutDao.upsertSessionSets(
-            listOf(
-                SessionSetEntity(
-                    id = setId,
-                    sessionExerciseId = sessionExerciseId,
-                    setIndex = (existingSets.maxOfOrNull { it.setIndex } ?: -1) + 1,
-                    repMin = lastSet?.repMin ?: 8,
-                    repMax = lastSet?.repMax ?: 12,
-                    targetWeightKg = lastSet?.targetWeightKg,
-                    targetRir = lastSet?.targetRir ?: 2,
-                    isWarmup = false,
-                    isExtraAdded = true,
-                    isPerSide = lastSet?.isPerSide ?: false,
-                    setType = SetType.EFFECTIVE,
-                    restSec = null,
-                ),
-            ),
-        )
-        workoutDao.upsertSetLogs(
-            listOf(
-                SetLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    sessionSetId = setId,
-                    weightKg = 0.0,
-                    reps = 12,
-                    rir = 2,
-                    completed = true,
-                    completedAt = completedAt,
-                    notes = null,
-                    repsRight = null,
-                ),
-            ),
-        )
-        sessionExerciseId
-    }
-
     override suspend fun addSessionTemplateForDate(date: LocalDate, planSessionId: String): String? =
         database.withTransaction {
             if (date.isAfter(clock.today())) return@withTransaction null
@@ -999,27 +913,6 @@ class WorkoutRepositoryImpl @Inject constructor(
             }
         }
 
-        val sameWeightRepPr = existingPrs
-            .filter { it.type == PrType.MAX_REPS && kotlin.math.abs(it.weightKg - weight) < 0.01 }
-            .maxOfOrNull { it.value } ?: 0.0
-        if (reps > sameWeightRepPr) {
-            progressDao.insertPr(
-                PrRecordEntity(
-                    id = UUID.randomUUID().toString(),
-                    exerciseId = exerciseId,
-                    type = PrType.MAX_REPS,
-                    value = reps.toDouble(),
-                    weightKg = weight,
-                    reps = reps,
-                    rir = log.rir,
-                    estimated = false,
-                    achievedAt = log.completedAt ?: clock.now(),
-                    localDate = localDate,
-                    workoutSessionId = sessionExercise.workoutSessionId,
-                    setLogId = log.id,
-                ),
-            )
-        }
     }
 
     override suspend fun addExtraSet(sessionExerciseId: String): String? {

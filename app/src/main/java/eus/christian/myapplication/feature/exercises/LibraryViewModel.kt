@@ -46,13 +46,17 @@ data class LibraryUiState(
     val bodyParts: List<String> = emptyList(),
     val equipments: List<String> = emptyList(),
     val muscleEmphasisOptions: List<String> = emptyList(),
+    val muscleEmphasisByBodyPart: Map<String, List<String>> = emptyMap(),
     val bodyPartLabels: Map<String, String> = emptyMap(),
     val equipmentLabels: Map<String, String> = emptyMap(),
     val muscleEmphasisLabels: Map<String, String> = emptyMap(),
     val totalCount: Int = 0,
     val rows: List<ExerciseRowUi> = emptyList(),
     val error: String? = null,
-)
+) {
+    val visibleMuscleEmphasisOptions: List<String>
+        get() = bodyPartFilter?.let { muscleEmphasisByBodyPart[it].orEmpty() } ?: muscleEmphasisOptions
+}
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
@@ -134,12 +138,20 @@ class LibraryViewModel @Inject constructor(
                     .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
                 val bodyParts = data.map { it.exercise.bodyPart }.distinct().sorted()
                 val equipments = data.map { it.exercise.equipment }.distinct().sorted()
+                val rowsByBodyPart = rows.groupBy { it.row.exercise.bodyPart }
+                val emphasisByBodyPart = bodyParts.associateWith { part ->
+                    rowsByBodyPart[part].orEmpty()
+                        .flatMap { it.emphasizedMuscleIds }
+                        .distinct()
+                        .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
+                }
                 val loadedState = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
                     bodyParts = bodyParts,
                     equipments = equipments,
                     muscleEmphasisOptions = emphasisOptions,
+                    muscleEmphasisByBodyPart = emphasisByBodyPart,
                     bodyPartLabels = bodyParts.associateWith {
                         taxonomy.categoryLabel(it, _state.value.lang)
                     },
@@ -205,7 +217,17 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun setBodyPartFilter(bodyPart: String?) {
-        _state.value = _state.value.copy(bodyPartFilter = bodyPart)
+        val current = _state.value
+        val visibleEmphasis = if (bodyPart == null) {
+            current.muscleEmphasisOptions
+        } else {
+            current.muscleEmphasisByBodyPart[bodyPart].orEmpty()
+        }
+        val compatibleEmphasis = current.muscleEmphasisFilter?.takeIf { it in visibleEmphasis }
+        _state.value = current.copy(
+            bodyPartFilter = bodyPart,
+            muscleEmphasisFilter = compatibleEmphasis,
+        )
         applyFilters()
     }
 

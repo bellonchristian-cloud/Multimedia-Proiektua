@@ -1,7 +1,6 @@
 package eus.christian.myapplication.feature.progress
 
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
-import eus.christian.myapplication.domain.model.ExerciseChoice
 import eus.christian.myapplication.domain.model.SessionSetData
 import eus.christian.myapplication.domain.model.SetType
 import java.time.LocalDate
@@ -40,11 +39,4 @@ data class DayHistoryDetail(
     val setsCount: Int,
     val volumeKg: Double,
     val durationMinutes: Int,
-)
-
-data class HistoryExercisePickerState(
-    val visible: Boolean = false,
-    val query: String = "",
-    val rows: List<ExerciseChoice> = emptyList(),
-    val loading: Boolean = false,
 )

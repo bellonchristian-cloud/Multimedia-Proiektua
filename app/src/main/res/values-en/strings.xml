@@ -469,12 +469,9 @@
     <string name="history_day_time">TIME</string>
     <string name="history_day_hint">Tap an exercise to correct it.</string>
     <string name="history_day_empty">No completed sessions on this day.</string>
-    <string name="history_loose_session_name">Loose sets</string>
-    <string name="history_add_loose_set">Add loose set</string>
     <string name="history_add_session">Add session to day</string>
     <string name="history_session_picker_title">Choose session</string>
     <string name="history_session_picker_empty">No plan sessions available.</string>
-    <string name="history_loose_picker_title">Choose exercise</string>
     <string name="history_day_edit_hint">Correct reps, weight, RIR or type for any set.</string>
     <string name="history_set_completed">Done</string>
     <string name="history_set_not_completed">Not done</string>

@@ -129,16 +129,6 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: String): WorkoutSessionEntity?
 
-    @Query(
-        """
-        SELECT * FROM workout_sessions
-        WHERE localDate = :date AND status = 'COMPLETED'
-          AND occurrenceId IS NULL AND planId IS NULL AND planSessionId IS NULL
-        ORDER BY createdAt DESC LIMIT 1
-        """,
-    )
-    suspend fun getLooseSessionForDate(date: LocalDate): WorkoutSessionEntity?
-
     @Query("SELECT * FROM workout_sessions WHERE occurrenceId = :occurrenceId LIMIT 1")
     suspend fun getSessionForOccurrence(occurrenceId: String): WorkoutSessionEntity?
 

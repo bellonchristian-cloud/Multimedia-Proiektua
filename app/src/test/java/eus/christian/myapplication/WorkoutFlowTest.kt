@@ -123,7 +123,7 @@ class WorkoutFlowTest {
         val prs = database.progressDao().getPrsForExercise("ex1")
         assertTrue(prs.any { it.type == PrType.MAX_WEIGHT && it.value == 60.0 })
         assertTrue(prs.any { it.type == PrType.MAX_E1RM && it.value > 60.0 })
-        assertTrue(prs.any { it.type == PrType.MAX_REPS && it.value == 8.0 })
+        assertTrue(prs.none { it.type == PrType.MAX_REPS })
 
         workouts.finishSession(sessionRunId, today, clock.now())
         assertNull(workouts.getActiveSession())
@@ -662,8 +662,7 @@ class WorkoutFlowTest {
         val maxWeight = prs.first { it.type == PrType.MAX_WEIGHT }
         assertEquals(85.0, maxWeight.value, 0.001)
         assertEquals(85.0, maxWeight.weightKg, 0.001)
-        val maxReps = prs.first { it.type == PrType.MAX_REPS }
-        assertEquals(85.0, maxReps.weightKg, 0.001)
+        assertTrue(prs.none { it.type == PrType.MAX_REPS })
         assertEquals(850.0, database.workoutDao().totalVolumeKg(), 0.001)
         assertEquals(850.0, database.workoutDao().volumeKgForSession(runId), 0.001)
 
@@ -672,56 +671,6 @@ class WorkoutFlowTest {
         val volumeRow = database.workoutDao().getVolumeSetRows().single()
         assertEquals("body weight", volumeRow.equipment)
         assertEquals(850.0, workouts.getSessionVolumeComparison(runId).currentKg, 0.001)
-    }
-
-    @Test
-    fun looseSetsOnPastDayCreateSingleSessionAndCleanUpWhenEmpty() = runBlocking {
-        seedExercise()
-        val date = LocalDate.of(2026, 12, 10)
-        val future = clock.today().plusDays(1)
-        assertNull(workouts.addLooseExercise(future, "ex1", "Series sueltas"))
-
-        val firstExerciseId = workouts.addLooseExercise(date, "ex1", "Series sueltas")
-        assertNotNull(firstExerciseId)
-        val sessions = workouts.getCompletedSessionsForDate(date)
-        assertEquals(1, sessions.size)
-        assertEquals("Series sueltas", sessions.single().sessionName)
-        val detail = workouts.getSessionDetail(sessions.single().id)!!
-        val firstSet = detail.exercises.single().sets.single()
-        assertEquals(true, firstSet.log?.completed)
-        val completedAt = firstSet.log?.completedAt
-        assertNotNull(completedAt)
-        assertEquals(date, completedAt!!.atZone(ZoneId.systemDefault()).toLocalDate())
-
-        val secondSetExerciseId = workouts.addLooseExercise(date, "ex1", "Series sueltas")
-        assertEquals(firstExerciseId, secondSetExerciseId)
-        assertEquals(1, workouts.getCompletedSessionsForDate(date).size)
-        val withTwoSets = workouts.getSessionDetail(sessions.single().id)!!
-        assertEquals(2, withTwoSets.exercises.single().sets.size)
-
-        database.exerciseDao().upsertAll(
-            listOf(
-                ExerciseEntity(
-                    id = "ex2",
-                    nameOriginal = "barbell row",
-                    category = "back",
-                    bodyPart = "back",
-                    equipment = "barbell",
-                    target = "lats",
-                ),
-            ),
-        )
-        val rowExerciseId = workouts.addLooseExercise(date, "ex2", "Series sueltas")
-        assertNotNull(rowExerciseId)
-        val withTwoExercises = workouts.getSessionDetail(sessions.single().id)!!
-        assertEquals(2, withTwoExercises.exercises.size)
-        assertEquals(1, workouts.getCompletedSessionsForDate(date).size)
-
-        workouts.removeSessionExercise(rowExerciseId!!)
-        assertEquals(1, workouts.getSessionDetail(sessions.single().id)!!.exercises.size)
-        workouts.removeSessionExercise(firstExerciseId!!)
-        assertTrue(workouts.getCompletedSessionsForDate(date).isEmpty())
-        assertNull(workouts.getSessionDetail(sessions.single().id))
     }
 
     @Test

@@ -23,7 +23,7 @@ interface ProgressDao {
     @Query("SELECT * FROM pr_records ORDER BY achievedAt DESC")
     fun observeAllPrs(): Flow<List<PrRecordEntity>>
 
-    @Query("SELECT COUNT(*) FROM pr_records")
+    @Query("SELECT COUNT(*) FROM pr_records WHERE type != 'MAX_REPS'")
     suspend fun countPrs(): Int
 
     @Query("SELECT * FROM pr_records ORDER BY achievedAt DESC")

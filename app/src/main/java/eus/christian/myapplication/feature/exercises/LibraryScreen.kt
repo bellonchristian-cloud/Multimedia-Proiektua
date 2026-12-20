@@ -123,7 +123,7 @@ fun LibraryScreen(
             value = state.muscleEmphasisFilter?.let {
                 state.muscleEmphasisLabels[it] ?: it
             } ?: allLabel,
-            options = state.muscleEmphasisOptions.map {
+            options = state.visibleMuscleEmphasisOptions.map {
                 it to (state.muscleEmphasisLabels[it] ?: it)
             },
             allLabel = allLabel,

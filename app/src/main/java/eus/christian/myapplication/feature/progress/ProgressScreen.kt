@@ -394,7 +394,11 @@ fun ProgressDashboard(
                                 )
                             }
                             Text(
-                                text = if (pr.type == PrType.MAX_E1RM) "${pr.value.roundToInt()} kg" else pr.value.roundToInt().toString(),
+                                text = when (pr.type) {
+                                    PrType.MAX_E1RM -> "${pr.value.roundToInt()} kg"
+                                    PrType.MAX_WEIGHT -> "${pr.weightKg.roundToInt()} kg"
+                                    PrType.MAX_REPS -> "${pr.reps} reps"
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.accent,
                             )

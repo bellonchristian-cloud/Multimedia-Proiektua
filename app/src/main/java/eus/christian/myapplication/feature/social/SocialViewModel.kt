@@ -325,7 +325,9 @@ class SocialViewModel @Inject constructor(
             coroutineScope {
                 val prsDeferred = async {
                     runCatching {
-                        val rawPrs = progressDao.getAllPrs().take(30)
+                        val rawPrs = progressDao.getAllPrs()
+                            .filter { it.type != PrType.MAX_REPS }
+                            .take(30)
                         val ids = rawPrs.map { it.exerciseId }.distinct()
                         val names = if (ids.isEmpty()) {
                             emptyMap()

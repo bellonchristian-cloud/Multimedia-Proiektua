@@ -981,10 +981,6 @@ class GymManeImporter @Inject constructor(
             val maxE1rm = existing.filter { it.type == PrType.MAX_E1RM }.maxOfOrNull { it.value } ?: 0.0
             if (e1rm > maxE1rm) insert(PrType.MAX_E1RM, e1rm, estimated = true)
         }
-        val maxReps = existing
-            .filter { it.type == PrType.MAX_REPS && abs(it.weightKg - weightKg) < 0.01 }
-            .maxOfOrNull { it.value } ?: 0.0
-        if (reps > maxReps) insert(PrType.MAX_REPS, reps.toDouble(), estimated = false)
     }
 
     private suspend fun existingSignatures(date: LocalDate): MutableSet<String> {
