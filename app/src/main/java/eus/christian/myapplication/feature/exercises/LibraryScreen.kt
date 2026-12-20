@@ -121,7 +121,7 @@ fun LibraryScreen(
                 modifier = Modifier.weight(1f),
             )
             FilterDropdown(
-                label = cardioLabel,
+                label = stringResource(R.string.library_filter_type),
                 value = if (state.cardioOnly) cardioLabel else strengthLabel,
                 options = listOf("strength" to strengthLabel, "cardio" to cardioLabel),
                 allLabel = allLabel,
