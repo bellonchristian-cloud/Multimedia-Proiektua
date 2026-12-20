@@ -107,7 +107,11 @@ class ExerciseDetailViewModel @Inject constructor(
                     category = exercise.category,
                     bodyPart = exercise.bodyPart,
                 )
-                val activationParts = MuscleActivationEngine.displayParts(activationContext, muscles)
+                val activationParts = if (exercise.isStretch) {
+                    emptyList()
+                } else {
+                    MuscleActivationEngine.displayParts(activationContext, muscles)
+                }
                 val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
                 val partUis = activationParts.map { part ->
                     ExerciseMusclePartUi(
@@ -151,8 +155,9 @@ class ExerciseDetailViewModel @Inject constructor(
                     labelIds.associateWith { id -> taxonomy.muscleLabel(id, lang) }
                 }
                 val bodyWeightKg = bodyWeightDeferred.await()
-                val strengthEvolution = StrengthEvolutionEngine.points(
-                    rows = evolutionRowsDeferred.await().map { row ->
+                val evolutionRows = evolutionRowsDeferred.await()
+                val strengthEvolution = if (exercise.isStretch) emptyList() else StrengthEvolutionEngine.points(
+                    rows = evolutionRows.map { row ->
                         StrengthEvolutionInput(
                             sessionId = row.sessionId,
                             localDate = row.localDate,

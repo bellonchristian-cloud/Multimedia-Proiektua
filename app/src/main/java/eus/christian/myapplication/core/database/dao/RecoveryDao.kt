@@ -69,7 +69,9 @@ interface RecoveryDao {
         FROM set_logs l
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
+        INNER JOIN exercises e ON e.id = se.exerciseId
         WHERE l.completed = 1 AND l.completedAt IS NOT NULL AND l.completedAt >= :sinceMillis
+          AND COALESCE(e.isStretch, 0) = 0
         """,
     )
     suspend fun getRecoverySetRows(sinceMillis: Long): List<RecoverySetRow>

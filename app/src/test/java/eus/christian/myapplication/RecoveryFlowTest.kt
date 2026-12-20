@@ -301,4 +301,83 @@ class RecoveryFlowTest {
         assertEquals(1, volumeRows.size)
         assertEquals("0025", volumeRows.single().exerciseId)
     }
+
+    @Test
+    fun stretchSetsDoNotProduceFatigueOrMuscleVolume() = runBlocking {
+        val exerciseDao = database.exerciseDao()
+        exerciseDao.upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "stretch-1",
+                    nameOriginal = "hamstring stretch",
+                    category = "upper legs",
+                    bodyPart = "upper legs",
+                    equipment = "body weight",
+                    target = "hamstrings",
+                    isStretch = true,
+                ),
+            ),
+        )
+        exerciseDao.upsertMuscles(
+            listOf(
+                ExerciseMuscleEntity("stretch-1", "hamstring", ExerciseRole.PRIMARY, 1.0),
+                ExerciseMuscleEntity("stretch-1", "gluteal", ExerciseRole.SECONDARY, 0.5),
+            ),
+        )
+        val sessionId = "session-stretch"
+        database.workoutDao().upsertSession(
+            WorkoutSessionEntity(
+                id = sessionId,
+                sessionName = "Estiramiento",
+                startedAt = now.minusSeconds(1800),
+                finishedAt = now.minusSeconds(600),
+                status = SessionStatus.COMPLETED,
+                localDate = today,
+                createdAt = now.minusSeconds(1800),
+                updatedAt = now.minusSeconds(600),
+            ),
+        )
+        database.workoutDao().upsertSessionExercises(
+            listOf(
+                SessionExerciseEntity(
+                    id = "se-stretch",
+                    workoutSessionId = sessionId,
+                    exerciseId = "stretch-1",
+                    nameSnapshot = "Estiramiento",
+                    orderIndex = 0,
+                ),
+            ),
+        )
+        database.workoutDao().upsertSessionSets(
+            listOf(
+                SessionSetEntity(
+                    id = "set-stretch",
+                    sessionExerciseId = "se-stretch",
+                    setIndex = 0,
+                    repMin = 10,
+                    repMax = 10,
+                ),
+            ),
+        )
+        database.workoutDao().upsertSetLogs(
+            listOf(
+                SetLogEntity(
+                    id = "log-stretch",
+                    sessionSetId = "set-stretch",
+                    weightKg = 40.0,
+                    reps = 10,
+                    completed = true,
+                    completedAt = now.minusSeconds(600),
+                ),
+            ),
+        )
+
+        val overview = repository.getOverview(now, today)
+        assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
+        assertTrue(database.recoveryDao().getRecoverySetRows(now.minusSeconds(7L * 24 * 3600).toEpochMilli()).isEmpty())
+        assertTrue(database.workoutDao().getVolumeSetRows().isEmpty())
+        val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        assertTrue(database.workoutDao().getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6)).isEmpty())
+        assertTrue(database.workoutDao().getStrengthEvolutionRows("stretch-1").isEmpty())
+    }
 }

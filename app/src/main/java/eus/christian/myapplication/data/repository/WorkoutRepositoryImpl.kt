@@ -943,6 +943,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         val rawReps = log.reps ?: return
         val reps = if (set.isPerSide) minOf(rawReps, log.repsRight ?: rawReps) else rawReps
         val exercise = exerciseDao.getById(exerciseId)
+        if (exercise?.isStretch == true) return
         val isBodyWeight = BodyWeightLoad.isBodyWeightExercise(exercise?.equipment)
         if (!isBodyWeight && log.weightKg == null) return
         val bodyWeightKg = if (isBodyWeight) {

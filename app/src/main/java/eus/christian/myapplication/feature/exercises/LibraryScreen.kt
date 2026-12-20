@@ -42,11 +42,13 @@ import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
+import eus.christian.myapplication.core.database.entity.exerciseType
 import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.domain.model.ExerciseType
 import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 
@@ -98,6 +100,7 @@ fun LibraryScreen(
         val allLabel = stringResource(R.string.library_filter_all)
         val cardioLabel = stringResource(R.string.session_type_cardio)
         val strengthLabel = stringResource(R.string.session_type_strength)
+        val stretchLabel = stringResource(R.string.session_type_stretch)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -109,8 +112,8 @@ fun LibraryScreen(
                 options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
                 allLabel = allLabel,
                 onSelect = viewModel::setMuscleGroupFilter,
-                enabled = !state.cardioOnly,
-                modifier = Modifier.weight(1.25f),
+                enabled = state.exerciseType != ExerciseType.CARDIO,
+                modifier = Modifier.weight(1.0f),
             )
             FilterDropdown(
                 label = stringResource(R.string.library_filter_equipment),
@@ -118,19 +121,34 @@ fun LibraryScreen(
                 options = state.visibleEquipments.map { it to (state.equipmentLabels[it] ?: it) },
                 allLabel = allLabel,
                 onSelect = viewModel::setEquipmentFilter,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.9f),
             )
             FilterDropdown(
                 label = stringResource(R.string.library_filter_type),
-                value = if (state.cardioOnly) cardioLabel else strengthLabel,
-                options = listOf("strength" to strengthLabel, "cardio" to cardioLabel),
+                value = when (state.exerciseType) {
+                    ExerciseType.STRENGTH -> strengthLabel
+                    ExerciseType.CARDIO -> cardioLabel
+                    ExerciseType.STRETCH -> stretchLabel
+                },
+                options = listOf(
+                    "strength" to strengthLabel,
+                    "cardio" to cardioLabel,
+                    "stretch" to stretchLabel,
+                ),
                 allLabel = allLabel,
-                onSelect = { key -> viewModel.setCardioOnly(key == "cardio") },
+                onSelect = { key ->
+                    val type = when (key) {
+                        "cardio" -> ExerciseType.CARDIO
+                        "stretch" -> ExerciseType.STRETCH
+                        else -> ExerciseType.STRENGTH
+                    }
+                    viewModel.setExerciseType(type)
+                },
                 showAllOption = false,
-                modifier = Modifier.weight(0.9f),
+                modifier = Modifier.weight(1.2f),
             )
         }
-        if (!state.cardioOnly) {
+        if (state.exerciseType == ExerciseType.STRENGTH) {
             Spacer(Modifier.height(8.dp))
             FilterDropdown(
                 label = stringResource(R.string.library_filter_muscle_emphasis),
@@ -222,10 +240,15 @@ fun LibraryScreen(
                                     color = colors.textSecondary,
                                 )
                             }
-                            if (item.row.exercise.isCardio) {
+                            val typeBadge = when (item.row.exercise.exerciseType) {
+                                ExerciseType.CARDIO -> "CARDIO"
+                                ExerciseType.STRETCH -> stretchLabel
+                                ExerciseType.STRENGTH -> null
+                            }
+                            if (typeBadge != null) {
                                 Spacer(Modifier.size(8.dp))
                                 Text(
-                                    text = "CARDIO",
+                                    text = typeBadge,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.accent,
                                 )
@@ -264,7 +287,7 @@ private fun FilterDropdown(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -286,6 +309,7 @@ private fun FilterDropdown(
                 imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
                 tint = labelColor,
+                modifier = Modifier.size(18.dp),
             )
         }
         DropdownMenu(

@@ -1,5 +1,6 @@
 package eus.christian.myapplication.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -8,6 +9,7 @@ import eus.christian.myapplication.domain.model.CalibrationEventType
 import eus.christian.myapplication.domain.model.CardioType
 import eus.christian.myapplication.domain.model.CheckinReason
 import eus.christian.myapplication.domain.model.ExerciseRole
+import eus.christian.myapplication.domain.model.ExerciseType
 import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.PrType
@@ -62,12 +64,20 @@ data class ExerciseEntity(
     val muscleGroup: String? = null,
     val secondaryMusclesJson: String = "[]",
     val isCardio: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isStretch: Boolean = false,
     val imageAsset: String = "",
     val gifAsset: String = "",
     val mediaId: String? = null,
     val attribution: String = "",
     val catalogVersion: Int = 1,
 )
+
+val ExerciseEntity.exerciseType: ExerciseType
+    get() = when {
+        isCardio -> ExerciseType.CARDIO
+        isStretch -> ExerciseType.STRETCH
+        else -> ExerciseType.STRENGTH
+    }
 
 @Entity(
     tableName = "exercise_translations",

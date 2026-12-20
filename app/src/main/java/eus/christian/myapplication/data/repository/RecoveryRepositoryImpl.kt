@@ -55,6 +55,10 @@ class RecoveryRepositoryImpl @Inject constructor(
     private suspend fun stimuliFor(exerciseId: String): List<MuscleStimulus> {
         stimuliCache[exerciseId]?.let { return it }
         val exercise = exerciseDao.getById(exerciseId) ?: return emptyList()
+        if (exercise.isStretch) {
+            stimuliCache[exerciseId] = emptyList()
+            return emptyList()
+        }
         val computed = MuscleActivationEngine.recoveryStimuli(
             ExerciseActivationContext(
                 nameOriginal = exercise.nameOriginal,

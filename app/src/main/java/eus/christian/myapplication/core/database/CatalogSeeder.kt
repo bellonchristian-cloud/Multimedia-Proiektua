@@ -82,6 +82,7 @@ class CatalogSeeder @Inject constructor(
                         item.secondaryMuscles,
                     ),
                     isCardio = item.isCardio,
+                    isStretch = item.isStretch,
                     imageAsset = item.imageAsset,
                     gifAsset = item.gifAsset,
                     mediaId = item.mediaId,

@@ -62,6 +62,7 @@
     <string name="library_filter_muscle_emphasis">Muskulu-zatiko azpimarra</string>
     <string name="library_filter_all">Guztiak</string>
     <string name="library_filter_type">Mota</string>
+    <string name="exercise_stretch_no_stimulus">Luzaketek ez dute muskulu-estimulurik ez nekezik sortzen.</string>
     <string name="library_muscles_label">Muskuluak</string>
     <string name="library_steps_label">Urratsak</string>
     <string name="library_instructions_label">Argibideak</string>
@@ -303,6 +304,7 @@
     <string name="session_not_found">Saioa ez da aurkitu</string>
     <string name="session_type_strength">Indarra</string>
     <string name="session_type_cardio">Kardioa</string>
+    <string name="session_type_stretch">Luzaketa</string>
     <string name="session_type_mixed">Mistoa</string>
     <string name="session_name_label">Saioaren izena</string>
     <string name="session_exercises_section">Ariketak</string>

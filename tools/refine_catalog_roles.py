@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from muscle_roles import refine_roles  # noqa: E402
 from muscle_review import load_review, reviewed_muscles  # noqa: E402
+from exercise_types import is_stretch_exercise  # noqa: E402
 
 
 def main() -> int:
@@ -33,6 +34,10 @@ def main() -> int:
     changed_exercises = 0
     role_changes = 0
     for item in exercises:
+        item.setdefault(
+            "isStretch",
+            is_stretch_exercise(str(item.get("nameOriginal", "")), str(item.get("id", ""))),
+        )
         old = item.get("muscles", [])
         new = reviewed_muscles(
             review, str(item.get("id")), is_cardio=bool(item.get("isCardio"))

@@ -744,4 +744,36 @@ class WorkoutFlowTest {
         assertEquals(OccurrenceStatus.PLANNED, created?.status)
         assertTrue(true)
     }
+
+    @Test
+    fun stretchSetsDoNotCreatePrs() = runBlocking {
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "st1",
+                    nameOriginal = "hamstring stretch",
+                    category = "upper legs",
+                    bodyPart = "upper legs",
+                    equipment = "body weight",
+                    target = "hamstrings",
+                    isStretch = true,
+                ),
+            ),
+        )
+        val planId = plans.createPlan("Stretch", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Estiramiento", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "st1")
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val setId = workouts.getSessionDetail(runId)!!.exercises.single().sets.first().set.id
+
+        workouts.logSet(setId, 50.0, 12, 2, completed = true, now = clock.now())
+
+        assertTrue(database.progressDao().getPrsForExercise("st1").isEmpty())
+        assertTrue(database.workoutDao().getVolumeSetRows().isEmpty())
+        workouts.finishSession(runId, today, clock.now())
+    }
 }

@@ -152,7 +152,10 @@ fun ExerciseDetailScreen(
         Spacer(Modifier.height(16.dp))
         EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
-                SectionLabel("$categoryLabel · $equipmentLabel")
+                val stretchLabel = stringResource(R.string.session_type_stretch)
+                SectionLabel(
+                    "$categoryLabel · $equipmentLabel" + if (exercise.isStretch) " · $stretchLabel" else "",
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = displayName,
@@ -173,20 +176,29 @@ fun ExerciseDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
-                state.muscleGroups.forEach { group ->
-                    MuscleGroupSection(
-                        group = group,
-                        label = muscleLabels[group.groupId] ?: group.groupId,
-                        partLabels = muscleLabels,
-                        expanded = group.groupId in expandedMuscleGroups,
-                        onToggle = {
-                            expandedMuscleGroups = if (group.groupId in expandedMuscleGroups) {
-                                expandedMuscleGroups - group.groupId
-                            } else {
-                                expandedMuscleGroups + group.groupId
-                            }
-                        },
+                if (exercise.isStretch) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.exercise_stretch_no_stimulus),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
                     )
+                } else {
+                    state.muscleGroups.forEach { group ->
+                        MuscleGroupSection(
+                            group = group,
+                            label = muscleLabels[group.groupId] ?: group.groupId,
+                            partLabels = muscleLabels,
+                            expanded = group.groupId in expandedMuscleGroups,
+                            onToggle = {
+                                expandedMuscleGroups = if (group.groupId in expandedMuscleGroups) {
+                                    expandedMuscleGroups - group.groupId
+                                } else {
+                                    expandedMuscleGroups + group.groupId
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -260,8 +272,10 @@ fun ExerciseDetailScreen(
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        ExerciseEvolutionCard(points = state.strengthEvolution, locale = locale)
+        if (!exercise.isStretch) {
+            Spacer(Modifier.height(14.dp))
+            ExerciseEvolutionCard(points = state.strengthEvolution, locale = locale)
+        }
         Spacer(Modifier.height(14.dp))
         Text(
             text = exercise.attribution,

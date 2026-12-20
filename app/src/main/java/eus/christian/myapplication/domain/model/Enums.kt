@@ -10,6 +10,8 @@ enum class StepType { WORKOUT, REST, CARDIO }
 
 enum class SessionType { STRENGTH, CARDIO, MIXED }
 
+enum class ExerciseType { STRENGTH, CARDIO, STRETCH }
+
 enum class ProgressionMode { AUTO, MANUAL }
 
 enum class OccurrenceStatus {

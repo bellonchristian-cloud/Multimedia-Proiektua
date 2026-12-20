@@ -46,6 +46,7 @@ class CatalogModelsTest {
         val exercise = catalog.exercises.single()
         assertEquals("0025", exercise.id)
         assertFalse(exercise.isCardio)
+        assertFalse(exercise.isStretch)
         assertEquals("chest", exercise.muscles.single().muscleId)
         assertTrue(exercise.translations.containsKey("es"))
         assertEquals("Press banca con barra", exercise.translations.getValue("es").name)

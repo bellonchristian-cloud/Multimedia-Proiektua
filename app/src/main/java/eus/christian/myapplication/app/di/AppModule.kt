@@ -12,6 +12,7 @@ import eus.christian.myapplication.core.database.MIGRATION_1_2
 import eus.christian.myapplication.core.database.MIGRATION_2_3
 import eus.christian.myapplication.core.database.MIGRATION_3_4
 import eus.christian.myapplication.core.database.MIGRATION_4_5
+import eus.christian.myapplication.core.database.MIGRATION_5_6
 import eus.christian.myapplication.core.database.dao.ExerciseDao
 import eus.christian.myapplication.core.database.dao.PlanDao
 import eus.christian.myapplication.core.database.dao.ProfileDao
@@ -30,7 +31,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "workout.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
 
     @Provides fun provideExerciseDao(db: AppDatabase): ExerciseDao = db.exerciseDao()

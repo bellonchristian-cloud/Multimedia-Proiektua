@@ -54,6 +54,11 @@ class CatalogSeederTest {
         assertTrue(ready.translationCount >= 1324)
         assertTrue(ready.muscleMappingCount >= 1324)
 
+        val stretch = database.exerciseDao().getById("1512")
+        assertEquals(true, stretch?.isStretch)
+        assertEquals(false, database.exerciseDao().getById("3645")?.isStretch)
+        assertEquals(false, database.exerciseDao().getById("0025")?.isStretch)
+
         val page = database.exerciseDao().getDisplayPage(lang = "es", limit = 10, offset = 0)
         assertEquals(10, page.size)
 

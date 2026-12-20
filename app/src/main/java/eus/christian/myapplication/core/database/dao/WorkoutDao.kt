@@ -269,6 +269,7 @@ interface WorkoutDao {
         LEFT JOIN exercises e ON e.id = se.exerciseId
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
+          AND COALESCE(e.isStretch, 0) = 0
         """,
     )
     suspend fun getVolumeSetRows(): List<VolumeSetRow>
@@ -281,8 +282,10 @@ interface WorkoutDao {
         INNER JOIN session_sets s ON s.id = l.sessionSetId
         INNER JOIN session_exercises se ON se.id = s.sessionExerciseId
         INNER JOIN workout_sessions ws ON ws.id = se.workoutSessionId
+        LEFT JOIN exercises e ON e.id = se.exerciseId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
           AND ws.localDate BETWEEN :from AND :to
+          AND COALESCE(e.isStretch, 0) = 0
         """,
     )
     suspend fun getCompletedWorkingSetRows(from: LocalDate, to: LocalDate): List<CompletedWorkingSetRow>
@@ -305,6 +308,7 @@ interface WorkoutDao {
         LEFT JOIN exercises e ON e.id = se.exerciseId
         WHERE l.completed = 1 AND s.isWarmup = 0 AND ws.status = 'COMPLETED'
           AND l.reps > 0 AND se.exerciseId = :exerciseId
+          AND COALESCE(e.isStretch, 0) = 0
         ORDER BY ws.localDate ASC, ws.startedAt ASC, l.completedAt ASC
         """,
     )

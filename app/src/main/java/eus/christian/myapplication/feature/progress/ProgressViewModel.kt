@@ -373,8 +373,10 @@ class ProgressViewModel @Inject constructor(
             }
 
             val rawPrs = rawPrsDeferred.await().filter { it.type != PrType.MAX_REPS }
-            val prNames = loadNames(rawPrs.map { it.exerciseId })
-            val prUis = rawPrs.map { pr ->
+            val rawPrExercises = loadExercises(rawPrs.map { it.exerciseId }.distinct())
+            val strengthPrs = rawPrs.filter { rawPrExercises[it.exerciseId]?.isStretch != true }
+            val prNames = loadNames(strengthPrs.map { it.exerciseId })
+            val prUis = strengthPrs.map { pr ->
                 PrUi(
                     exerciseName = prNames[pr.exerciseId] ?: pr.exerciseId,
                     type = pr.type,
@@ -385,7 +387,7 @@ class ProgressViewModel @Inject constructor(
                 )
             }
             val strengthLevels = LiftPattern.entries.map { pattern ->
-                val bestE1rm = rawPrs
+                val bestE1rm = strengthPrs
                     .filter { it.exerciseId in pattern.exerciseIds && it.type == PrType.MAX_E1RM }
                     .maxOfOrNull { it.value }
                 val level = if (bestE1rm != null && bodyWeight != null) {
