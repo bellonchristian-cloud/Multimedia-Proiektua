@@ -239,6 +239,26 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun addSessionTemplateToDayCreatesCompletedExtraSession() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push Pull", null, ScheduleType.CYCLIC_ROTATION)
+        val sessionId = plans.addSession(planId, "Push", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        val date = clock.today()
+        val created = workouts.addSessionTemplateForDate(date, sessionId)
+        assertNotNull(created)
+        val detail = workouts.getSessionDetail(created!!)
+        assertNotNull(detail)
+        assertEquals("Push", detail!!.session.sessionName)
+        assertEquals(null, detail.session.occurrenceId)
+        assertEquals(SessionStatus.COMPLETED, detail.session.status)
+        assertEquals(1, detail.exercises.size)
+        assertEquals(3, detail.exercises.single().sets.size)
+        assertTrue(detail.exercises.single().sets.all { it.log == null })
+        assertTrue(workouts.getCompletedSessionsForDate(date).any { it.id == created })
+    }
+
+    @Test
     fun skipSessionInCyclicRotationLandsOnRestAndCanSkipRest() = runBlocking {
         seedExercise()
         val planId = plans.createPlan("Ciclo", null, ScheduleType.CYCLIC_ROTATION)

@@ -214,12 +214,6 @@ fun ProgressDashboard(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             MetricCard(
-                label = stringResource(R.string.progress_sessions),
-                value = state.totalSessions.toString(),
-                onClick = { showSessionsList = true },
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
                 label = stringResource(R.string.progress_prs),
                 value = state.prs.size.toString(),
                 onClick = { showPrsList = true },
@@ -246,8 +240,8 @@ fun ProgressDashboard(
                 modifier = Modifier.weight(1f),
             )
             PillButton(
-                text = stringResource(R.string.plans_title),
-                onClick = onOpenPlans,
+                text = stringResource(R.string.progress_sessions),
+                onClick = { showSessionsList = true },
                 leadingIcon = Icons.Outlined.Assignment,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier.weight(1f),
@@ -584,6 +578,13 @@ fun ProgressDashboard(
             }
         }
         }
+        Spacer(Modifier.height(10.dp))
+        PillButton(
+            text = stringResource(R.string.plans_title),
+            onClick = onOpenPlans,
+            leadingIcon = Icons.Outlined.Assignment,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(24.dp))
     }
 

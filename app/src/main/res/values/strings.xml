@@ -14,6 +14,7 @@
     <string name="common_error">Error</string>
 
     <string name="home_today">Hoy</string>
+    <string name="home_plan_switch_label">Plan activo</string>
     <string name="home_hero_label">Fase 0 · Base</string>
     <string name="home_hero_title">Bienvenido</string>
     <string name="home_hero_body">Entrenamiento, planes y recuperación en tu dispositivo. Todo funciona sin red; solo la parte social opcional usará internet.</string>
@@ -460,6 +461,9 @@
     <string name="history_day_empty">No hay sesiones completadas este día.</string>
     <string name="history_loose_session_name">Series sueltas</string>
     <string name="history_add_loose_set">Añadir serie suelta</string>
+    <string name="history_add_session">Añadir sesión al día</string>
+    <string name="history_session_picker_title">Elegir sesión</string>
+    <string name="history_session_picker_empty">No hay sesiones de plan disponibles.</string>
     <string name="history_loose_picker_title">Elegir ejercicio</string>
     <string name="history_day_edit_hint">Corrige repeticiones, peso, RIR o tipo de cualquier serie.</string>
     <string name="history_set_completed">Hecha</string>

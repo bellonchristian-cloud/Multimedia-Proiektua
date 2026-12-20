@@ -14,6 +14,7 @@
     <string name="common_error">Errorea</string>
 
     <string name="home_today">Gaur</string>
+    <string name="home_plan_switch_label">Plan aktiboa</string>
     <string name="home_hero_label">0. fasea · Oinarria</string>
     <string name="home_hero_title">Ongi etorri</string>
     <string name="home_hero_body">Entrenamendua, planak eta berreskurapena zure gailuan. Dena sare barik funtzionatzen du; zati sozial aukerakoak bakarrik erabiliko du internet.</string>
@@ -460,6 +461,9 @@
     <string name="history_day_empty">Ez dago saio osaturik egun honetan.</string>
     <string name="history_loose_session_name">Serie solteak</string>
     <string name="history_add_loose_set">Serie soltea gehitu</string>
+    <string name="history_add_session">Gehitu saioa egunari</string>
+    <string name="history_session_picker_title">Aukeratu saioa</string>
+    <string name="history_session_picker_empty">Ez dago planeko saiorik erabilgarri.</string>
     <string name="history_loose_picker_title">Aukeratu ariketa</string>
     <string name="history_day_edit_hint">Zuzendu edozein serietako errepikapenak, pisua, RIR-a edo mota.</string>
     <string name="history_set_completed">Eginda</string>

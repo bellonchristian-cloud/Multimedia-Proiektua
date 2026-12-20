@@ -49,6 +49,7 @@ import eus.christian.myapplication.core.designsystem.components.EmberCard
 import eus.christian.myapplication.core.designsystem.components.MetricCard
 import eus.christian.myapplication.core.designsystem.components.PillButton
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
+import eus.christian.myapplication.core.designsystem.components.SelectionDropdown
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.engine.CalendarDayMark
@@ -125,6 +126,25 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+        val selectedPlan = todayState.activePlan ?: todayState.availablePlans.firstOrNull()
+        if (selectedPlan != null && todayState.availablePlans.isNotEmpty()) {
+            EmberCard(modifier = Modifier.fillMaxWidth(), padding = 10.dp) {
+                Column {
+                    SectionLabel(stringResource(R.string.home_plan_switch_label))
+                    Spacer(Modifier.height(4.dp))
+                    SelectionDropdown(
+                        selected = selectedPlan,
+                        options = todayState.availablePlans,
+                        onSelect = { plan -> todayViewModel.setActivePlan(plan.id) },
+                        optionLabel = { plan ->
+                            if (plan.isActive) "✓ ${plan.name}" else plan.name
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         TodayCard(
             state = todayState,
             onOpenPlans = onOpenPlans,

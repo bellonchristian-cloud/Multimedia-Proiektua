@@ -25,6 +25,7 @@ interface WorkoutRepository {
     suspend fun getSessionDetail(sessionId: String): SessionDetail?
     suspend fun getCompletedSessionsForDate(date: LocalDate): List<WorkoutSessionEntity>
     suspend fun addLooseExercise(date: LocalDate, exerciseId: String, sessionName: String): String?
+    suspend fun addSessionTemplateForDate(date: LocalDate, planSessionId: String): String?
     suspend fun startRepeatSession(sourceSessionId: String, today: LocalDate): String?
     suspend fun logSet(
         setId: String,

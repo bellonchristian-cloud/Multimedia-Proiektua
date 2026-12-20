@@ -40,6 +40,7 @@ data class TodayUiState(
     val occurrences: List<ScheduledOccurrenceEntity> = emptyList(),
     val activeSession: WorkoutSessionEntity? = null,
     val activePlan: PlanEntity? = null,
+    val availablePlans: List<PlanEntity> = emptyList(),
     val sessionNames: Map<String, String> = emptyMap(),
     val sessionExerciseCounts: Map<String, Int> = emptyMap(),
     val sessionSetCounts: Map<String, Int> = emptyMap(),
@@ -62,7 +63,8 @@ class TodayViewModel @Inject constructor(
         refresh,
         workoutRepository.observeSessions(),
         planRepository.observeActivePlan(),
-    ) { _, _, activePlan -> activePlan }.mapLatest { activePlan ->
+        planRepository.observePlans(),
+    ) { _, _, activePlan, plans -> activePlan to plans }.mapLatest { (activePlan, plans) ->
         val today = clock.today()
         workoutRepository.ensureSchedule(today)
         val planSessions = activePlan?.let { planRepository.getSessions(it.id) }.orEmpty()
@@ -93,6 +95,7 @@ class TodayViewModel @Inject constructor(
             occurrences = workoutRepository.getTodayOccurrences(today),
             activeSession = workoutRepository.getActiveSession(),
             activePlan = activePlan,
+            availablePlans = plans.filter { it.archivedAt == null },
             sessionNames = planSessions.associate { it.id to it.name },
             sessionExerciseCounts = exerciseCounts,
             sessionSetCounts = setCounts,
@@ -104,6 +107,14 @@ class TodayViewModel @Inject constructor(
 
     fun refresh() {
         refresh.value++
+    }
+
+    fun setActivePlan(planId: String) {
+        viewModelScope.launch {
+            planRepository.setActivePlan(planId)
+            SessionReminderWorker.cancelNotification(context)
+            refresh()
+        }
     }
 
     fun startSession(occurrenceId: String, onStarted: (String) -> Unit) {

@@ -103,6 +103,9 @@ fun HistoryDaySheet(
     day: DayHistoryDetail,
     canRepeat: Boolean,
     canAddLooseSet: Boolean,
+    canAddSession: Boolean,
+    sessionOptions: List<HistorySessionOption>,
+    sessionPickerVisible: Boolean,
     bodyWeightKg: Double?,
     picker: HistoryExercisePickerState,
     locale: Locale,
@@ -117,6 +120,9 @@ fun HistoryDaySheet(
     onCloseLoosePicker: () -> Unit,
     onSearchLoosePicker: (String) -> Unit,
     onPickLooseExercise: (String) -> Unit,
+    onOpenSessionPicker: () -> Unit,
+    onCloseSessionPicker: () -> Unit,
+    onPickSession: (String) -> Unit,
 ) {
     var editingExerciseId by remember(day.date) { mutableStateOf<String?>(null) }
     var deleteSessionTarget by remember(day.date) { mutableStateOf<DayHistorySession?>(null) }
@@ -329,6 +335,14 @@ fun HistoryDaySheet(
                     Spacer(Modifier.height(8.dp))
                 }
             }
+            if (canAddSession) {
+                Spacer(Modifier.height(8.dp))
+                PillButton(
+                    text = stringResource(R.string.history_add_session),
+                    onClick = onOpenSessionPicker,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (canAddLooseSet) {
                 Spacer(Modifier.height(8.dp))
                 PillButton(
@@ -353,6 +367,13 @@ fun HistoryDaySheet(
             onQueryChange = onSearchLoosePicker,
             onPick = onPickLooseExercise,
             onDismiss = onCloseLoosePicker,
+        )
+    }
+    if (sessionPickerVisible) {
+        HistorySessionPickerDialog(
+            options = sessionOptions,
+            onPick = onPickSession,
+            onDismiss = onCloseSessionPicker,
         )
     }
     deleteSessionTarget?.let { target ->
@@ -402,6 +423,67 @@ private fun HistorySheetHandle(
                 .background(colors.textTertiary),
         )
     }
+}
+
+@Composable
+private fun HistorySessionPickerDialog(
+    options: List<HistorySessionOption>,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgRaised,
+        title = {
+            Text(
+                text = stringResource(R.string.history_session_picker_title),
+                color = colors.textPrimary,
+            )
+        },
+        text = {
+            if (options.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.history_session_picker_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    options.forEach { option ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .feedbackClick { onPick(option.planSessionId) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                        ) {
+                            Text(
+                                text = option.sessionName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = option.planName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -1202,6 +1284,9 @@ fun HistoryDayHost(
             day = day,
             canRepeat = state.historyDayCanRepeat,
             canAddLooseSet = !day.date.isAfter(state.today),
+            canAddSession = !day.date.isAfter(state.today),
+            sessionOptions = state.historySessionOptions,
+            sessionPickerVisible = state.historySessionPickerVisible,
             bodyWeightKg = state.bodyWeightKg,
             picker = state.historyExercisePicker,
             locale = locale,
@@ -1220,6 +1305,9 @@ fun HistoryDayHost(
             onPickLooseExercise = { exerciseId ->
                 viewModel.addHistoryLooseExercise(exerciseId, looseSessionName)
             },
+            onOpenSessionPicker = viewModel::openHistorySessionPicker,
+            onCloseSessionPicker = viewModel::closeHistorySessionPicker,
+            onPickSession = viewModel::addHistorySession,
         )
     }
 }

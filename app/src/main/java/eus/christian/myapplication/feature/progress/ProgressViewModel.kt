@@ -99,6 +99,11 @@ data class PrUi(
     val achievedAt: Instant,
 )
 
+data class HistorySessionOption(
+    val planSessionId: String,
+    val planName: String,
+    val sessionName: String,
+)
 data class MuscleVolumeUi(
     val muscleId: String,
     val volumeKg: Double,
@@ -165,6 +170,8 @@ data class ProgressUiState(
     val historyDayLoading: Boolean = false,
     val historyDayCanRepeat: Boolean = false,
     val historyExercisePicker: HistoryExercisePickerState = HistoryExercisePickerState(),
+    val historySessionOptions: List<HistorySessionOption> = emptyList(),
+    val historySessionPickerVisible: Boolean = false,
 )
 
 @HiltViewModel
@@ -677,11 +684,26 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(historyDayLoading = true) }
             val detail = loadHistoryDay(date)
+            val sessionOptions = runCatching {
+                planRepository.observePlans().first()
+                    .filter { it.archivedAt == null }
+                    .flatMap { plan ->
+                        planRepository.getSessions(plan.id).map { session ->
+                            HistorySessionOption(
+                                planSessionId = session.id,
+                                planName = plan.name,
+                                sessionName = session.name,
+                            )
+                        }
+                    }
+            }.getOrDefault(emptyList())
             _state.update {
                 it.copy(
                     historyDay = detail,
                     historyDayLoading = false,
                     historyDayCanRepeat = date == clock.today(),
+                    historySessionOptions = sessionOptions,
+                    historySessionPickerVisible = false,
                 )
             }
         }
@@ -695,6 +717,7 @@ class ProgressViewModel @Inject constructor(
                 historyDay = null,
                 historyDayLoading = false,
                 historyExercisePicker = HistoryExercisePickerState(),
+                historySessionPickerVisible = false,
             )
         }
     }
@@ -749,6 +772,26 @@ class ProgressViewModel @Inject constructor(
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    fun openHistorySessionPicker() {
+        _state.update { it.copy(historySessionPickerVisible = true) }
+    }
+
+    fun closeHistorySessionPicker() {
+        _state.update { it.copy(historySessionPickerVisible = false) }
+    }
+
+    fun addHistorySession(planSessionId: String) {
+        val date = _state.value.historyDay?.date ?: return
+        _state.update { it.copy(historySessionPickerVisible = false) }
+        viewModelScope.launch {
+            val created = workoutRepository.addSessionTemplateForDate(date, planSessionId)
+            if (created != null) {
+                reloadHistoryDay()
+                refresh()
             }
         }
     }

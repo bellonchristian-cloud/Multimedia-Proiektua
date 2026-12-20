@@ -14,6 +14,7 @@
     <string name="common_error">Error</string>
 
     <string name="home_today">Today</string>
+    <string name="home_plan_switch_label">Active plan</string>
     <string name="home_hero_label">Phase 0 · Foundation</string>
     <string name="home_hero_title">Welcome</string>
     <string name="home_hero_body">Training, plans and recovery on your device. Everything works offline; only the optional social area uses the internet.</string>
@@ -460,6 +461,9 @@
     <string name="history_day_empty">No completed sessions on this day.</string>
     <string name="history_loose_session_name">Loose sets</string>
     <string name="history_add_loose_set">Add loose set</string>
+    <string name="history_add_session">Add session to day</string>
+    <string name="history_session_picker_title">Choose session</string>
+    <string name="history_session_picker_empty">No plan sessions available.</string>
     <string name="history_loose_picker_title">Choose exercise</string>
     <string name="history_day_edit_hint">Correct reps, weight, RIR or type for any set.</string>
     <string name="history_set_completed">Done</string>
