@@ -2,9 +2,10 @@
 """Reparte los grupos musculares del catálogo en sus subpartes anatómicas.
 
 Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring`,
-`gluteal`, `upper-back`, `lower-back`, `rhomboids` y `rotator-cuff` de
+`gluteal`, `upper-back`, `lower-back` y `rhomboids` de
 `tools/exercise_muscle_review.json` en las subpartes concretas definidas en
-`app/src/main/assets/muscles/muscles.json`:
+`app/src/main/assets/muscles/muscles.json` (el manguito rotador y el redondo
+menor ya se revisan con IDs concretos `rotator-cuff` y `teres-minor`):
 
 - Bíceps braquial: cabeza larga/corta, braquial anterior y coracobraquial.
 - Tríceps: cabeza larga/lateral/medial.
@@ -13,6 +14,7 @@ Convierte las referencias de `biceps`, `triceps`, `forearm`, `hamstring`,
 - Glúteo: mayor, medio y menor.
 - Espalda alta: dorsal ancho, redondo mayor y redondo menor.
 - Romboides: mayor y menor.
+- `rotator-cuff` y `teres-minor` se conservan como IDs canónicos ya concretos.
 - Espalda baja: erector de la columna, cuadrado lumbar, multífidos y psoas mayor.
 
 El reparto usa patrones del nombre del ejercicio (bisagra vs. curl, extensión
@@ -40,7 +42,7 @@ ROLE_COEF = {"PRIMARY": 1.0, "SECONDARY": 0.5, "STABILIZER": 0.25}
 
 COARSE_GROUPS = {
     "biceps", "triceps", "forearm", "hamstring", "gluteal",
-    "upper-back", "lower-back", "rhomboids", "rotator-cuff",
+    "upper-back", "lower-back", "rhomboids",
 }
 REMOVED_MUSCLES = {"feet"}
 
@@ -190,10 +192,6 @@ def rhomboid_distribution(name: str) -> dict[str, float]:
     return {"rhomboid-major": 0.65, "rhomboid-minor": 0.35}
 
 
-def rotator_cuff_distribution(name: str) -> dict[str, float]:
-    return {"teres-minor": 1.0}
-
-
 def lower_back_distribution(name: str) -> dict[str, float]:
     if has(
         name, "leg raise", "knee raise", "hip raise", "sit up", "sit-up", "crunch", "v up",
@@ -232,7 +230,6 @@ DISTRIBUTIONS = {
     "gluteal": gluteal_distribution,
     "upper-back": upper_back_distribution,
     "rhomboids": rhomboid_distribution,
-    "rotator-cuff": rotator_cuff_distribution,
     "lower-back": lower_back_distribution,
 }
 

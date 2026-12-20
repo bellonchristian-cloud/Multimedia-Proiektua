@@ -28,6 +28,8 @@ class CatalogReviewIntegrityTest {
         "forearm-lateral", "gluteus-maximus", "gluteus-medius", "gluteus-minimus", "latissimus-dorsi",
         "teres-major", "teres-minor", "rhomboid-major", "rhomboid-minor", "erector-spinae",
         "quadratus-lumborum", "multifidus", "psoas-major",
+        "biceps", "forearm", "gluteal", "hamstring", "lower-back", "rhomboids",
+        "rotator-cuff", "triceps", "upper-back",
     )
     private val roleCoeff = mapOf(
         ExerciseRole.PRIMARY.name to 1.0,
@@ -46,7 +48,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 21)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 22)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -120,10 +122,22 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("teres-major").role)
         assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("rhomboid-major").role)
         val sideBend = byId.getValue("0002").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("quadratus-lumborum").role)
+        assertEquals(ExerciseRole.PRIMARY.name, sideBend.getValue("quadratus-lumborum").role)
         assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("erector-spinae").role)
         val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("teres-minor").role)
+        assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
+        val reverseFly = byId.getValue("0993").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rhomboid-major").role)
+        assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rhomboid-minor").role)
+        val hipAbduction = byId.getValue("0710").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, hipAbduction.getValue("gluteus-minimus").role)
+        val neckStretch = byId.getValue("1403").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, neckStretch.getValue("neck").role)
+        val ankleCircles = byId.getValue("1368").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("ankles").role)
+        val kneeCircles = byId.getValue("0257").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, kneeCircles.getValue("knees").role)
         val sideBendObliques = byId.getValue("0407").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, sideBendObliques.getValue("obliques").role)
         val calfRaise = byId.getValue("1379").muscles.associateBy { it.muscleId }
