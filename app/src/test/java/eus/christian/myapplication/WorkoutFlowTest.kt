@@ -674,6 +674,56 @@ class WorkoutFlowTest {
     }
 
     @Test
+    fun looseSetsOnPastDayCreateSingleSessionAndCleanUpWhenEmpty() = runBlocking {
+        seedExercise()
+        val date = LocalDate.of(2026, 12, 10)
+        val future = clock.today().plusDays(1)
+        assertNull(workouts.addLooseExercise(future, "ex1", "Series sueltas"))
+
+        val firstExerciseId = workouts.addLooseExercise(date, "ex1", "Series sueltas")
+        assertNotNull(firstExerciseId)
+        val sessions = workouts.getCompletedSessionsForDate(date)
+        assertEquals(1, sessions.size)
+        assertEquals("Series sueltas", sessions.single().sessionName)
+        val detail = workouts.getSessionDetail(sessions.single().id)!!
+        val firstSet = detail.exercises.single().sets.single()
+        assertEquals(true, firstSet.log?.completed)
+        val completedAt = firstSet.log?.completedAt
+        assertNotNull(completedAt)
+        assertEquals(date, completedAt!!.atZone(ZoneId.systemDefault()).toLocalDate())
+
+        val secondSetExerciseId = workouts.addLooseExercise(date, "ex1", "Series sueltas")
+        assertEquals(firstExerciseId, secondSetExerciseId)
+        assertEquals(1, workouts.getCompletedSessionsForDate(date).size)
+        val withTwoSets = workouts.getSessionDetail(sessions.single().id)!!
+        assertEquals(2, withTwoSets.exercises.single().sets.size)
+
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "ex2",
+                    nameOriginal = "barbell row",
+                    category = "back",
+                    bodyPart = "back",
+                    equipment = "barbell",
+                    target = "lats",
+                ),
+            ),
+        )
+        val rowExerciseId = workouts.addLooseExercise(date, "ex2", "Series sueltas")
+        assertNotNull(rowExerciseId)
+        val withTwoExercises = workouts.getSessionDetail(sessions.single().id)!!
+        assertEquals(2, withTwoExercises.exercises.size)
+        assertEquals(1, workouts.getCompletedSessionsForDate(date).size)
+
+        workouts.removeSessionExercise(rowExerciseId!!)
+        assertEquals(1, workouts.getSessionDetail(sessions.single().id)!!.exercises.size)
+        workouts.removeSessionExercise(firstExerciseId!!)
+        assertTrue(workouts.getCompletedSessionsForDate(date).isEmpty())
+        assertNull(workouts.getSessionDetail(sessions.single().id))
+    }
+
+    @Test
     fun rescheduleFixedPlanCreatesNewOccurrenceAndMarksOriginal() = runBlocking {
         seedExercise()
         val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)

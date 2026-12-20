@@ -982,6 +982,9 @@ private fun MonthYearPickerDialog(
     )
 }
 
+private fun WorkoutSessionEntity.isLooseSetSession(): Boolean =
+    occurrenceId == null && planId == null && planSessionId == null
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SessionsListSheet(
@@ -991,6 +994,7 @@ private fun SessionsListSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalExtendedColors.current
+    val visibleSessions = remember(sessions) { sessions.filterNot { it.isLooseSetSession() } }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1010,7 +1014,7 @@ private fun SessionsListSheet(
                 color = colors.textPrimary,
             )
             Spacer(Modifier.height(10.dp))
-            if (sessions.isEmpty()) {
+            if (visibleSessions.isEmpty()) {
                 Text(
                     text = stringResource(R.string.history_sessions_empty),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1018,7 +1022,7 @@ private fun SessionsListSheet(
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sessions.forEach { session ->
+                    visibleSessions.forEach { session ->
                         val minutes = session.startedAt?.let { start ->
                             session.finishedAt?.let { end ->
                                 Duration.between(start, end).toMinutes().coerceAtLeast(0).toInt()

@@ -62,10 +62,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -156,6 +158,7 @@ data class ProgressUiState(
     val historyDay: DayHistoryDetail? = null,
     val historyDayLoading: Boolean = false,
     val historyDayCanRepeat: Boolean = false,
+    val historyExercisePicker: HistoryExercisePickerState = HistoryExercisePickerState(),
     val historySessionOptions: List<HistorySessionOption> = emptyList(),
     val historySessionPickerVisible: Boolean = false,
 )
@@ -185,6 +188,7 @@ class ProgressViewModel @Inject constructor(
     private var occurrenceInputs: List<OccurrenceInput> = emptyList()
     private var selectedCalendarMonth: YearMonth? = null
     private var refreshJob: Job? = null
+    private var historyPickerSearchJob: Job? = null
     private var overviewMode = false
     private var fullCollectorsStarted = false
 
@@ -782,12 +786,69 @@ class ProgressViewModel @Inject constructor(
     }
 
     fun closeHistoryDay() {
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = null
         _state.update {
             it.copy(
                 historyDay = null,
                 historyDayLoading = false,
+                historyExercisePicker = HistoryExercisePickerState(),
                 historySessionPickerVisible = false,
             )
+        }
+    }
+
+    fun openHistoryExercisePicker() {
+        _state.update {
+            it.copy(
+                historyExercisePicker = HistoryExercisePickerState(
+                    visible = true,
+                    loading = true,
+                ),
+            )
+        }
+        searchHistoryExercisePicker("")
+    }
+
+    fun closeHistoryExercisePicker() {
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = null
+        _state.update { it.copy(historyExercisePicker = HistoryExercisePickerState()) }
+    }
+
+    fun searchHistoryExercisePicker(query: String) {
+        _state.update {
+            it.copy(
+                historyExercisePicker = it.historyExercisePicker.copy(
+                    query = query,
+                    loading = true,
+                ),
+            )
+        }
+        historyPickerSearchJob?.cancel()
+        historyPickerSearchJob = viewModelScope.launch {
+            if (query.isNotBlank()) delay(180)
+            val rows = try {
+                withContext(Dispatchers.Default) {
+                    workoutRepository.searchExercises(query, contentLang, 60)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            _state.update { current ->
+                if (!current.historyExercisePicker.visible) {
+                    current
+                } else {
+                    current.copy(
+                        historyExercisePicker = current.historyExercisePicker.copy(
+                            rows = rows,
+                            loading = false,
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -804,6 +865,18 @@ class ProgressViewModel @Inject constructor(
         _state.update { it.copy(historySessionPickerVisible = false) }
         viewModelScope.launch {
             val created = workoutRepository.addSessionTemplateForDate(date, planSessionId)
+            if (created != null) {
+                reloadHistoryDay()
+                refreshCurrentMode()
+            }
+        }
+    }
+
+    fun addHistoryLooseExercise(exerciseId: String, sessionName: String) {
+        val date = _state.value.historyDay?.date ?: return
+        closeHistoryExercisePicker()
+        viewModelScope.launch {
+            val created = workoutRepository.addLooseExercise(date, exerciseId, sessionName)
             if (created != null) {
                 reloadHistoryDay()
                 refreshCurrentMode()
