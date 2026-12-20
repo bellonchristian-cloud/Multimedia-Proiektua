@@ -321,7 +321,7 @@ Notas de diseño:
 2. **Inicio**: sesión de hoy/planificada, resumen de recuperación, pasos, racha/consistencia, accesos rápidos.
 3. **Planes**: lista, detalle, editor de sesiones/ejercicios/series, programación fija por días de la semana o rotación cíclica ordenada, gestor de días saltados/reprogramados.
 4. **Entrenamiento**: lista de ejercicios, registro de peso/reps/RIR por serie, temporizador de descanso, añadir serie, saltar con motivo, finalizar sesión; cardio integrado o día de cardio.
-5. **Ejercicios**: búsqueda, conmutador Fuerza/Cardio (cardio fuera del filtro de grupo muscular), filtros por los mismos grupos/partes que Recuperación y énfasis en parte muscular limitado al grupo elegido, detalle con GIF, instrucciones y músculos implicados agrupados por grupo muscular desplegable (solo el dominante abierto, con porcentajes por parte y textos Principal/Secundario/Estabilizador), evolución de fuerza del ejercicio con selector de métrica, gráfica e historial.
+5. **Ejercicios**: búsqueda, casilla Cardio junto al equipo (cardio fuera del filtro de grupo muscular), filtros por los mismos grupos/partes que Recuperación y énfasis con todas las partes del grupo elegido, detalle con GIF, instrucciones y músculos implicados agrupados por grupo muscular desplegable (solo el dominante abierto, con porcentajes por parte y textos Principal/Secundario/Estabilizador), evolución de fuerza del ejercicio con selector de métrica, gráfica e historial.
 6. **Recuperación**: mapa corporal interactivo, heatmap por recuperación, detalle por músculo, check-in diario adaptativo e historial.
 7. **Progreso**: PRs/1RM, predicción siguiente sesión, nivel de fuerza, consistencia semanal/mensual, pasos, logros.
 8. **Social (opcional)**: login/registro, perfil y foto.

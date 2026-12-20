@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
@@ -43,7 +46,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.components.EmberCard
-import eus.christian.myapplication.core.designsystem.components.FilterChip
 import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
@@ -96,68 +98,67 @@ fun LibraryScreen(
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
         )
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = !state.cardioOnly,
-                onClick = { viewModel.setCardioOnly(false) },
-                label = { Text(stringResource(R.string.session_type_strength)) },
-            )
-            FilterChip(
-                selected = state.cardioOnly,
-                onClick = { viewModel.setCardioOnly(true) },
-                label = { Text(stringResource(R.string.session_type_cardio)) },
+        val allLabel = stringResource(R.string.library_filter_all)
+        val cardioLabel = stringResource(R.string.session_type_cardio)
+        if (!state.cardioOnly) {
+            FilterDropdown(
+                label = stringResource(R.string.library_filter_body_part),
+                value = state.muscleGroupFilter?.let { state.muscleGroupLabels[it] ?: it } ?: allLabel,
+                options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
+                allLabel = allLabel,
+                onSelect = viewModel::setMuscleGroupFilter,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         Spacer(Modifier.height(8.dp))
-        val allLabel = stringResource(R.string.library_filter_all)
-        if (!state.cardioOnly) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterDropdown(
-                    label = stringResource(R.string.library_filter_body_part),
-                    value = state.muscleGroupFilter?.let { state.muscleGroupLabels[it] ?: it } ?: allLabel,
-                    options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
-                    allLabel = allLabel,
-                    onSelect = viewModel::setMuscleGroupFilter,
-                    modifier = Modifier.weight(1f),
-                )
-                FilterDropdown(
-                    label = stringResource(R.string.library_filter_equipment),
-                    value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
-                    options = state.visibleEquipments.map { it to (state.equipmentLabels[it] ?: it) },
-                    allLabel = allLabel,
-                    onSelect = viewModel::setEquipmentFilter,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            val emphasisOptions = state.visibleMuscleEmphasisOptions
-            if (emphasisOptions.isNotEmpty() || state.muscleGroupFilter == null) {
-                Spacer(Modifier.height(8.dp))
-                FilterDropdown(
-                    label = stringResource(R.string.library_filter_muscle_emphasis),
-                    value = state.muscleEmphasisFilter?.let {
-                        state.muscleEmphasisLabels[it] ?: it
-                    } ?: allLabel,
-                    options = emphasisOptions.map {
-                        it to (state.muscleEmphasisLabels[it] ?: it)
-                    },
-                    allLabel = allLabel,
-                    onSelect = viewModel::setMuscleEmphasisFilter,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilterDropdown(
                 label = stringResource(R.string.library_filter_equipment),
                 value = state.equipmentFilter?.let { state.equipmentLabels[it] ?: it } ?: allLabel,
                 options = state.visibleEquipments.map { it to (state.equipmentLabels[it] ?: it) },
                 allLabel = allLabel,
                 onSelect = viewModel::setEquipmentFilter,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier
+                    .feedbackClick(role = Role.Checkbox, sound = UiSound.SELECTION) {
+                        viewModel.setCardioOnly(!state.cardioOnly)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = state.cardioOnly,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = colors.accent,
+                        uncheckedColor = colors.textSecondary,
+                        checkmarkColor = colors.onEmber,
+                    ),
+                )
+                Text(
+                    text = cardioLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textPrimary,
+                )
+            }
+        }
+        if (!state.cardioOnly) {
+            Spacer(Modifier.height(8.dp))
+            FilterDropdown(
+                label = stringResource(R.string.library_filter_muscle_emphasis),
+                value = state.muscleEmphasisFilter?.let {
+                    state.muscleEmphasisLabels[it] ?: it
+                } ?: allLabel,
+                options = state.visibleMuscleEmphasisOptions.map {
+                    it to (state.muscleEmphasisLabels[it] ?: it)
+                },
+                allLabel = allLabel,
+                onSelect = viewModel::setMuscleEmphasisFilter,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

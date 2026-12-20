@@ -150,26 +150,17 @@ class LibraryViewModel @Inject constructor(
                 }
                 allRows = rows
                 val muscleGroups = muscleListSections.map { it.id }
-                val groupOrder = muscleGroups.withIndex().associate { it.value to it.index }
+                val emphasisByGroup = muscleListSections.associate { section ->
+                    section.id to (if (section.partIds.isNotEmpty()) section.partIds else listOf(section.id))
+                }
+                val emphasisOptions = muscleListSections.flatMap { section ->
+                    if (section.partIds.isNotEmpty()) section.partIds else listOf(section.id)
+                }
                 val strengthRows = rows.filterNot { it.row.exercise.isCardio }
-                val emphasisOptions = strengthRows.flatMap { it.emphasizedMuscleIds }.distinct()
-                    .sortedWith(
-                        compareBy(
-                            { groupOrder[muscleSectionByMuscle[it]] ?: Int.MAX_VALUE },
-                            { taxonomy.muscleLabel(it, normalizedLang) },
-                        ),
-                    )
                 val strengthEquipments = strengthRows.map { it.row.exercise.equipment }.distinct().sorted()
                 val cardioEquipments = rows.filter { it.row.exercise.isCardio }
                     .map { it.row.exercise.equipment }.distinct().sorted()
                 val equipments = (strengthEquipments + cardioEquipments).distinct().sorted()
-                val emphasisByGroup = muscleGroups.associateWith { groupId ->
-                    strengthRows
-                        .flatMap { it.emphasizedMuscleIds }
-                        .filter { muscleSectionByMuscle[it] == groupId }
-                        .distinct()
-                        .sortedBy { taxonomy.muscleLabel(it, normalizedLang) }
-                }
                 val loadedState = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
