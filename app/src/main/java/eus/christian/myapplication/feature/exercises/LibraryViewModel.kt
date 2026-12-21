@@ -38,7 +38,7 @@ data class ExerciseRowUi(
     val searchText: String = "",
     val normalizedSearchText: String = "",
     val muscleGroupIds: Set<String> = emptySet(),
-    val emphasizedMuscleIds: Set<String> = emptySet(),
+    val primaryMuscleStimuli: Map<String, Double> = emptyMap(),
 )
 
 data class LibraryUiState(
@@ -145,10 +145,10 @@ class LibraryViewModel @Inject constructor(
                                     searchText = searchText,
                                     normalizedSearchText = TextNormalizer.normalize(searchText),
                                     muscleGroupIds = muscles.mapNotNull { muscleSectionByMuscle[it.muscleId] }.toSet(),
-                                    emphasizedMuscleIds = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
-                                        emptySet()
+                                    primaryMuscleStimuli = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
+                                        emptyMap()
                                     } else {
-                                        emphasizedMuscleIds(row.exercise, muscles)
+                                        primaryMuscleStimuli(row.exercise, muscles)
                                     },
                                 )
                             }
@@ -205,30 +205,6 @@ class LibraryViewModel @Inject constructor(
                 )
             }
         }
-    }
-
-    private fun emphasizedMuscleIds(
-        exercise: ExerciseEntity,
-        muscles: List<ExerciseMuscleEntity>,
-    ): Set<String> {
-        if (muscles.isEmpty()) return emptySet()
-        val activationParts = MuscleActivationEngine.parts(
-            ExerciseActivationContext(
-                nameOriginal = exercise.nameOriginal,
-                target = exercise.target,
-                muscleGroup = exercise.muscleGroup,
-                equipment = exercise.equipment,
-                category = exercise.category,
-                bodyPart = exercise.bodyPart,
-            ),
-            muscles,
-        )
-        val primary = activationParts.filter { it.role == ExerciseRole.PRIMARY }
-        if (primary.isEmpty()) return emptySet()
-        return primary.groupBy { it.coarseMuscleId }.flatMap { (_, group) ->
-            val maxStimulus = group.maxOf { it.stimulus }
-            group.filter { it.stimulus >= maxStimulus - 1e-9 }.map { it.muscleId }
-        }.toSet()
     }
 
     fun setQuery(query: String) {
@@ -295,16 +271,73 @@ class LibraryViewModel @Inject constructor(
         val emphasisFilter = current.muscleEmphasisFilter
         val query = TextNormalizer.normalize(current.query)
         val terms = if (query.isBlank()) emptyList() else query.split(' ').filter { it.isNotEmpty() }
-        val groupAllowed = type != ExerciseType.CARDIO
-        val emphasisAllowed = type == ExerciseType.STRENGTH
-        val filtered = allRows.filter { row ->
-            val exercise = row.row.exercise
-            exercise.exerciseType == type &&
-                (equipmentFilter == null || exercise.equipment == equipmentFilter) &&
-                (!groupAllowed || groupFilter == null || groupFilter in row.muscleGroupIds) &&
-                (!emphasisAllowed || emphasisFilter == null || emphasisFilter in row.emphasizedMuscleIds) &&
-                terms.all { term -> row.normalizedSearchText.contains(term) }
-        }
+        val emphasisId = emphasisFilter?.takeIf { type == ExerciseType.STRENGTH }
+        val filtered = filterLibraryRows(
+            rows = allRows,
+            type = type,
+            groupFilter = groupFilter,
+            equipmentFilter = equipmentFilter,
+            emphasisFilter = emphasisId,
+            terms = terms,
+        )
         _state.value = current.copy(rows = filtered, loading = false, error = null)
+    }
+}
+
+/**
+ * Partes que el ejercicio trabaja como PRIMARY, cada una con su estímulo efectivo.
+ * No se limita a la parte dominante del grupo: así el filtro de énfasis encuentra
+ * todos los ejercicios donde el músculo es principal y puede ordenarlos por estímulo.
+ */
+internal fun primaryMuscleStimuli(
+    exercise: ExerciseEntity,
+    muscles: List<ExerciseMuscleEntity>,
+): Map<String, Double> {
+    if (muscles.isEmpty()) return emptyMap()
+    val activationParts = MuscleActivationEngine.parts(
+        ExerciseActivationContext(
+            nameOriginal = exercise.nameOriginal,
+            target = exercise.target,
+            muscleGroup = exercise.muscleGroup,
+            equipment = exercise.equipment,
+            category = exercise.category,
+            bodyPart = exercise.bodyPart,
+        ),
+        muscles,
+    )
+    val result = LinkedHashMap<String, Double>()
+    activationParts
+        .filter { it.role == ExerciseRole.PRIMARY }
+        .forEach { part ->
+            result[part.muscleId] = (result[part.muscleId] ?: 0.0) + part.stimulus
+        }
+    return result
+}
+
+internal fun filterLibraryRows(
+    rows: List<ExerciseRowUi>,
+    type: ExerciseType,
+    groupFilter: String?,
+    equipmentFilter: String?,
+    emphasisFilter: String?,
+    terms: List<String>,
+): List<ExerciseRowUi> {
+    val groupAllowed = type != ExerciseType.CARDIO
+    val emphasisAllowed = type == ExerciseType.STRENGTH
+    val emphasisId = emphasisFilter?.takeIf { emphasisAllowed }
+    val filtered = rows.filter { row ->
+        val exercise = row.row.exercise
+        exercise.exerciseType == type &&
+            (equipmentFilter == null || exercise.equipment == equipmentFilter) &&
+            (!groupAllowed || groupFilter == null || groupFilter in row.muscleGroupIds) &&
+            (emphasisId == null || (row.primaryMuscleStimuli[emphasisId] ?: 0.0) > 0.0) &&
+            terms.all { term -> row.normalizedSearchText.contains(term) }
+    }
+    return if (emphasisId == null) {
+        filtered
+    } else {
+        filtered.sortedWith(
+            compareByDescending<ExerciseRowUi> { it.primaryMuscleStimuli[emphasisId] ?: 0.0 },
+        )
     }
 }

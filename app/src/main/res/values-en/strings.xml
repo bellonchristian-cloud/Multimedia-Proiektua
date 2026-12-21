@@ -60,6 +60,8 @@
     <string name="library_filter_body_part">Muscle group</string>
     <string name="library_filter_equipment">Equipment</string>
     <string name="library_filter_muscle_emphasis">Muscle-part emphasis</string>
+    <string name="library_emphasis_sorted_hint">Sorted from highest to lowest stimulus in %1$s</string>
+    <string name="library_emphasis_strength">%1$s · %2$d%% stimulus</string>
     <string name="library_filter_all">All</string>
     <string name="library_filter_type">Type</string>
     <string name="exercise_stretch_no_stimulus">Stretches do not generate muscle stimulus or fatigue.</string>
