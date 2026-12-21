@@ -5,6 +5,7 @@ import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import eus.christian.myapplication.core.database.entity.ExerciseEntity
 import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.core.database.entity.ExerciseTranslationEntity
@@ -151,6 +152,15 @@ interface ExerciseDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(exercises: List<ExerciseEntity>)
+
+    @Update
+    suspend fun updateAll(exercises: List<ExerciseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(exercises: List<ExerciseEntity>)
+
+    @Query("SELECT COALESCE(MIN(catalogVersion), 0) FROM exercises")
+    suspend fun getStoredCatalogVersion(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTranslations(translations: List<ExerciseTranslationEntity>)

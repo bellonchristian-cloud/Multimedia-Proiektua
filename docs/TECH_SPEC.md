@@ -119,7 +119,7 @@ Convenciones: PK `TEXT` UUID salvo indicación; enums como `TEXT` (nombre); list
 
 ### 4.2 Seed
 - **Decisión**: seed transaccional desde `catalog.json` en primer arranque (no base Room pre-poblada para no acoplar esquema al script).
-- Pantalla de carga inicial la primera vez; inserción en una transacción (1324 ejercicios + traducciones + mapeos); flag `catalogVersion` en DataStore; actualizaciones futuras hacen upsert por ID de catálogo preservando datos de usuario (historial referencia IDs estables).
+- Pantalla de carga inicial la primera vez; inserción en una transacción (1324 ejercicios + traducciones + mapeos); flag `catalogVersion` en DataStore contrastado también con `MIN(catalogVersion)` de Room, de modo que una actualización de APK vuelve a sembrar aunque la preferencia esté desfasada o mantenida; las filas de `exercises` se actualizan con `UPDATE` y se insertan las nuevas con `INSERT IGNORE` (nunca `REPLACE`) para preservar las claves foráneas `RESTRICT` de planes/sesiones y el historial/PRs del usuario sin reinstalar.
 - Las rutas de assets de imagen/GIF se guardan en `Exercise`; Coil carga `asset://`/`file:///android_asset/...` con placeholder de miniatura y GIF solo en detalle.
 
 ### 4.3 Búsqueda y filtros

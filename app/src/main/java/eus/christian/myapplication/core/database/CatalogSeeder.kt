@@ -45,7 +45,7 @@ class CatalogSeeder @Inject constructor(
 
     private fun readBundledCatalogVersion(): Int = runCatching {
         context.assets.open("catalog/catalog.json").bufferedReader(Charsets.UTF_8).use { reader ->
-            val header = CharArray(512)
+            val header = CharArray(4096)
             val count = reader.read(header)
             if (count <= 0) return@use 1
             catalogVersionRegex.find(String(header, 0, count))?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
@@ -58,12 +58,17 @@ class CatalogSeeder @Inject constructor(
             val dao = database.exerciseDao()
             val counts = dao.getCatalogCounts("es")
             val bundledVersion = readBundledCatalogVersion()
-            if (counts.exerciseCount > 0 && storedVersion >= bundledVersion) {
+            val databaseVersion = if (counts.exerciseCount > 0) dao.getStoredCatalogVersion() else 0
+            if (
+                counts.exerciseCount > 0 &&
+                storedVersion >= bundledVersion &&
+                databaseVersion >= bundledVersion
+            ) {
                 return@runCatching CatalogSeedResult.Ready(
                     exerciseCount = counts.exerciseCount,
                     translationCount = counts.translationCount,
                     muscleMappingCount = counts.muscleMappingCount,
-                    catalogVersion = storedVersion,
+                    catalogVersion = maxOf(storedVersion, databaseVersion),
                 )
             }
 
@@ -120,7 +125,10 @@ class CatalogSeeder @Inject constructor(
             }
 
             database.withTransaction {
-                dao.upsertAll(exercises)
+                // UPDATE + INSERT IGNORE en lugar de REPLACE: REPLACE borraría la fila de
+                // `exercises` y violaría las FK RESTRICT de planes/sesiones (o cascadearía PRs).
+                dao.updateAll(exercises)
+                dao.insertMissing(exercises)
                 translations.chunked(500).forEach { dao.upsertTranslations(it) }
                 dao.deleteAllMuscles()
                 muscles.chunked(500).forEach { dao.upsertMuscles(it) }

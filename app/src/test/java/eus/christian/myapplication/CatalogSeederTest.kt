@@ -8,12 +8,16 @@ import eus.christian.myapplication.core.database.CatalogSeedResult
 import eus.christian.myapplication.core.database.CatalogSeeder
 import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
 import eus.christian.myapplication.core.database.entity.PlanEntity
+import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
+import eus.christian.myapplication.core.database.entity.PlanSessionEntity
 import eus.christian.myapplication.core.database.entity.RecoveryCalibrationEntity
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.domain.model.ScheduleType
+import eus.christian.myapplication.domain.model.SessionType
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -143,6 +147,71 @@ class CatalogSeederTest {
         assertTrue(database.exerciseDao().getMuscles("0257").none { it.muscleId == "knees" })
     }
 
+
+    @Test
+    fun catalogReseedOnUpdatePreservesPlanLinksAndUpdatesCatalog() = runBlocking {
+        val seeder = CatalogSeeder(context, database, preferences)
+        assertTrue(seeder.ensureSeeded() is CatalogSeedResult.Ready)
+
+        val now = Instant.parse("2026-12-18T20:00:00Z")
+        val planDao = database.planDao()
+        planDao.upsertPlan(
+            PlanEntity(
+                id = "plan-1",
+                name = "Push",
+                scheduleType = ScheduleType.FIXED_WEEKDAYS,
+                isActive = true,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        planDao.upsertSession(
+            PlanSessionEntity(
+                id = "session-1",
+                planId = "plan-1",
+                name = "Push",
+                orderIndex = 0,
+                type = SessionType.STRENGTH,
+            ),
+        )
+        planDao.upsertExercises(
+            listOf(
+                PlanExerciseEntity(
+                    id = "pe-1",
+                    planSessionId = "session-1",
+                    exerciseId = "0025",
+                    orderIndex = 0,
+                ),
+            ),
+        )
+
+        // Simula una actualización de la app: la preferencia guardada aún tiene la versión vieja.
+        preferences.setCatalogVersion(0)
+        val reseeded = seeder.ensureSeeded()
+        assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
+        assertEquals(27, (reseeded as CatalogSeedResult.Ready).catalogVersion)
+        assertEquals("plan-1", planDao.getPlan("plan-1")?.id)
+        assertEquals("session-1", planDao.getSession("session-1")?.id)
+        assertEquals("pe-1", planDao.getExercise("pe-1")?.id)
+        assertEquals("0025", planDao.getExercise("pe-1")?.exerciseId)
+        assertEquals(27, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertTrue(database.exerciseDao().getMuscles("0025").any { it.muscleId == "lower-chest" })
+    }
+
+    @Test
+    fun catalogReseedRunsWhenDatabaseVersionIsStaleEvenIfPreferenceMatches() = runBlocking {
+        val seeder = CatalogSeeder(context, database, preferences)
+        assertTrue(seeder.ensureSeeded() is CatalogSeedResult.Ready)
+        assertEquals(27, preferences.catalogVersion.first())
+
+        database.openHelper.writableDatabase.execSQL("UPDATE exercises SET catalogVersion = 26")
+        assertEquals(26, database.exerciseDao().getStoredCatalogVersion())
+
+        val reseeded = seeder.ensureSeeded()
+        assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
+        assertEquals(27, database.exerciseDao().getStoredCatalogVersion())
+        assertEquals(27, database.exerciseDao().getById("0025")?.catalogVersion)
+    }
 
     @Test
     fun seedingDropsLegacyKneeAndAnkleTracking() = runBlocking {
