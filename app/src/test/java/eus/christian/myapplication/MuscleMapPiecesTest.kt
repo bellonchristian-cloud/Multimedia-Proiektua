@@ -38,6 +38,7 @@ class MuscleMapPiecesTest {
             val hiddenDrawn = drawn intersect MAP_HIDDEN_MUSCLE_IDS
             assertTrue("$gender: músculos superficiales sin pieza dibujada: $missing", missing.isEmpty())
             assertTrue("$gender: músculos ocultos o reasignados dibujados como pieza propia: $hiddenDrawn", hiddenDrawn.isEmpty())
+            assertTrue("$gender: pies/tobillos deberían quedar fuera del mapa", "feet" !in drawn && "ankles" !in drawn)
         }
     }
 }

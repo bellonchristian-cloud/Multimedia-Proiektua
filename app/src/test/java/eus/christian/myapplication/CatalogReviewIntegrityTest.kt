@@ -57,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 28)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 29)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -181,8 +181,16 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("lower-trapezius").role)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("hip-flexors").role)
         assertEquals(0.45, deadlift.getValue("hip-flexors").coefficient, 0.0001)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("tensor-fasciae-latae").role)
+        assertEquals(0.4, deadlift.getValue("tensor-fasciae-latae").coefficient, 0.0001)
         val fullSquat = byId.getValue("0043").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.SECONDARY.name, fullSquat.getValue("hip-flexors").role)
+        assertEquals(ExerciseRole.SECONDARY.name, fullSquat.getValue("tensor-fasciae-latae").role)
+        assertEquals(ExerciseRole.SECONDARY.name, byId.getValue("1410").muscles.associateBy { it.muscleId }.getValue("tensor-fasciae-latae").role)
+        assertEquals(ExerciseRole.SECONDARY.name, byId.getValue("0739").muscles.associateBy { it.muscleId }.getValue("tensor-fasciae-latae").role)
+        val hipRotation = byId.getValue("0984").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY.name, hipRotation.getValue("tensor-fasciae-latae").role)
+        assertEquals(0.55, hipRotation.getValue("tensor-fasciae-latae").coefficient, 0.0001)
         // Todos los pesos muertos y sentadillas de fuerza incluyen flexores de cadera
         // (salvo la elevación de gemelos sentada, que no es un patrón de sentadilla).
         catalog.exercises
@@ -195,6 +203,24 @@ class CatalogReviewIntegrityTest {
                 assertTrue(
                     "${exercise.id}: peso muerto/sentadilla sin flexores de cadera",
                     exercise.muscles.any { it.muscleId == "hip-flexors" },
+                )
+                assertTrue(
+                    "${exercise.id}: peso muerto/sentadilla sin tensor de la fascia lata",
+                    exercise.muscles.any { it.muscleId == "tensor-fasciae-latae" },
+                )
+            }
+        // Sentadillas, pesos muertos, zancadas, prensas y step-ups incluyen TFL como sinergista.
+        catalog.exercises
+            .filter { !it.isCardio && !it.isStretch }
+            .filter {
+                val name = it.nameOriginal.lowercase()
+                listOf("squat", "deadlift", "lunge", "leg press", "step up").any { key -> key in name } &&
+                    "calf press" !in name && "calf raise" !in name
+            }
+            .forEach { exercise ->
+                assertTrue(
+                    "${exercise.id}: patrón de pierna sin tensor de la fascia lata",
+                    exercise.muscles.any { it.muscleId == "tensor-fasciae-latae" },
                 )
             }
         val romanianDeadlift = byId.getValue("0085").muscles.associateBy { it.muscleId }

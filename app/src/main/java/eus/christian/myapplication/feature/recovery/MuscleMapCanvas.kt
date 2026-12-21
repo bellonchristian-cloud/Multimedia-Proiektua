@@ -70,8 +70,8 @@ private val builtMapCache = ConcurrentHashMap<String, BuiltMuscleMap>()
 private fun assetCacheKey(asset: MuscleBodyAsset): String =
     "${asset.hashCode()}|${asset.parts.size}"
 
-/** Partes que no forman parte del mapa recortado al cuerpo. */
-private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair")
+/** Partes que no forman parte del mapa recortado al cuerpo (los pies/tobillos quedan fuera; el viewBox termina en la pantorrilla). */
+private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair", "ankles", "feet")
 
 /**
  * Músculos profundos, ocultos bajo la capa superficial o que solo estabilizan:

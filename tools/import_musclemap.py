@@ -19,9 +19,9 @@ import shutil
 import sys
 from pathlib import Path
 
-# `feet`, `hands`, `knees` y `ankles` se dibujan en el mapa como piezas neutras,
-# sin seguimiento ni selección, igual que `head`/`hair` se excluyen del dibujo;
-# por eso no están en `base`/`subGroups`.
+# `hands` y `knees` se dibujan en el mapa como piezas neutras, sin seguimiento ni
+# selección; `head`/`hair`, `ankles` y `feet` se excluyen del dibujo y del viewBox
+# (por debajo de los gemelos no hay músculos que mostrar).
 BASE_MUSCLES = [
     "abs", "biceps", "calves", "chest", "deltoids", "forearm",
     "gluteal", "hamstring", "lower-back",
@@ -54,12 +54,12 @@ SUB_GROUP_MUSCLES = [
 # Recorte del cuerpo sin cabeza ni pelo: el mapa escala el tronco y las piernas
 # para aprovechar el espacio que ocupaba la cabeza (origen/ventana por asset).
 VIEW_BOXES = {
-    "male-front": {"originX": 44, "originY": 231, "width": 640, "height": 1118},
-    "male-back": {"originX": 764, "originY": 209, "width": 639, "height": 1142},
-    "female-front": {"originX": 0, "originY": 242, "width": 643, "height": 1195},
-    "female-back": {"originX": 819, "originY": 210, "width": 648, "height": 1228},
+    "male-front": {"originX": 44, "originY": 231, "width": 640, "height": 1009},
+    "male-back": {"originX": 764, "originY": 209, "width": 639, "height": 1089},
+    "female-front": {"originX": 0, "originY": 242, "width": 643, "height": 1063},
+    "female-back": {"originX": 819, "originY": 210, "width": 648, "height": 1161},
 }
-EXCLUDED_PARTS = {"head", "hair"}
+EXCLUDED_PARTS = {"head", "hair", "ankles", "feet"}
 FILES = {
     "male_front": "male-front-paths.ts",
     "male_back": "male-back-paths.ts",
