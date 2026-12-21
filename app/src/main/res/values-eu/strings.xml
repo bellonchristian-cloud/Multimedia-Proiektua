@@ -78,14 +78,6 @@
     <string name="library_instructions_label">Argibideak</string>
     <string name="exercise_muscle_dominant">Nagusia</string>
     <string name="exercise_role_primary">Nagusia</string>
-    <string name="muscle_area_chest">Bularra</string>
-    <string name="muscle_area_back">Bizkarra</string>
-    <string name="muscle_area_shoulders">Sorbaldak</string>
-    <string name="muscle_area_arms">Besoak</string>
-    <string name="muscle_area_core">Muina</string>
-    <string name="muscle_area_legs">Hankak</string>
-    <string name="muscle_area_neck">Lepoa</string>
-    <string name="muscle_area_other">Besteak</string>
     <string name="exercise_evolution_reps_unit">errep.</string>
     <string name="exercise_evolution_metric_weight">Pisu handiena</string>
     <string name="exercise_evolution_metric_e1rm">1RM estimatua</string>

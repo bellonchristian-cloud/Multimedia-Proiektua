@@ -112,11 +112,7 @@ fun ExerciseDetailScreen(
     val muscleLabels = state.muscleLabels[lang] ?: state.muscleLabels["es"].orEmpty()
     val targetLabel = state.targetLabels[lang] ?: state.targetLabels["es"] ?: exercise.target
     var showTimerDialog by remember { mutableStateOf(false) }
-    val dominantArea = state.muscleAreas.firstOrNull()?.area
-    val dominantGroupId = state.muscleAreas.firstOrNull()?.groups?.firstOrNull()?.groupId
-    var expandedMuscleAreas by remember(exercise.id, dominantArea) {
-        mutableStateOf(dominantArea?.let { setOf(it) } ?: emptySet())
-    }
+    val dominantGroupId = state.muscleGroups.firstOrNull()?.groupId
     var expandedMuscleGroups by remember(exercise.id, dominantGroupId) {
         mutableStateOf(dominantGroupId?.let { setOf(it) } ?: emptySet())
     }
@@ -192,54 +188,21 @@ fun ExerciseDetailScreen(
                         color = colors.textSecondary,
                     )
                 } else {
-                    state.muscleAreas.forEach { area ->
-                        val areaExpanded = area.area in expandedMuscleAreas
-                        Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .feedbackClick {
-                                        expandedMuscleAreas = if (areaExpanded) {
-                                            expandedMuscleAreas - area.area
-                                        } else {
-                                            expandedMuscleAreas + area.area
-                                        }
-                                    }
-                                    .padding(vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(area.area.labelRes),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.accent,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    imageVector = if (areaExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary,
-                                )
-                            }
-                            if (areaExpanded) {
-                                Column(modifier = Modifier.padding(start = 8.dp)) {
-                                    area.groups.forEach { group ->
-                                        MuscleGroupSection(
-                                            group = group,
-                                            label = muscleLabels[group.groupId] ?: group.groupId,
-                                            partLabels = muscleLabels,
-                                            expanded = group.groupId in expandedMuscleGroups,
-                                            onToggle = {
-                                                expandedMuscleGroups = if (group.groupId in expandedMuscleGroups) {
-                                                    expandedMuscleGroups - group.groupId
-                                                } else {
-                                                    expandedMuscleGroups + group.groupId
-                                                }
-                                            },
-                                        )
-                                    }
+                    Spacer(Modifier.height(6.dp))
+                    state.muscleGroups.forEach { group ->
+                        MuscleGroupSection(
+                            group = group,
+                            label = muscleLabels[group.groupId] ?: group.groupId,
+                            partLabels = muscleLabels,
+                            expanded = group.groupId in expandedMuscleGroups,
+                            onToggle = {
+                                expandedMuscleGroups = if (group.groupId in expandedMuscleGroups) {
+                                    expandedMuscleGroups - group.groupId
+                                } else {
+                                    expandedMuscleGroups + group.groupId
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             }

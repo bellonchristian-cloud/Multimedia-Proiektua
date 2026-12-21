@@ -78,14 +78,6 @@
     <string name="library_instructions_label">Instructions</string>
     <string name="exercise_muscle_dominant">Dominant</string>
     <string name="exercise_role_primary">Primary</string>
-    <string name="muscle_area_chest">Chest</string>
-    <string name="muscle_area_back">Back</string>
-    <string name="muscle_area_shoulders">Shoulders</string>
-    <string name="muscle_area_arms">Arms</string>
-    <string name="muscle_area_core">Core</string>
-    <string name="muscle_area_legs">Legs</string>
-    <string name="muscle_area_neck">Neck</string>
-    <string name="muscle_area_other">Other</string>
     <string name="exercise_evolution_reps_unit">reps</string>
     <string name="exercise_evolution_metric_weight">Max weight</string>
     <string name="exercise_evolution_metric_e1rm">Estimated 1RM</string>
