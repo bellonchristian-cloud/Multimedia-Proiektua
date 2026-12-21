@@ -207,9 +207,11 @@
     <string name="licenses_app_title">Application</string>
     <string name="licenses_app_body">Code under the GNU General Public License v3.0 (GPL-3.0). The full text is included in the project repository (LICENSE).</string>
     <string name="licenses_dataset_title">Exercises Dataset</string>
-    <string name="licenses_dataset_body">Data and structure from hasaneyldrm/exercises-dataset, MIT license. Includes 1,324 exercises with names, instructions and metadata bundled in the app.</string>
+    <string name="licenses_dataset_body">Data and structure from hasaneyldrm/exercises-dataset, MIT license. The bundled catalog contains 1,676 exercises: 1,324 from this dataset and 352 additional from free-exercise-db, with names, instructions and metadata.</string>
     <string name="licenses_gymvisual_title">Exercise animations · ExerciseGymGifsDB</string>
     <string name="licenses_gymvisual_body">360×360 GIFs obtained from ExerciseGymGifsDB (JahelCuadrado, GitHub) with its disclaimer; rights belong to their original authors, including attribution to © Gym visual — https://gymvisual.com/ where applicable. Bundled locally in the app.</string>
+    <string name="licenses_freedb_title">free-exercise-db</string>
+    <string name="licenses_freedb_body">Data, instructions and 352 additional exercises from free-exercise-db (yuhonas, GitHub), released under the Unlicense. Its images come from an upstream project and their copyright ownership is unclear according to the repository itself; they are included with attribution to free-exercise-db and should be reviewed before public distribution.</string>
     <string name="licenses_musclemap_title">Muscle map</string>
     <string name="licenses_musclemap_body">Path data and muscle taxonomy ported from MuscleMapJS (MIT, © 2026 Abdofallah), derived from MuscleMap SwiftUI SDK (MIT, © Melih Çolpan). Bundled locally in the app.</string>
     <string name="licenses_gymmane_title">Import · GymMane</string>

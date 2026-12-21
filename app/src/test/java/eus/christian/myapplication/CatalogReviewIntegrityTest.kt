@@ -52,12 +52,12 @@ class CatalogReviewIntegrityTest {
             .use { it.readText() }
         val catalog = json.decodeFromString(CatalogFile.serializer(), payload)
 
-        assertEquals(1324, catalog.exercises.size)
+        assertEquals(1676, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
-        assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertEquals(61, catalog.exercises.count { it.isStretch })
+        assertEquals(56, catalog.exercises.count { it.isCardio })
+        assertEquals(141, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 32)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 33)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -142,6 +142,22 @@ class CatalogReviewIntegrityTest {
         assertTrue(byId.getValue("2203").isStretch)
         assertFalse(byId.getValue("3645").isStretch)
         assertFalse(byId.getValue("0025").isStretch)
+        // free-exercise-db-etik gehitutako ariketak.
+        assertEquals(352, catalog.exercises.count { it.id.toInt() >= 5202 })
+        assertTrue(byId.getValue("5202").isStretch) // 90/90 hamstring
+        assertTrue(byId.getValue("5466").isStretch.not()) // side jackknife (strength)
+        assertTrue(byId.getValue("5448").isStretch) // scissor kick (stretching)
+        assertTrue(byId.getValue("5289").isCardio.not()) // face pull
+        assertTrue(byId.getValue("5536").isCardio) // swimming, freestyle
+        assertEquals("hammer", byId.getValue("5490").equipment) // sledgehammer swings
+        assertEquals("band", byId.getValue("5449").equipment) // seated band hamstring curl
+        assertEquals("weighted", byId.getValue("5255").equipment) // chain press
+        assertTrue(byId.getValue("5289").muscles.any { it.muscleId == "rear-deltoid" && it.role == ExerciseRole.PRIMARY.name })
+        assertTrue(byId.getValue("5337").gifAsset.isBlank()) // kettlebell halo: free-db has no images
+        byId.getValue("5337").translations.values.forEach { translation ->
+            assertTrue(translation.name.isNotBlank())
+            assertTrue(translation.steps.isNotEmpty())
+        }
         // Correcciones representativas de la revisión anatómica individual.
         val bench = byId.getValue("0025").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("lower-chest").role)

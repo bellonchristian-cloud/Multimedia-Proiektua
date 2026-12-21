@@ -29,6 +29,7 @@ fun LicensesScreen(onBack: () -> Unit) {
         LicenseEntry(R.string.licenses_app_title, R.string.licenses_app_body),
         LicenseEntry(R.string.licenses_dataset_title, R.string.licenses_dataset_body),
         LicenseEntry(R.string.licenses_gymvisual_title, R.string.licenses_gymvisual_body),
+        LicenseEntry(R.string.licenses_freedb_title, R.string.licenses_freedb_body),
         LicenseEntry(R.string.licenses_musclemap_title, R.string.licenses_musclemap_body),
         LicenseEntry(R.string.licenses_gymmane_title, R.string.licenses_gymmane_body),
         LicenseEntry(R.string.licenses_nunito_title, R.string.licenses_nunito_body),

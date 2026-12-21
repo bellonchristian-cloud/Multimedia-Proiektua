@@ -10,6 +10,12 @@ Los siguientes recursos incluidos en la app mantienen sus propias licencias y at
 - **Media (imágenes y GIFs 360×360): ExerciseGymGifsDB (https://github.com/JahelCuadrado/ExerciseGymGifsDB) y © Gym visual — https://gymvisual.com/ cuando corresponda**.
   Los GIFs se importan del repositorio ExerciseGymGifsDB (que incluye su propio descargo de responsabilidad; los derechos pertenecen a sus autores originales), se empaquetan localmente y se muestran en la pantalla de licencias/créditos.
 
+## free-exercise-db
+
+- Repositorio: https://github.com/yuhonas/free-exercise-db
+- Datos, instrucciones y metadatos: **Unlicense** (dominio público); el proyecto indica que proceden de una adaptación de `wrkout/exercises.json`.
+- Aporta **352 ejercicios nuevos** (catálogo total: **1.676**; 141 estiramientos y 56 de cardio). Sus imágenes (dos JPG por ejercicio, convertidas a WebP animado 360×360 y miniaturas 180×180; 22 ejercicios sin imágenes en origen) provienen de un proyecto upstream y **el propio repositorio advierte de que su titularidad no debe darse por pública**; se incluyen con atribución a `free-exercise-db (yuhonas)` y deben revisarse antes de distribuir la app públicamente. Texto de licencia y aviso en `app/src/main/assets/licenses/FreeExerciseDB-LICENSE.txt` y `FreeExerciseDB-NOTICE.md`.
+
 ## Mapa muscular
 
 - **MuscleMapJS** de Abdofallah: licencia **MIT** — https://github.com/abdofallah/MuscleMapJS

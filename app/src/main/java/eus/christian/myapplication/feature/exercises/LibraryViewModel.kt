@@ -91,7 +91,7 @@ class LibraryViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     companion object {
-        // El catálogo empaquetado es estático durante el proceso; evita reconstruir 1.324 filas al reabrir la biblioteca.
+        // El catálogo empaquetado es estático durante el proceso; evita reconstruir 1.676 filas al reabrir la biblioteca.
         private val libraryCache = ConcurrentHashMap<String, LibraryUiState>()
     }
 

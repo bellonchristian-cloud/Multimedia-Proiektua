@@ -20,7 +20,7 @@ PumpGrid — aplicación Android de entrenamiento (fuerza y cardio) con planific
 - Biblioteca con búsqueda sin tildes en español/euskera/inglés, tarjetas con nombre traducido y original como subtítulo, y detalle con pasos de instrucciones en los tres idiomas.
 - Área social opcional con inicio de sesión por email y contraseña: blog con texto libre, adjuntos de PR y foto, menciones `@usuario` y respuestas. Importación local de planes, sesiones, PRs, peso y pasos desde backups/CSV de GymMane.
 - Pasos diarios con Health Connect (`READ_STEPS`, últimos 30 días agrupados por día) y sensor en primer plano como alternativa si Health Connect no está disponible en el dispositivo.
-- Músculos primarios, secundarios y estabilizadores revisados individualmente para los 1.324 ejercicios (`tools/exercise_muscle_review.json`). Nombres de ejercicios es/eu revisados (`ASSISTED_REVIEWED`); instrucciones en euskera generadas de forma asistida (`MACHINE_ASSISTED`), pendientes de revisión editorial.
+- Catálogo de 1.676 ejercicios: los 1.324 originales de exercises-dataset más 352 añadidos desde free-exercise-db (80 estiramientos y 27 de cardio nuevos; 22 sin imágenes en el repositorio de origen). Músculos primarios, secundarios y estabilizadores revisados individualmente para los 1.676 ejercicios (`tools/exercise_muscle_review.json`). Nombres de ejercicios es/eu de los 1.324 originales revisados (`ASSISTED_REVIEWED`); los 352 nuevos y las instrucciones en euskera generados de forma asistida (`MACHINE_ASSISTED`), pendientes de revisión editorial. Licencias y avisos de free-exercise-db en [NOTICE.md](NOTICE.md).
 
 ## Compilación rápida
 
