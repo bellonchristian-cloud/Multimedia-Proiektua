@@ -466,14 +466,34 @@ object MuscleActivationEngine {
                     val base = baseStimulus(muscle.role, muscle.coefficient) *
                         patternMultiplier(normalizedName, parent, muscle.role)
                     if (base > 0.0) {
-                        result.add(
-                            MusclePartActivation(
-                                muscleId = id,
-                                coarseMuscleId = parent,
-                                role = muscle.role,
-                                stimulus = base,
-                            ),
-                        )
+                        // Pectoral: las entradas con una sola región (p. ej. upper-chest en
+                        // press inclinado) representan el pectoral completo; se reparten con
+                        // el mismo patrón anatómico que el grupo coarse `chest` (72/28 en
+                        // inclinado, 22/78 en declinado, 42/58 en aperturas/cruces, etc.).
+                        val chestLeafParts = SUBPART_GROUPS["chest"]
+                            .orEmpty()
+                            .filter { it in byId.keys }
+                        if (parent == "chest" && chestLeafParts.size == 1) {
+                            distribution(normalizedName, parent).forEach { (partId, share) ->
+                                result.add(
+                                    MusclePartActivation(
+                                        muscleId = partId,
+                                        coarseMuscleId = parent,
+                                        role = muscle.role,
+                                        stimulus = base * share,
+                                    ),
+                                )
+                            }
+                        } else {
+                            result.add(
+                                MusclePartActivation(
+                                    muscleId = id,
+                                    coarseMuscleId = parent,
+                                    role = muscle.role,
+                                    stimulus = base,
+                                ),
+                            )
+                        }
                     }
                 }
                 else -> {

@@ -333,6 +333,29 @@ class MuscleActivationEngineTest {
     }
 
     @Test
+    fun singleChestLeafRedistributesWithChestPattern() {
+        val inclineLeaf = listOf(muscle("upper-chest", ExerciseRole.PRIMARY, 1.0))
+        val incline = stimulus("barbell incline bench press", inclineLeaf)
+        assertEquals(0.72, incline.getValue("upper-chest"), 0.0001)
+        assertEquals(0.28, incline.getValue("lower-chest"), 0.0001)
+        assertEquals(1.0, incline.getValue("upper-chest") + incline.getValue("lower-chest"), 0.0001)
+
+        val declineLeaf = listOf(muscle("lower-chest", ExerciseRole.PRIMARY, 1.0))
+        val decline = stimulus("barbell decline bench press", declineLeaf)
+        assertEquals(0.22, decline.getValue("upper-chest"), 0.0001)
+        assertEquals(0.78, decline.getValue("lower-chest"), 0.0001)
+
+        // Si ya están ambas partes explícitas no se redistribuye ni duplica.
+        val both = listOf(
+            muscle("upper-chest", ExerciseRole.PRIMARY, 1.0),
+            muscle("lower-chest", ExerciseRole.SECONDARY, 0.5),
+        )
+        val bothStimulus = stimulus("barbell incline bench press", both)
+        assertEquals(1.0, bothStimulus.getValue("upper-chest"), 0.0001)
+        assertEquals(0.35, bothStimulus.getValue("lower-chest"), 0.0001)
+    }
+
+    @Test
     fun forearmCompartmentsFollowWristAndGripPattern() {
         val forearm = listOf(muscle("forearm", ExerciseRole.PRIMARY, 1.0))
         val wristCurl = stimulus("barbell wrist curl", forearm)
