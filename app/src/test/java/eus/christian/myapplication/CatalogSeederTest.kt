@@ -73,34 +73,45 @@ class CatalogSeederTest {
         assertTrue(second is CatalogSeedResult.Ready)
         assertEquals(1324, (second as CatalogSeedResult.Ready).exerciseCount)
 
-        // Roles revisados: en press de banca y variantes, deltoides y tríceps
-        // son sinergistas (SECONDARY), no estabilizadores residuales.
+        // Roles revisados: press de banca con pecho inferior/superior como primarios
+        // y deltoides/tríceps como sinergistas; los presses cerrados enfatizan tríceps.
         val bench = database.exerciseDao().getMuscles("0025").associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY, bench.getValue("chest").role)
+        assertEquals(ExerciseRole.PRIMARY, bench.getValue("lower-chest").role)
+        assertEquals(1.0, bench.getValue("lower-chest").coefficient, 0.0001)
+        assertEquals(ExerciseRole.PRIMARY, bench.getValue("upper-chest").role)
         assertEquals(ExerciseRole.SECONDARY, bench.getValue("triceps-lateral-head").role)
         assertEquals(ExerciseRole.SECONDARY, bench.getValue("triceps-medial-head").role)
         assertEquals(ExerciseRole.SECONDARY, bench.getValue("triceps-long-head").role)
         assertEquals(ExerciseRole.SECONDARY, bench.getValue("front-deltoid").role)
+        assertEquals(ExerciseRole.STABILIZER, bench.getValue("rotator-cuff").role)
 
         val incline = database.exerciseDao().getMuscles("0047").associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY, incline.getValue("upper-chest").role)
+        assertEquals(ExerciseRole.PRIMARY, incline.getValue("front-deltoid").role)
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("lower-chest").role)
         assertEquals(ExerciseRole.SECONDARY, incline.getValue("triceps-lateral-head").role)
-        assertEquals(ExerciseRole.SECONDARY, incline.getValue("front-deltoid").role)
-        assertEquals(ExerciseRole.STABILIZER, incline.getValue("triceps-medial-head").role)
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("triceps-medial-head").role)
+        assertEquals(ExerciseRole.SECONDARY, incline.getValue("triceps-long-head").role)
 
         val closeGrip = database.exerciseDao().getMuscles("0030").associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY, closeGrip.getValue("triceps-medial-head").role)
+        assertEquals(ExerciseRole.PRIMARY, closeGrip.getValue("triceps-lateral-head").role)
         assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("front-deltoid").role)
-        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("triceps-lateral-head").role)
+        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("lower-chest").role)
+        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("upper-chest").role)
+        assertEquals(ExerciseRole.SECONDARY, closeGrip.getValue("triceps-long-head").role)
 
-        // Peso muerto: isquios/glúteo repartidos en cabezas y antebrazo en compartimento anterior.
+        // Peso muerto: glúteo y erector como primarios; isquios, trapecios y cuádriceps repartidos.
         val deadlift = database.exerciseDao().getMuscles("0032").associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY, deadlift.getValue("biceps-femoris-long-head").role)
         assertEquals(ExerciseRole.PRIMARY, deadlift.getValue("gluteus-maximus").role)
-        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("erector-spinae").role)
-        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("quadriceps").role)
-        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("abs").role)
-        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.PRIMARY, deadlift.getValue("erector-spinae").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("biceps-femoris-long-head").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("outer-quad").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("inner-quad").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("central-quad").role)
+        assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("upper-abs").role)
+        assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("lower-abs").role)
         assertEquals(ExerciseRole.STABILIZER, deadlift.getValue("gluteus-medius").role)
         assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("upper-trapezius").role)
         assertEquals(ExerciseRole.SECONDARY, deadlift.getValue("lower-trapezius").role)

@@ -54,7 +54,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 25)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 26)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -140,11 +140,15 @@ class CatalogReviewIntegrityTest {
         assertFalse(byId.getValue("0025").isStretch)
         // Correcciones representativas de la revisión anatómica individual.
         val bench = byId.getValue("0025").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("chest").role)
+        assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("lower-chest").role)
+        assertEquals(ExerciseRole.PRIMARY.name, bench.getValue("upper-chest").role)
+        assertEquals(1.0, bench.getValue("lower-chest").coefficient, 0.0001)
+        assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("front-deltoid").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-lateral-head").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-medial-head").role)
         assertEquals(ExerciseRole.SECONDARY.name, bench.getValue("triceps-long-head").role)
-        assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("teres-minor").role)
+        assertEquals(ExerciseRole.STABILIZER.name, bench.getValue("rotator-cuff").role)
+        assertFalse("0025: el pecho ya no usa el ID genérico", bench.containsKey("chest"))
         val benchTriceps = listOf(
             "triceps-lateral-head", "triceps-medial-head", "triceps-long-head",
         ).map { bench.getValue(it).coefficient }
@@ -160,12 +164,16 @@ class CatalogReviewIntegrityTest {
         val curl = byId.getValue("0023").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, curl.getValue("biceps-long-head").role)
         assertEquals(ExerciseRole.PRIMARY.name, curl.getValue("biceps-short-head").role)
-        assertEquals(ExerciseRole.SECONDARY.name, curl.getValue("brachialis").role)
+        assertEquals(ExerciseRole.PRIMARY.name, curl.getValue("brachialis").role)
         assertEquals(ExerciseRole.SECONDARY.name, curl.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.SECONDARY.name, curl.getValue("forearm-lateral").role)
         val deadlift = byId.getValue("0032").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("biceps-femoris-long-head").role)
         assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("gluteus-maximus").role)
-        assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.PRIMARY.name, deadlift.getValue("erector-spinae").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("biceps-femoris-long-head").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("forearm-anterior").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("outer-quad").role)
+        assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("upper-abs").role)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("upper-trapezius").role)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("lower-trapezius").role)
         val romanianDeadlift = byId.getValue("0085").muscles.associateBy { it.muscleId }
@@ -179,22 +187,36 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("front-deltoid").role)
         assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("latissimus-dorsi").role)
         assertEquals(ExerciseRole.PRIMARY.name, frontRaisePullover.getValue("teres-major").role)
-        assertEquals(ExerciseRole.SECONDARY.name, frontRaisePullover.getValue("chest").role)
+        assertEquals(ExerciseRole.SECONDARY.name, frontRaisePullover.getValue("lower-chest").role)
+        assertEquals(ExerciseRole.SECONDARY.name, frontRaisePullover.getValue("upper-chest").role)
         val latPulldown = byId.getValue("2330").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, latPulldown.getValue("latissimus-dorsi").role)
         assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("teres-major").role)
         assertEquals(ExerciseRole.SECONDARY.name, latPulldown.getValue("rhomboid-major").role)
         val sideBend = byId.getValue("0002").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, sideBend.getValue("obliques").role)
         assertEquals(ExerciseRole.PRIMARY.name, sideBend.getValue("quadratus-lumborum").role)
         assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("erector-spinae").role)
         val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("teres-minor").role)
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
         val reverseFly = byId.getValue("0993").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rear-deltoid").role)
         assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rhomboid-major").role)
         assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rhomboid-minor").role)
+        assertTrue(reverseFly.getValue("rhomboid-minor").coefficient >= reverseFly.getValue("rhomboid-major").coefficient)
         val hipAbduction = byId.getValue("0710").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, hipAbduction.getValue("gluteus-minimus").role)
+        // Correcciones de la auditoría externa: agarres neutro/invertido y sentadilla cossack.
+        val neutralBench = byId.getValue("0352").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, neutralBench.getValue("lower-chest").role)
+        assertEquals(ExerciseRole.PRIMARY.name, neutralBench.getValue("upper-chest").role)
+        val reverseGripPress = byId.getValue("0048").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, reverseGripPress.getValue("upper-chest").role)
+        val palmsInIncline = byId.getValue("1623").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, palmsInIncline.getValue("upper-chest").role)
+        val cossack = byId.getValue("3643").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, cossack.getValue("adductors").role)
         val neckStretch = byId.getValue("1403").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, neckStretch.getValue("neck").role)
         val ankleCircles = byId.getValue("1368").muscles.associateBy { it.muscleId }
