@@ -84,7 +84,7 @@ fun MuscleStimulusCard(
     fun stimulusFor(slug: String): Double {
         values[slug]?.let { return it }
         val group = RecoveryEngine.groupIdFor(slug) ?: return 0.0
-        return values.filterKeys { RecoveryEngine.groupIdFor(it) == group }.values.sum()
+        return values[group] ?: 0.0
     }
     Column(modifier = modifier) {
         if (values.isEmpty()) {

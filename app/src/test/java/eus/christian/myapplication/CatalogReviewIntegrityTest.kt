@@ -57,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 30)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 31)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -183,6 +183,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(0.45, deadlift.getValue("hip-flexors").coefficient, 0.0001)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("tensor-fasciae-latae").role)
         assertEquals(0.4, deadlift.getValue("tensor-fasciae-latae").coefficient, 0.0001)
+        assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("infraspinatus").role)
         val fullSquat = byId.getValue("0043").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.SECONDARY.name, fullSquat.getValue("hip-flexors").role)
         assertEquals(ExerciseRole.SECONDARY.name, fullSquat.getValue("tensor-fasciae-latae").role)
@@ -308,6 +309,19 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.PRIMARY.name, sideAbduction.getValue("tensor-fasciae-latae").role)
         val shrug = byId.getValue("0095").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, shrug.getValue("levator-scapulae").role)
+        // Infraspinatus acompaña a los ejercicios de espalda alta/manguito rotador.
+        catalog.exercises
+            .filter { !it.isStretch }
+            .filter { exercise ->
+                val ids = exercise.muscles.map { it.muscleId }
+                ids.any { it in setOf("latissimus-dorsi", "teres-major", "teres-minor", "rotator-cuff") }
+            }
+            .forEach { exercise ->
+                assertTrue(
+                    "${exercise.id}: espalda alta/manguito sin infraspinatus",
+                    exercise.muscles.any { it.muscleId == "infraspinatus" },
+                )
+            }
         // Excepción inglesa completada al no existir instrucciones en el dataset.
         val londonBridge = byId.getValue("0609").translations.getValue("en")
         assertTrue(londonBridge.steps.isNotEmpty())
