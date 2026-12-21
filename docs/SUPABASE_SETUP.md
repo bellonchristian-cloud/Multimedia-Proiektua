@@ -53,7 +53,6 @@ En **Authentication → Providers → Email**:
 
 - Debe estar habilitado Email.
 - En desarrollo puedes desactivar **Confirm email** para probar el registro al instante; si está activo, el usuario confirma mediante el enlace del correo.
-- La recuperación de contraseña envía el correo por defecto de Supabase (`resetPasswordForEmail`).
 
 ### URL Configuration (obligatorio para confirmar el correo en la app)
 
@@ -62,7 +61,7 @@ En **Authentication → URL Configuration**:
 - **Site URL**: `eus.christian.myapplication://auth-callback`
 - **Redirect URLs**: añade `eus.christian.myapplication://auth-callback` (puedes añadir también `eus.christian.myapplication://**`).
 
-La app pasa `redirectTo = eus.christian.myapplication://auth-callback` en el registro y en la recuperación, y `MainActivity` tiene un `intent-filter` para ese esquema que llama a `handleDeeplinks` de Supabase-kt. Si la Site URL sigue en `http://localhost:3000`, el enlace del correo redirige ahí y falla con `otp_expired`/`access_denied`.
+La app pasa `redirectTo = eus.christian.myapplication://auth-callback` en el registro, y `MainActivity` tiene un `intent-filter` para ese esquema que llama a `handleDeeplinks` de Supabase-kt. Si la Site URL sigue en `http://localhost:3000`, el enlace del correo redirige ahí y falla con `otp_expired`/`access_denied`.
 
 Los enlaces OTP son de un solo uso y caducan: si abres o reenvías un enlace antiguo, o un antivirus lo visita antes, verás `otp_expired`. Genera un correo nuevo después de configurar las URLs y ábrelo una sola vez en el dispositivo.
 

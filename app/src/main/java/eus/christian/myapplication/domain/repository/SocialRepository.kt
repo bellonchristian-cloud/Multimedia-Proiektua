@@ -18,7 +18,6 @@ interface SocialRepository {
     suspend fun signUp(email: String, password: String, username: String, displayName: String): Boolean
     suspend fun signIn(email: String, password: String)
     suspend fun signOut()
-    suspend fun resetPassword(email: String)
     suspend fun loadProfile(): SocialProfile?
     suspend fun loadProfiles(limit: Int = 100): List<SocialProfile>
     suspend fun updateProfile(username: String, displayName: String, bio: String?): SocialProfile?

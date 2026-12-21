@@ -165,16 +165,16 @@ class SocialViewModel @Inject constructor(
 
     fun signIn(email: String, password: String) {
         if (email.isBlank() || password.length < 6) {
-            _state.update { it.copy(error = "Introduce un email válido y una contraseña de al menos 6 caracteres") }
+            _state.update { it.copy(error = null, info = null) }
             return
         }
         _state.update { it.copy(busy = true, error = null, info = null) }
         viewModelScope.launch {
             runCatching { repository.signIn(email, password) }
-                .onFailure { error ->
-                    _state.update { it.copy(busy = false, error = error.message ?: "No se pudo iniciar sesión") }
+                .onFailure {
+                    _state.update { it.copy(busy = false, error = null, info = null) }
                 }
-                .onSuccess { _state.update { it.copy(busy = false) } }
+                .onSuccess { _state.update { it.copy(busy = false, error = null) } }
         }
     }
 
@@ -199,18 +199,6 @@ class SocialViewModel @Inject constructor(
                         )
                     }
                 }
-        }
-    }
-
-    fun resetPassword(email: String) {
-        if (email.isBlank()) {
-            _state.update { it.copy(error = "Escribe tu email para recuperar la contraseña") }
-            return
-        }
-        viewModelScope.launch {
-            runCatching { repository.resetPassword(email) }
-                .onSuccess { _state.update { it.copy(info = "Te hemos enviado un correo para restablecer la contraseña", error = null) } }
-                .onFailure { error -> _state.update { it.copy(error = error.message ?: "No se pudo enviar el correo") } }
         }
     }
 

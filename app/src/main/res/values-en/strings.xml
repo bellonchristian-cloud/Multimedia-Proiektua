@@ -663,7 +663,6 @@
     <string name="social_password">Password</string>
     <string name="social_username">Username</string>
     <string name="social_display_name">Display name</string>
-    <string name="social_forgot_password">Forgot your password?</string>
     <string name="social_profile">Profile</string>
     <string name="social_avatar">Profile photo</string>
     <string name="social_change_photo">Change photo</string>

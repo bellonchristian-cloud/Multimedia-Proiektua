@@ -115,10 +115,6 @@ class SupabaseSocialRepository @Inject constructor() : SocialRepository {
         client?.auth?.signOut()
     }
 
-    override suspend fun resetPassword(email: String) {
-        requireClient().auth.resetPasswordForEmail(email.trim(), AUTH_REDIRECT_URL)
-    }
-
     override suspend fun loadProfile(): SocialProfile? {
         val supabase = client ?: return null
         val userId = supabase.auth.currentUserOrNull()?.id ?: return null

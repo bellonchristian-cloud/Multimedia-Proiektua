@@ -58,7 +58,6 @@ class NoopSocialRepository : SocialRepository {
     override suspend fun signUp(email: String, password: String, username: String, displayName: String): Boolean = false
     override suspend fun signIn(email: String, password: String) = Unit
     override suspend fun signOut() = Unit
-    override suspend fun resetPassword(email: String) = Unit
     override suspend fun loadProfile(): SocialProfile? = null
     override suspend fun loadProfiles(limit: Int): List<SocialProfile> = emptyList()
     override suspend fun updateProfile(username: String, displayName: String, bio: String?): SocialProfile? = null

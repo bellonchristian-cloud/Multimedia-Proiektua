@@ -224,14 +224,6 @@ fun SocialScreen(
                     enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (mode == "login") {
-                    TextButton(
-                        onClick = { viewModel.resetPassword(email) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.social_forgot_password))
-                    }
-                }
             }
 
             else -> {
