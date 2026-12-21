@@ -47,7 +47,7 @@ Principios rectores:
 - Atribución visible a Gym visual y cumplimiento de licencias, con pantalla de "Licencias y créditos" mencionando la inclusión de todos los recursos (dataset, media, mapa muscular, fuentes, etc.).
 
 ### 3.4 Mapa muscular y recuperación
-- Mapa corporal interactivo (front/back, hombre/mujer) con 68 músculos/unidades y subgrupos anatómicos.
+- Mapa corporal interactivo (front/back, hombre/mujer) con 68 músculos/unidades y subgrupos anatómicos; las subpartes sin trazado propio se recortan de las líneas existentes con cortes suaves (como el pecho), sin formas ni círculos inventados.
 - Colorear músculos según recuperación/fatiga (heatmap) y mostrar qué músculos trabaja cada ejercicio.
 - Recuperación que **escala según el tiempo desde la última serie** de cada músculo.
 - **Check-in diario adaptativo**: mostrar porcentaje estimado de recuperación por zona, preguntar si acierta y, si no, el motivo (sueño, calorías, otros esfuerzos físicos, estrés, enfermedad, etc.); aplicar modificador contextual temporal y ajustar la calibración si el patrón se repite, o corregir la calibración directamente si no hay motivo.
