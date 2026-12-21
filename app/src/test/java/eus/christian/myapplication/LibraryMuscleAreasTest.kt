@@ -1,5 +1,6 @@
 package eus.christian.myapplication
 
+import eus.christian.myapplication.feature.exercises.LibraryMuscleArea
 import eus.christian.myapplication.feature.exercises.libraryMuscleAreaByGroup
 import eus.christian.myapplication.feature.exercises.libraryMuscleAreaFor
 import eus.christian.myapplication.feature.exercises.libraryMuscleAreaGroups
@@ -21,6 +22,8 @@ class LibraryMuscleAreasTest {
                 assertEquals(group.area, libraryMuscleAreaFor(groupId))
             }
         }
+        assertEquals(LibraryMuscleArea.CORE, libraryMuscleAreaFor("serratus"))
+        assertEquals(LibraryMuscleArea.CHEST, libraryMuscleAreaFor("chest"))
         assertTrue(libraryMuscleAreaGroups.all { it.groupIds.isNotEmpty() })
     }
 }

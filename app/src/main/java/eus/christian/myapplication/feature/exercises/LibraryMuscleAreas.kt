@@ -30,11 +30,11 @@ val libraryMuscleAreaGroups: List<LibraryMuscleAreaGroup> = listOf(
     ),
     LibraryMuscleAreaGroup(
         LibraryMuscleArea.CHEST,
-        listOf("chest", "serratus"),
+        listOf("chest"),
     ),
     LibraryMuscleAreaGroup(
         LibraryMuscleArea.CORE,
-        listOf("abs", "obliques", "hip-flexors"),
+        listOf("abs", "obliques", "serratus", "hip-flexors"),
     ),
     LibraryMuscleAreaGroup(
         LibraryMuscleArea.BACK,
