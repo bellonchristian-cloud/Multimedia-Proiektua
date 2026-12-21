@@ -70,10 +70,9 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
 private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair")
 
 /**
- * Músculos profundos, ocultos bajo la capa superficial, estabilizadores o
- * cuyas piezas superpuestas se reasignan a una fibra superficial existente
- * (`serratus` a las costillas del oblicuo): siguen en la taxonomía, recuperación
- * y listas, pero no se dibujan como piezas propias inventadas.
+ * Músculos profundos, ocultos bajo la capa superficial o que solo estabilizan:
+ * siguen en la taxonomía, recuperación y listas, pero no se dibujan como piezas
+ * propias inventadas.
  */
 internal val MAP_HIDDEN_MUSCLE_IDS = setOf(
     "pectoralis-minor",
@@ -89,10 +88,9 @@ internal val MAP_HIDDEN_MUSCLE_IDS = setOf(
     "multifidus",
     "quadratus-lumborum",
     "psoas-major",
-    "serratus",
 )
 
-/** Piezas del asset cuyos blobs superpuestos se reasignan a fibras vecinas existentes. */
+/** Blobs del asset que no se dibujan tal cual: se reasignan a fibras y costillas vecinas existentes. */
 private val REASSIGNED_ASSET_SLUGS = setOf("hip-flexors", "serratus")
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
@@ -603,6 +601,18 @@ private fun addAdductorsSide(
     }
 }
 
+/** Costillas: las 3 superiores del oblicuo se asignan solo al serrato; el resto queda como oblicuo. */
+private fun addObliquesSide(
+    paths: List<String>,
+    pieces: MutableList<MusclePiece>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }.sortedBy { it.bounds.top }
+    infos.forEachIndexed { index, info ->
+        val slug = if (index < 3) "serratus" else "obliques"
+        pieces.add(piece(slug, slug, info.path))
+    }
+}
+
 /** Divide la fibra superior del aductor: la parte alta es flexor de cadera y el resto aductor. */
 private fun addHipFlexorsFromUpperAdductor(
     info: PathInfo,
@@ -883,6 +893,11 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
                 addPlain(part.common, "adductors", pieces)
                 addAdductorsSide(part.left, centerX, isBack, pieces, splitLines)
                 addAdductorsSide(part.right, centerX, isBack, pieces, splitLines)
+            }
+            "obliques" -> {
+                addObliquesSide(part.left, pieces)
+                addObliquesSide(part.right, pieces)
+                addPlain(part.common, "obliques", pieces)
             }
             "upper-back" -> {
                 addPlain(part.common, "upper-back", pieces)
