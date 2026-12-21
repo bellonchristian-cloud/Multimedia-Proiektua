@@ -330,6 +330,8 @@
     <string name="session_rest_specific_subtitle">Choose a rest duration for this exercise or use the default.</string>
     <string name="session_rest_default_option">Default (%1$d s)</string>
     <string name="session_rest_no_timer">No timer</string>
+    <string name="session_exercise_reorder">Long-press and drag to move the exercise</string>
+    <string name="session_exercises_reorder_hint">Long-press an exercise or drag its handle to change its order.</string>
     <string name="session_exercise_settings">Exercise settings</string>
     <string name="session_exercise_expand">Show exercise sets</string>
     <string name="session_exercise_collapse">Hide exercise sets</string>

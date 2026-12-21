@@ -330,6 +330,8 @@
     <string name="session_rest_specific_subtitle">Elige un descanso propio para este ejercicio o usa el predeterminado.</string>
     <string name="session_rest_default_option">Predeterminado (%1$d s)</string>
     <string name="session_rest_no_timer">Sin temporizador</string>
+    <string name="session_exercise_reorder">Mantener pulsado y arrastrar para mover el ejercicio</string>
+    <string name="session_exercises_reorder_hint">Mantén pulsado un ejercicio o arrastra el asa para cambiar su orden.</string>
     <string name="session_exercise_settings">Ajustes del ejercicio</string>
     <string name="session_exercise_expand">Mostrar series del ejercicio</string>
     <string name="session_exercise_collapse">Ocultar series del ejercicio</string>

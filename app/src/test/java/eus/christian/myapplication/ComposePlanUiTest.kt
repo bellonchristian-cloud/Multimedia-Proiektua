@@ -251,4 +251,30 @@ class ComposePlanUiTest {
         assertEquals(targetDate, moved?.plannedDate)
         assertEquals(OccurrenceStatus.PLANNED, moved?.status)
     }
+    @Test
+    fun reorderingPlanExercisesPersistsNewOrder() = runBlocking {
+        seedBenchExercise(database, id = "ex1", name = "alpha")
+        seedBenchExercise(database, id = "ex2", name = "beta")
+        seedBenchExercise(database, id = "ex3", name = "gamma")
+        val planId = plans.createPlan("Reorder", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Sesión", SessionType.STRENGTH)
+        val firstId = plans.addExerciseToSession(sessionId, "ex1")
+        val secondId = plans.addExerciseToSession(sessionId, "ex2")
+        val thirdId = plans.addExerciseToSession(sessionId, "ex3")
+        assertEquals(
+            listOf(firstId, secondId, thirdId),
+            plans.getPlanExercises(sessionId).map { it.id },
+        )
+
+        // Orden parcial: los no incluidos se mantienen al final.
+        plans.reorderPlanExercises(sessionId, listOf(thirdId, firstId))
+        val reordered = plans.getPlanExercises(sessionId)
+        assertEquals(listOf(thirdId, firstId, secondId), reordered.map { it.id })
+        assertEquals(listOf(0, 1, 2), reordered.map { it.orderIndex })
+
+        // El orden persistido se recupera igual tras una recarga.
+        val reloaded = database.planDao().getExercises(sessionId)
+        assertEquals(listOf(thirdId, firstId, secondId), reloaded.map { it.id })
+    }
+
 }

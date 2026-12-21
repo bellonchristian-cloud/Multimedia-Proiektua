@@ -1,6 +1,9 @@
 package eus.christian.myapplication.feature.plans
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,17 +36,29 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eus.christian.myapplication.R
@@ -61,6 +78,8 @@ import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.feature.common.SingleFieldDialog
 import eus.christian.myapplication.feature.exercises.ExerciseThumbnail
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 @Composable
 fun SessionEditorScreen(
@@ -100,10 +119,111 @@ fun SessionEditorScreen(
         return
     }
 
+    val scrollState = rememberScrollState()
+    var orderedExercises by remember { mutableStateOf(state.exercises) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragFromHandle by remember { mutableStateOf(false) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
+    var dragVisualCenterY by remember { mutableStateOf(0f) }
+    var dragTargetIndex by remember { mutableStateOf(-1) }
+    val cardBounds = remember { mutableStateMapOf<String, Rect>() }
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val localView = LocalView.current
+    LaunchedEffect(state.exercises) {
+        if (draggingId == null) {
+            orderedExercises = state.exercises
+        }
+    }
+
+    fun updateDragTarget(draggedId: String, visualCenterY: Float) {
+        val currentList = orderedExercises
+        val currentIndex = currentList.indexOfFirst { it.exercise.id == draggedId }
+        if (currentIndex < 0) {
+            dragTargetIndex = -1
+            return
+        }
+        var target = currentIndex
+        for (index in currentIndex + 1 until currentList.size) {
+            val bounds = cardBounds[currentList[index].exercise.id] ?: break
+            if (visualCenterY > bounds.center.y) target = index else break
+        }
+        if (target == currentIndex) {
+            for (index in currentIndex - 1 downTo 0) {
+                val bounds = cardBounds[currentList[index].exercise.id] ?: break
+                if (visualCenterY < bounds.center.y) target = index else break
+            }
+        }
+        dragTargetIndex = target
+    }
+
+    fun beginDrag(draggedId: String, fromHandle: Boolean) {
+        if (draggingId != null) return
+        val bounds = cardBounds[draggedId] ?: return
+        draggingId = draggedId
+        dragFromHandle = fromHandle
+        dragOffsetY = 0f
+        dragVisualCenterY = bounds.center.y
+        dragTargetIndex = orderedExercises.indexOfFirst { it.exercise.id == draggedId }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun dragBy(deltaY: Float, fromHandle: Boolean) {
+        val draggedId = draggingId ?: return
+        if (fromHandle != dragFromHandle) return
+        dragOffsetY += deltaY
+        dragVisualCenterY += deltaY
+        updateDragTarget(draggedId, dragVisualCenterY)
+    }
+
+    fun finishDrag(cancel: Boolean, fromHandle: Boolean) {
+        val draggedId = draggingId ?: return
+        if (fromHandle != dragFromHandle) return
+        val currentList = orderedExercises
+        val currentIndex = currentList.indexOfFirst { it.exercise.id == draggedId }
+        val targetIndex = dragTargetIndex
+        draggingId = null
+        dragFromHandle = false
+        dragOffsetY = 0f
+        dragTargetIndex = -1
+        if (!cancel && currentIndex >= 0 && targetIndex in currentList.indices && targetIndex != currentIndex) {
+            val moved = currentList.toMutableList()
+            val item = moved.removeAt(currentIndex)
+            moved.add(targetIndex, item)
+            orderedExercises = moved
+            viewModel.reorderExercises(moved.map { it.exercise.id })
+        }
+    }
+
+    LaunchedEffect(draggingId) {
+        val draggedId = draggingId ?: return@LaunchedEffect
+        val edgeMargin = with(density) { 170.dp.toPx() }
+        val maxStep = with(density) { 10.dp.toPx() }
+        while (isActive && draggingId == draggedId) {
+            val viewHeight = localView.height.toFloat()
+            if (viewHeight > 0f) {
+                val y = dragVisualCenterY
+                val speed = when {
+                    y < edgeMargin -> -maxStep * ((edgeMargin - y) / edgeMargin).coerceIn(0.2f, 1f)
+                    y > viewHeight - edgeMargin -> maxStep * ((y - (viewHeight - edgeMargin)) / edgeMargin).coerceIn(0.2f, 1f)
+                    else -> 0f
+                }
+                if (speed != 0f) {
+                    val consumed = scrollState.scrollBy(speed)
+                    if (consumed != 0f) {
+                        dragOffsetY += consumed
+                        updateDragTarget(draggedId, dragVisualCenterY)
+                    }
+                }
+            }
+            delay(16)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         BackHeader(
@@ -125,6 +245,14 @@ fun SessionEditorScreen(
         Spacer(Modifier.height(16.dp))
 
         SectionLabel(stringResource(R.string.session_exercises_section))
+        if (orderedExercises.size > 1) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.session_exercises_reorder_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         if (state.exercises.isEmpty() && session.type != SessionType.CARDIO) {
             EmberCard(modifier = Modifier.fillMaxWidth()) {
@@ -135,8 +263,9 @@ fun SessionEditorScreen(
                 )
             }
         }
+        val dragFromIndex = orderedExercises.indexOfFirst { it.exercise.id == draggingId }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            state.exercises.forEachIndexed { index, item ->
+            orderedExercises.forEachIndexed { index, item ->
                 if (index > 0) {
                     Box(
                         modifier = Modifier
@@ -146,7 +275,42 @@ fun SessionEditorScreen(
                     )
                 }
                 val expanded = item.exercise.id in expandedExerciseIds
-                EmberCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                val isDragging = draggingId == item.exercise.id
+                val showTopTargetLine = draggingId != null && !isDragging &&
+                    dragTargetIndex == index && dragFromIndex > index
+                val showBottomTargetLine = draggingId != null && !isDragging &&
+                    dragTargetIndex == index && dragFromIndex < index
+                Box(modifier = Modifier.fillMaxWidth()) {
+                EmberCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coordinates ->
+                            if (draggingId != item.exercise.id) {
+                                cardBounds[item.exercise.id] = coordinates.boundsInRoot()
+                            }
+                        }
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            if (isDragging) {
+                                translationY = dragOffsetY
+                                scaleX = 1.015f
+                                scaleY = 1.015f
+                                alpha = 0.96f
+                            }
+                        }
+                        .pointerInput(item.exercise.id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { beginDrag(item.exercise.id, fromHandle = false) },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragBy(dragAmount.y, fromHandle = false)
+                                },
+                                onDragEnd = { finishDrag(cancel = false, fromHandle = false) },
+                                onDragCancel = { finishDrag(cancel = true, fromHandle = false) },
+                            )
+                        },
+                    padding = 16.dp,
+                ) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(
@@ -161,6 +325,33 @@ fun SessionEditorScreen(
                                     },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .pointerInput(item.exercise.id) {
+                                            detectDragGestures(
+                                                onDragStart = {
+                                                    beginDrag(item.exercise.id, fromHandle = true)
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    dragBy(dragAmount.y, fromHandle = true)
+                                                },
+                                                onDragEnd = { finishDrag(cancel = false, fromHandle = true) },
+                                                onDragCancel = { finishDrag(cancel = true, fromHandle = true) },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DragHandle,
+                                        contentDescription = stringResource(R.string.session_exercise_reorder),
+                                        tint = colors.textTertiary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                Spacer(Modifier.size(2.dp))
                                 Box(
                                     modifier = Modifier
                                         .size(24.dp)
@@ -277,6 +468,18 @@ fun SessionEditorScreen(
                             }
                         }
                     }
+                }
+                if (showTopTargetLine || showBottomTargetLine) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .align(if (showTopTargetLine) Alignment.TopCenter else Alignment.BottomCenter)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.accent)
+                            .zIndex(2f),
+                    )
+                }
                 }
             }
         }

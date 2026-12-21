@@ -52,6 +52,7 @@ interface PlanRepository {
     suspend fun addExerciseToSession(sessionId: String, exerciseId: String): String
     suspend fun removePlanExercise(planExerciseId: String)
     suspend fun updatePlanExercise(exercise: PlanExerciseEntity)
+    suspend fun reorderPlanExercises(sessionId: String, orderedPlanExerciseIds: List<String>)
 
     suspend fun getPlanSets(planExerciseId: String): List<PlanSetEntity>
     suspend fun getPlanSetsForExercises(planExerciseIds: List<String>): List<PlanSetEntity>

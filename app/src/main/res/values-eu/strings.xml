@@ -330,6 +330,8 @@
     <string name="session_rest_specific_subtitle">Aukeratu atseden propioa ariketa honentzat edo erabili lehenetsia.</string>
     <string name="session_rest_default_option">Lehenetsia (%1$d s)</string>
     <string name="session_rest_no_timer">Tenporizadorerik gabe</string>
+    <string name="session_exercise_reorder">Mantendu sakatuta eta arrastatu ariketa lekuz aldatzeko</string>
+    <string name="session_exercises_reorder_hint">Mantendu sakatuta ariketa bat edo arrastatu heldulekua ordena aldatzeko.</string>
     <string name="session_exercise_settings">Ariketaren ezarpenak</string>
     <string name="session_exercise_expand">Erakutsi ariketaren serieak</string>
     <string name="session_exercise_collapse">Ezkutatu ariketaren serieak</string>

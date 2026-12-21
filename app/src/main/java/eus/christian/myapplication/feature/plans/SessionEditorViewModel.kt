@@ -182,6 +182,14 @@ class SessionEditorViewModel @Inject constructor(
         }
     }
 
+    fun reorderExercises(orderedPlanExerciseIds: List<String>) {
+        if (orderedPlanExerciseIds.isEmpty()) return
+        viewModelScope.launch {
+            planRepository.reorderPlanExercises(sessionId, orderedPlanExerciseIds)
+            reload()
+        }
+    }
+
     fun updateExercise(planExercise: PlanExerciseEntity) {
         viewModelScope.launch {
             val previous = planRepository.getPlanExercises(sessionId)

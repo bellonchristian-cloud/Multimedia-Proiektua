@@ -256,6 +256,36 @@ class PlanRepositoryImpl @Inject constructor(
         planDao.updateExercises(listOf(exercise))
     }
 
+    override suspend fun reorderPlanExercises(sessionId: String, orderedPlanExerciseIds: List<String>) {
+        database.withTransaction {
+            val existing = planDao.getExercises(sessionId)
+            if (existing.isEmpty()) return@withTransaction
+            val byId = existing.associateBy { it.id }
+            val reordered = mutableListOf<PlanExerciseEntity>()
+            val seen = mutableSetOf<String>()
+            orderedPlanExerciseIds.forEach { id ->
+                val item = byId[id]
+                if (item != null && seen.add(id)) {
+                    reordered += item
+                }
+            }
+            existing.forEach { item ->
+                if (seen.add(item.id)) {
+                    reordered += item
+                }
+            }
+            val updated = reordered.mapIndexed { index, item ->
+                if (item.orderIndex == index) item else item.copy(orderIndex = index)
+            }
+            if (updated.any { updatedItem ->
+                    existing.firstOrNull { it.id == updatedItem.id }?.orderIndex != updatedItem.orderIndex
+                }
+            ) {
+                planDao.updateExercises(updated)
+            }
+        }
+    }
+
     override suspend fun getPlanSets(planExerciseId: String): List<PlanSetEntity> =
         planDao.getSets(planExerciseId)
 
