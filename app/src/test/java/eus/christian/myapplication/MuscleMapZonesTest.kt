@@ -21,12 +21,22 @@ class MuscleMapZonesTest {
                 "sartorius" to "inner-quad",
                 "tensor-fasciae-latae" to "outer-quad",
                 "levator-scapulae" to "upper-trapezius",
+                "brachialis" to "biceps-long-head",
+                "coracobrachialis" to "biceps-short-head",
+                "rhomboid-major" to "lower-trapezius",
+                "rhomboid-minor" to "middle-trapezius",
+                "rotator-cuff" to "teres-minor",
+                "gluteus-minimus" to "gluteus-medius",
+                "multifidus" to "erector-spinae",
+                "psoas-major" to "quadratus-lumborum",
             ),
             MuscleMapZones.zoneByMuscle,
         )
         assertTrue(MuscleMapZones.zoneByMuscle.keys.none { it in MuscleMapZones.zoneByMuscle.values })
         assertEquals("upper-chest", MuscleMapZones.zoneFor("pectoralis-minor"))
         assertEquals("quadriceps", MuscleMapZones.zoneFor("quadriceps"))
+        assertEquals("serratus", MuscleMapZones.zoneFor("serratus"))
+        assertEquals("hip-flexors", MuscleMapZones.zoneFor("hip-flexors"))
         assertEquals(listOf("gracilis"), MuscleMapZones.musclesInZone("adductors"))
     }
 

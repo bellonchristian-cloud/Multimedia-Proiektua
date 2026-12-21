@@ -12,12 +12,22 @@ import eus.christian.myapplication.domain.model.MuscleRecovery
  */
 object MuscleMapZones {
     val zoneByMuscle: Map<String, String> = mapOf(
+        // Nuevas unidades del extendido sin trazado propio.
         "pectoralis-minor" to "upper-chest",
         "transverse-abdominis" to "lower-abs",
         "gracilis" to "adductors",
         "sartorius" to "inner-quad",
         "tensor-fasciae-latae" to "outer-quad",
         "levator-scapulae" to "upper-trapezius",
+        // Unidades históricas que no tenían trazado propio en el mapa.
+        "brachialis" to "biceps-long-head",
+        "coracobrachialis" to "biceps-short-head",
+        "rhomboid-major" to "lower-trapezius",
+        "rhomboid-minor" to "middle-trapezius",
+        "rotator-cuff" to "teres-minor",
+        "gluteus-minimus" to "gluteus-medius",
+        "multifidus" to "erector-spinae",
+        "psoas-major" to "quadratus-lumborum",
     )
 
     private val musclesByZone: Map<String, List<String>> =

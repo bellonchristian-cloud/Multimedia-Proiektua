@@ -57,10 +57,8 @@ private val builtMapCache = ConcurrentHashMap<String, BuiltMuscleMap>()
 private fun assetCacheKey(asset: MuscleBodyAsset): String =
     "${asset.hashCode()}|${asset.parts.size}"
 
-/** Partes demasiado pequeñas o poco relevantes que no se muestran con trazado propio en el mapa. */
-private val HIDDEN_ON_MAP_SLUGS = setOf(
-    "hip-flexors", "serratus", "gluteus-minimus", "multifidus", "psoas-major", "head", "hair",
-)
+/** Partes que no forman parte del mapa recortado al cuerpo. */
+private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair")
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
 private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet", "knees", "ankles")
@@ -619,7 +617,9 @@ private fun addCalvesSide(
 /** Espalda alta: la pieza grande es el dorsal ancho; las superiores laterales se reparten entre redondo mayor y menor. */
 private fun addUpperBackSide(
     paths: List<String>,
+    centerX: Float,
     pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     if (infos.size < 2) {
@@ -630,7 +630,20 @@ private fun addUpperBackSide(
     pieces.add(piece("latissimus-dorsi", "upper-back", latissimus!!.path))
     val rest = infos.filter { it !== latissimus }
     if (rest.size == 1) {
-        pieces.add(piece("teres-major", "upper-back", rest.first().path))
+        val info = rest.first()
+        val split = horizontalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            outerFraction = 0.46f,
+            innerFraction = 0.54f,
+            bowFraction = 0.02f,
+        )
+        val minor = intersectPath(info.androidPath, split.first)
+        val major = intersectPath(info.androidPath, split.second)
+        if (minor != null) pieces.add(piece("teres-minor", "upper-back", minor))
+        if (major != null) pieces.add(piece("teres-major", "upper-back", major))
+        if (minor != null && major != null) splitLines.add(SplitLine(split.cut, info.path))
+        if (minor == null && major == null) pieces.add(piece("teres-major", "upper-back", info.path))
         return
     }
     val byY = rest.sortedBy { it.bounds.centerY() }
@@ -720,8 +733,8 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
             }
             "upper-back" -> {
                 addPlain(part.common, "upper-back", pieces)
-                addUpperBackSide(part.left, pieces)
-                addUpperBackSide(part.right, pieces)
+                addUpperBackSide(part.left, centerX, pieces, splitLines)
+                addUpperBackSide(part.right, centerX, pieces, splitLines)
             }
             "lower-back" -> {
                 addPlain(part.common, "lower-back", pieces)
