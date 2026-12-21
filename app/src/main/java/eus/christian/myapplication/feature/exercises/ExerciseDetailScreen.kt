@@ -70,6 +70,7 @@ import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.engine.StrengthEvolutionPoint
 import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.feature.common.BackHeader
+import eus.christian.myapplication.feature.common.ExerciseRirDialog
 import eus.christian.myapplication.feature.common.ExerciseTimerDialog
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -115,6 +116,7 @@ fun ExerciseDetailScreen(
     val muscleLabels = state.muscleLabels[lang] ?: state.muscleLabels["es"].orEmpty()
     val targetLabel = state.targetLabels[lang] ?: state.targetLabels["es"] ?: exercise.target
     var showTimerDialog by remember { mutableStateOf(false) }
+    var showRirDialog by remember { mutableStateOf(false) }
     val dominantGroupId = state.muscleGroups.firstOrNull()?.groupId
     var expandedMuscleGroups by remember(exercise.id, dominantGroupId) {
         mutableStateOf(dominantGroupId?.let { setOf(it) } ?: emptySet())
@@ -256,6 +258,37 @@ fun ExerciseDetailScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
+        val effectiveTargetRir = state.rirOverride ?: state.defaultTargetRir
+        EmberCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                SectionLabel(stringResource(R.string.exercise_rir_specific_title))
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.exercise_rir_summary, effectiveTargetRir),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { showRirDialog = true }) {
+                        Text(stringResource(R.string.common_edit))
+                    }
+                }
+                Text(
+                    text = if (state.rirOverride != null) {
+                        stringResource(R.string.exercise_rir_override_active)
+                    } else {
+                        stringResource(R.string.exercise_rir_default_option, state.defaultTargetRir)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 val instructions = translation?.instructions?.takeIf { it.isNotBlank() }
@@ -311,6 +344,18 @@ fun ExerciseDetailScreen(
             onConfirm = { seconds ->
                 viewModel.setExerciseRest(seconds)
                 showTimerDialog = false
+            },
+        )
+    }
+    if (showRirDialog) {
+        ExerciseRirDialog(
+            title = stringResource(R.string.exercise_rir_specific_title),
+            currentRir = state.rirOverride ?: state.defaultTargetRir,
+            defaultRir = state.defaultTargetRir,
+            onDismiss = { showRirDialog = false },
+            onConfirm = { rir ->
+                viewModel.setExerciseRir(rir)
+                showRirDialog = false
             },
         )
     }

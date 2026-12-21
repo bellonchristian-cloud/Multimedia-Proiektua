@@ -228,7 +228,7 @@ class PlanRepositoryImpl @Inject constructor(
                     exerciseId = exerciseId,
                     orderIndex = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1,
                     restSec = preferences.effectiveRestSec(exerciseId),
-                    targetRir = 2,
+                    targetRir = null,
                     progressionEnabled = true,
                     progressionMode = ProgressionMode.AUTO,
                 ),

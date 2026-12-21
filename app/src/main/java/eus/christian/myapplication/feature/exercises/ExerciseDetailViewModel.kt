@@ -54,6 +54,8 @@ data class ExerciseDetailUiState(
     val targetLabels: Map<String, String> = emptyMap(),
     val defaultRestSec: Int = 120,
     val restOverrideSec: Int? = null,
+    val defaultTargetRir: Int = 2,
+    val rirOverride: Int? = null,
     val strengthEvolution: List<StrengthEvolutionPoint> = emptyList(),
 )
 
@@ -72,12 +74,24 @@ class ExerciseDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(preferences.defaultRestSec, preferences.exerciseRestOverrides) { base, overrides ->
-                base to overrides[exerciseId]
-            }.collect { (base, overrideSec) ->
+            combine(
+                preferences.defaultRestSec,
+                preferences.exerciseRestOverrides,
+                preferences.defaultTargetRir,
+                preferences.exerciseRirOverrides,
+            ) { baseRest, restOverrides, baseRir, rirOverrides ->
+                ExerciseDetailPreferences(
+                    defaultRestSec = baseRest,
+                    restOverrideSec = restOverrides[exerciseId],
+                    defaultTargetRir = baseRir,
+                    rirOverride = rirOverrides[exerciseId],
+                )
+            }.collect { prefs ->
                 _state.value = _state.value.copy(
-                    defaultRestSec = base,
-                    restOverrideSec = overrideSec,
+                    defaultRestSec = prefs.defaultRestSec,
+                    restOverrideSec = prefs.restOverrideSec,
+                    defaultTargetRir = prefs.defaultTargetRir,
+                    rirOverride = prefs.rirOverride,
                 )
             }
         }
@@ -201,4 +215,17 @@ class ExerciseDetailViewModel @Inject constructor(
             preferences.setExerciseRestOverride(exerciseId, seconds)
         }
     }
+
+    fun setExerciseRir(rir: Int) {
+        viewModelScope.launch {
+            preferences.setExerciseRirOverride(exerciseId, rir)
+        }
+    }
 }
+
+private data class ExerciseDetailPreferences(
+    val defaultRestSec: Int,
+    val restOverrideSec: Int?,
+    val defaultTargetRir: Int,
+    val rirOverride: Int?,
+)

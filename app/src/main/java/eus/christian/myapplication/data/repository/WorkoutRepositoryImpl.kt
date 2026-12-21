@@ -332,6 +332,8 @@ class WorkoutRepositoryImpl @Inject constructor(
             translationsByExercise = translationsDeferred.await()
          }
         val restOverrides = preferences.exerciseRestOverrides.first()
+        val defaultTargetRir = preferences.defaultTargetRir.first()
+        val rirOverrides = preferences.exerciseRirOverrides.first()
         val sessionExercises = planExercises.mapIndexed { index, planExercise ->
             val exercise = exercisesById[planExercise.exerciseId]
             val translations = translationsByExercise[planExercise.exerciseId].orEmpty()
@@ -353,6 +355,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         }
         val sessionSets = planExercises.flatMapIndexed { index, planExercise ->
             val sessionExerciseId = sessionExercises[index].id
+            val fallbackRir = rirOverrides[planExercise.exerciseId] ?: defaultTargetRir
             val planSets = planSetsByExercise[planExercise.id].orEmpty().ifEmpty {
                 listOf(
                     eus.christian.myapplication.core.database.entity.PlanSetEntity(
@@ -372,7 +375,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                     repMin = planSet.repMin,
                     repMax = planSet.repMax,
                     targetWeightKg = planSet.targetWeightKg,
-                    targetRir = planSet.targetRir ?: planExercise.targetRir,
+                    targetRir = planSet.targetRir ?: planExercise.targetRir ?: fallbackRir,
                     isWarmup = planSet.isWarmup,
                     isExtraAdded = false,
                     isPerSide = planSet.isPerSide,
@@ -393,6 +396,8 @@ class WorkoutRepositoryImpl @Inject constructor(
                 return@withTransaction source.id
             }
             val now = clock.now()
+            val defaultTargetRir = preferences.defaultTargetRir.first()
+            val rirOverrides = preferences.exerciseRirOverrides.first()
             val planSession = source.planSessionId?.let { planDao.getSession(it) }
             if (planSession != null) {
                 val planId = source.planId ?: planDao.getActivePlan()?.id ?: planSession.planId
@@ -442,6 +447,9 @@ class WorkoutRepositoryImpl @Inject constructor(
                         sourceSet.copy(
                             id = UUID.randomUUID().toString(),
                             sessionExerciseId = newExercise.id,
+                            targetRir = sourceSet.targetRir
+                                ?: rirOverrides[sourceExercise.exerciseId]
+                                ?: defaultTargetRir,
                         )
                     }
                 }
@@ -464,6 +472,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         if (date.isAfter(today)) return@withTransaction null
         val exercise = exerciseDao.getById(exerciseId) ?: return@withTransaction null
         val now = clock.now()
+        val effectiveTargetRir = preferences.effectiveTargetRir(exerciseId)
         val completedAt = if (date == today) {
             now
         } else {
@@ -514,7 +523,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                     repMin = lastSet?.repMin ?: 8,
                     repMax = lastSet?.repMax ?: 12,
                     targetWeightKg = lastSet?.targetWeightKg,
-                    targetRir = lastSet?.targetRir ?: 2,
+                    targetRir = lastSet?.targetRir ?: effectiveTargetRir,
                     isWarmup = false,
                     isExtraAdded = true,
                     isPerSide = lastSet?.isPerSide ?: false,
@@ -530,7 +539,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                     sessionSetId = setId,
                     weightKg = 0.0,
                     reps = 12,
-                    rir = 2,
+                    rir = effectiveTargetRir,
                     completed = true,
                     completedAt = completedAt,
                     notes = null,
@@ -565,6 +574,8 @@ class WorkoutRepositoryImpl @Inject constructor(
                 ),
             )
             val restOverrides = preferences.exerciseRestOverrides.first()
+            val defaultTargetRir = preferences.defaultTargetRir.first()
+            val rirOverrides = preferences.exerciseRirOverrides.first()
             val planExercises = planDao.getExercises(planSessionId)
             val exerciseIds = planExercises.map { it.exerciseId }.distinct()
             val planSetsByExercise: Map<String, List<eus.christian.myapplication.core.database.entity.PlanSetEntity>>
@@ -614,6 +625,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             }
             val sessionSets = planExercises.flatMapIndexed { index, planExercise ->
                 val sessionExerciseId = sessionExercises[index].id
+                val fallbackRir = rirOverrides[planExercise.exerciseId] ?: defaultTargetRir
                 planSetsByExercise[planExercise.id].orEmpty().map { planSet ->
                     SessionSetEntity(
                         id = UUID.randomUUID().toString(),
@@ -622,7 +634,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                         repMin = planSet.repMin,
                         repMax = planSet.repMax,
                         targetWeightKg = planSet.targetWeightKg,
-                        targetRir = planSet.targetRir,
+                        targetRir = planSet.targetRir ?: planExercise.targetRir ?: fallbackRir,
                         isWarmup = planSet.isWarmup,
                         isExtraAdded = false,
                         isPerSide = planSet.isPerSide,
@@ -790,6 +802,7 @@ class WorkoutRepositoryImpl @Inject constructor(
         database.withTransaction {
             val exercise = exerciseDao.getById(exerciseId) ?: return@withTransaction null
             val session = workoutDao.getSessionById(sessionId) ?: return@withTransaction null
+            val effectiveTargetRir = preferences.effectiveTargetRir(exerciseId)
             val existing = workoutDao.getSessionExercises(sessionId)
             val name = localizedExerciseName(exerciseId, exercise.nameOriginal)
             val id = UUID.randomUUID().toString()
@@ -813,7 +826,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                     setIndex = index,
                     repMin = 8,
                     repMax = 12,
-                    targetRir = 2,
+                    targetRir = effectiveTargetRir,
                 )
             }
             workoutDao.upsertSessionSets(sets)
@@ -1005,6 +1018,12 @@ class WorkoutRepositoryImpl @Inject constructor(
     override suspend fun addExtraSet(sessionExerciseId: String): String? {
         val sets = workoutDao.getSessionSets(sessionExerciseId)
         val last = sets.lastOrNull() ?: return null
+        val exerciseId = workoutDao.getSessionExercise(sessionExerciseId)?.exerciseId
+        val fallbackRir = if (exerciseId != null) {
+            preferences.effectiveTargetRir(exerciseId)
+        } else {
+            preferences.defaultTargetRir.first()
+        }
         val id = UUID.randomUUID().toString()
         workoutDao.upsertSessionSets(
             listOf(
@@ -1015,7 +1034,7 @@ class WorkoutRepositoryImpl @Inject constructor(
                     repMin = last.repMin,
                     repMax = last.repMax,
                     targetWeightKg = last.targetWeightKg,
-                    targetRir = last.targetRir,
+                    targetRir = last.targetRir ?: fallbackRir,
                     isWarmup = false,
                     isExtraAdded = true,
                     isPerSide = last.isPerSide,

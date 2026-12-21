@@ -62,6 +62,7 @@ fun SettingsScreen(
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
     defaultRestSec: Int,
+    defaultTargetRir: Int,
     restAutoStart: Boolean,
     checkinReminderEnabled: Boolean,
     workoutNotificationsEnabled: Boolean,
@@ -73,6 +74,7 @@ fun SettingsScreen(
     onSoundEnabledChange: (Boolean) -> Unit,
     onHapticsEnabledChange: (Boolean) -> Unit,
     onDefaultRestSecChange: (Int) -> Unit,
+    onDefaultTargetRirChange: (Int) -> Unit,
     onRestAutoStartChange: (Boolean) -> Unit,
     onCheckinReminderEnabledChange: (Boolean) -> Unit,
     onWorkoutNotificationsEnabledChange: (Boolean) -> Unit,
@@ -118,6 +120,9 @@ fun SettingsScreen(
     val soundSubtitle = stringResource(R.string.settings_sound_subtitle)
     val hapticsTitle = stringResource(R.string.settings_haptics)
     val hapticsSubtitle = stringResource(R.string.settings_haptics_subtitle)
+    val trainingTitle = stringResource(R.string.settings_training)
+    val defaultTargetRirTitle = stringResource(R.string.settings_training_default_rir)
+    val defaultTargetRirSubtitle = stringResource(R.string.settings_training_default_rir_subtitle)
     val timersTitle = stringResource(R.string.settings_timers)
     val defaultRestTitle = stringResource(R.string.settings_timers_default_rest)
     val defaultRestSubtitle = stringResource(R.string.settings_timers_default_rest_subtitle)
@@ -165,6 +170,7 @@ fun SettingsScreen(
         "language" to stringResource(R.string.settings_language),
         "cycle" to cycleTitle,
         "feedback" to stringResource(R.string.settings_feedback),
+        "training" to trainingTitle,
         "timers" to timersTitle,
         "steps" to stepsTitle,
         "notifications" to stringResource(R.string.settings_notifications),
@@ -180,6 +186,7 @@ fun SettingsScreen(
     val visibleSounds = matches(soundTitle, soundSubtitle)
     val visibleHaptics = matches(hapticsTitle, hapticsSubtitle)
     val visibleFeedback = visibleSounds || visibleHaptics || matches(groupTitles.getValue("feedback"))
+    val visibleTraining = matches(trainingTitle, defaultTargetRirTitle, defaultTargetRirSubtitle)
     val visibleTimers = matches(timersTitle, defaultRestTitle, defaultRestSubtitle, autoStartTitle, autoStartSubtitle, noRestLabel)
     val visibleCheckin = matches(checkinTitle, checkinSubtitle)
     val visibleWorkout = matches(workoutTitle, workoutSubtitle)
@@ -201,6 +208,7 @@ fun SettingsScreen(
         visibleLanguages.isNotEmpty() || languageTitleMatch,
         visibleCycle,
         visibleFeedback,
+        visibleTraining,
         visibleTimers,
         visibleSteps,
         visibleNotifications,
@@ -357,8 +365,30 @@ fun SettingsScreen(
             }
         }
 
-        // Temporizadores
+        // Entrenamiento
         if (visibleGroups[4]) {
+            SettingsGroupHeader(
+                title = groupTitles.getValue("training"),
+                expanded = isExpanded("training"),
+                onToggle = {
+                    expandedGroups = if (expandedGroups.contains("training")) {
+                        expandedGroups - "training"
+                    } else {
+                        expandedGroups + "training"
+                    }
+                },
+            )
+            if (isExpanded("training")) {
+                DefaultTargetRirCard(
+                    defaultTargetRir = defaultTargetRir,
+                    onDefaultTargetRirChange = onDefaultTargetRirChange,
+                )
+                GroupSeparator()
+            }
+        }
+
+        // Temporizadores
+        if (visibleGroups[5]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("timers"),
                 expanded = isExpanded("timers"),
@@ -384,7 +414,7 @@ fun SettingsScreen(
         }
 
         // Conteo de pasos
-        if (visibleGroups[5]) {
+        if (visibleGroups[6]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("steps"),
                 expanded = isExpanded("steps"),
@@ -404,7 +434,7 @@ fun SettingsScreen(
         }
 
         // Notificaciones
-        if (visibleGroups[6]) {
+        if (visibleGroups[7]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("notifications"),
                 expanded = isExpanded("notifications"),
@@ -457,7 +487,7 @@ fun SettingsScreen(
         }
 
         // Datos locales
-        if (visibleGroups[7]) {
+        if (visibleGroups[8]) {
             SettingsGroupHeader(
                 title = dataTitle,
                 expanded = isExpanded("data"),
@@ -662,7 +692,7 @@ fun SettingsScreen(
         }
 
         // Social
-        if (visibleGroups[8]) {
+        if (visibleGroups[9]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("social"),
                 expanded = isExpanded("social"),
@@ -688,7 +718,7 @@ fun SettingsScreen(
         }
 
         // Acerca de
-        if (visibleGroups[9]) {
+        if (visibleGroups[10]) {
             SettingsGroupHeader(
                 title = groupTitles.getValue("about"),
                 expanded = isExpanded("about"),
@@ -782,6 +812,47 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DefaultTargetRirCard(
+    defaultTargetRir: Int,
+    onDefaultTargetRirChange: (Int) -> Unit,
+) {
+    val colors = LocalExtendedColors.current
+    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.settings_training_default_rir_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_training_default_rir),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onDefaultTargetRirChange((defaultTargetRir - 1).coerceAtLeast(0)) }) {
+                        Text("−")
+                    }
+                    Text(
+                        text = defaultTargetRir.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                    )
+                    TextButton(onClick = { onDefaultTargetRirChange((defaultTargetRir + 1).coerceAtMost(10)) }) {
+                        Text("+")
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -49,6 +49,8 @@ data class SessionEditorUiState(
     val exercises: List<PlanExerciseUi> = emptyList(),
     val cardioTemplates: List<CardioTemplateEntity> = emptyList(),
     val defaultRestSec: Int = 120,
+    val defaultTargetRir: Int = 2,
+    val exerciseRirOverrides: Map<String, Int> = emptyMap(),
 )
 
 data class ExercisePickerState(
@@ -83,6 +85,8 @@ class SessionEditorViewModel @Inject constructor(
         val planExercisesDeferred = async { planRepository.getPlanExercises(sessionId) }
         val cardioDeferred = async { planRepository.getCardioTemplates(sessionId) }
         val restDeferred = async { preferences.defaultRestSec.first() }
+        val defaultRirDeferred = async { preferences.defaultTargetRir.first() }
+        val rirOverridesDeferred = async { preferences.exerciseRirOverrides.first() }
         val session = sessionDeferred.await() ?: return@coroutineScope SessionEditorUiState(loading = false)
         val planExercises = planExercisesDeferred.await()
         val exerciseIds = planExercises.map { it.exerciseId }.distinct()
@@ -119,6 +123,8 @@ class SessionEditorViewModel @Inject constructor(
             exercises = exercises,
             cardioTemplates = cardioDeferred.await(),
             defaultRestSec = restDeferred.await(),
+            defaultTargetRir = defaultRirDeferred.await(),
+            exerciseRirOverrides = rirOverridesDeferred.await(),
         )
     }
 

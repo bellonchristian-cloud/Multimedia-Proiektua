@@ -248,7 +248,7 @@ data class PlanExerciseEntity(
     val exerciseId: String,
     val orderIndex: Int,
     val restSec: Int = 120,
-    val targetRir: Int? = 2,
+    val targetRir: Int? = null,
     val progressionEnabled: Boolean = true,
     val progressionMode: ProgressionMode = ProgressionMode.AUTO,
     val weightIncrementKg: Double? = null,

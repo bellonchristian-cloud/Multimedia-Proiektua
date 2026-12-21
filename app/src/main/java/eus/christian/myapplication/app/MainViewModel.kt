@@ -59,6 +59,12 @@ class MainViewModel @Inject constructor(
         initialValue = 120,
     )
 
+    val defaultTargetRir: StateFlow<Int> = preferences.defaultTargetRir.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 2,
+    )
+
     val restAutoStart: StateFlow<Boolean> = preferences.restAutoStart.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -129,6 +135,10 @@ class MainViewModel @Inject constructor(
 
     fun setDefaultRestSec(seconds: Int) {
         viewModelScope.launch { preferences.setDefaultRestSec(seconds) }
+    }
+
+    fun setDefaultTargetRir(rir: Int) {
+        viewModelScope.launch { preferences.setDefaultTargetRir(rir) }
     }
 
     fun setRestAutoStart(enabled: Boolean) {

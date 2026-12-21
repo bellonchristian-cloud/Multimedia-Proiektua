@@ -112,6 +112,8 @@ fun HistoryDaySheet(
     sessionOptions: List<HistorySessionOption>,
     sessionPickerVisible: Boolean,
     bodyWeightKg: Double?,
+    defaultTargetRir: Int,
+    exerciseRirOverrides: Map<String, Int>,
     gender: String,
     picker: HistoryExercisePickerState,
     locale: Locale,
@@ -140,6 +142,7 @@ fun HistoryDaySheet(
         ExerciseHistoryEditSheet(
             exercise = editingExercise,
             bodyWeightKg = bodyWeightKg,
+            defaultTargetRir = exerciseRirOverrides[editingExercise.exerciseId] ?: defaultTargetRir,
             onSetChange = {},
             onDeleteSet = onDeleteSet,
             onAddSet = { onAddSet(editingExercise.sessionExerciseId) },
@@ -700,6 +703,7 @@ private fun HistoryStat(
 private fun ExerciseHistoryEditSheet(
     exercise: DayHistoryExercise,
     bodyWeightKg: Double?,
+    defaultTargetRir: Int,
     onSetChange: () -> Unit,
     onDeleteSet: (String) -> Unit,
     onAddSet: () -> Unit,
@@ -937,18 +941,18 @@ private fun ExerciseHistoryEditSheet(
                     val rirEditor: @Composable () -> Unit = {
                         Column(modifier = Modifier.weight(0.85f)) {
                             HistoryFieldLabel(stringResource(R.string.history_rir_label))
-                            val rir = draft.rir ?: setData.set.targetRir ?: 2
+                            val rir = draft.rir ?: setData.set.targetRir ?: defaultTargetRir
                             HistoryStepStepper(
                                 value = rir.toString(),
                                 onMinus = {
                                     drafts[setData.set.id] = draft.copy(
-                                        rir = ((draft.rir ?: setData.set.targetRir ?: 2) - 1).coerceAtLeast(0),
+                                        rir = ((draft.rir ?: setData.set.targetRir ?: defaultTargetRir) - 1).coerceAtLeast(0),
                                     )
                                     onSetChange()
                                 },
                                 onPlus = {
                                     drafts[setData.set.id] = draft.copy(
-                                        rir = ((draft.rir ?: setData.set.targetRir ?: 2) + 1).coerceAtMost(10),
+                                        rir = ((draft.rir ?: setData.set.targetRir ?: defaultTargetRir) + 1).coerceAtMost(10),
                                     )
                                     onSetChange()
                                 },
@@ -1374,6 +1378,8 @@ fun HistoryDayHost(
             sessionOptions = state.historySessionOptions,
             sessionPickerVisible = state.historySessionPickerVisible,
             bodyWeightKg = state.bodyWeightKg,
+            defaultTargetRir = state.defaultTargetRir,
+            exerciseRirOverrides = state.exerciseRirOverrides,
             gender = if (state.sex == Sex.FEMALE) "female" else "male",
             picker = state.historyExercisePicker,
             locale = locale,

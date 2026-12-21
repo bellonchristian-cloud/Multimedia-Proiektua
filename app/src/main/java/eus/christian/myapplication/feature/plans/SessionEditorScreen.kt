@@ -571,6 +571,7 @@ fun SessionEditorScreen(
 
     setDialogPlanExerciseId?.let { planExerciseId ->
         val targetSet = setDialogTarget
+        val planExerciseUi = state.exercises.firstOrNull { it.exercise.id == planExerciseId }
         val initial = targetSet ?: PlanSetEntity(
             id = "new-$planExerciseId",
             planExerciseId = planExerciseId,
@@ -578,13 +579,15 @@ fun SessionEditorScreen(
             repMin = 8,
             repMax = 12,
         )
-        val isBodyWeightExercise = state.exercises
-            .firstOrNull { it.exercise.id == planExerciseId }
-            ?.isBodyWeight == true
+        val isBodyWeightExercise = planExerciseUi?.isBodyWeight == true
+        val setFallbackRir = planExerciseUi?.exercise?.targetRir
+            ?: planExerciseUi?.exercise?.exerciseId?.let { state.exerciseRirOverrides[it] }
+            ?: state.defaultTargetRir
         SetDialog(
             initial = initial,
             isNew = targetSet == null,
             isBodyWeight = isBodyWeightExercise,
+            defaultTargetRir = setFallbackRir,
             onDismiss = {
                 setDialogTarget = null
                 setDialogPlanExerciseId = null
@@ -613,6 +616,7 @@ fun SessionEditorScreen(
         ExerciseSettingsDialog(
             exercise = exercise,
             defaultRestSec = state.defaultRestSec,
+            defaultTargetRir = state.exerciseRirOverrides[exercise.exerciseId] ?: state.defaultTargetRir,
             onDismiss = { exerciseSettingsTarget = null },
             onConfirm = { updated ->
                 viewModel.updateExercise(updated)
@@ -699,6 +703,7 @@ private fun SetDialog(
     initial: PlanSetEntity,
     isNew: Boolean,
     isBodyWeight: Boolean,
+    defaultTargetRir: Int,
     onDismiss: () -> Unit,
     onConfirm: (PlanSetEntity) -> Unit,
 ) {
@@ -753,6 +758,7 @@ private fun SetDialog(
                     value = targetRir,
                     onValueChange = { targetRir = it.filter(Char::isDigit) },
                     label = { Text(stringResource(R.string.set_target_rir)) },
+                    supportingText = { Text(stringResource(R.string.set_rir_default_hint, defaultTargetRir)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -795,6 +801,7 @@ private fun SetDialog(
 private fun ExerciseSettingsDialog(
     exercise: PlanExerciseEntity,
     defaultRestSec: Int,
+    defaultTargetRir: Int,
     onDismiss: () -> Unit,
     onConfirm: (PlanExerciseEntity) -> Unit,
 ) {
@@ -847,6 +854,7 @@ private fun ExerciseSettingsDialog(
                     value = rir,
                     onValueChange = { rir = it.filter(Char::isDigit) },
                     label = { Text(stringResource(R.string.set_target_rir)) },
+                    supportingText = { Text(stringResource(R.string.session_rir_default_hint, defaultTargetRir)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

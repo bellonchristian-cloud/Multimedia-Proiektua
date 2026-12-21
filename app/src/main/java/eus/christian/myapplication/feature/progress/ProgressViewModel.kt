@@ -154,6 +154,8 @@ data class ProgressUiState(
     val historyExercisePicker: HistoryExercisePickerState = HistoryExercisePickerState(),
     val historySessionOptions: List<HistorySessionOption> = emptyList(),
     val historySessionPickerVisible: Boolean = false,
+    val defaultTargetRir: Int = 2,
+    val exerciseRirOverrides: Map<String, Int> = emptyMap(),
 )
 
 @HiltViewModel
@@ -221,6 +223,16 @@ class ProgressViewModel @Inject constructor(
         viewModelScope.launch {
             preferences.stepWeeklyGoal.collect { goal ->
                 _state.update { it.copy(stepWeeklyGoal = goal) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.defaultTargetRir.collect { rir ->
+                _state.update { it.copy(defaultTargetRir = rir) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.exerciseRirOverrides.collect { overrides ->
+                _state.update { it.copy(exerciseRirOverrides = overrides) }
             }
         }
     }
@@ -306,6 +318,8 @@ class ProgressViewModel @Inject constructor(
             withContext(Dispatchers.Default) {
             val today = clock.today()
             val now = clock.now()
+            val defaultTargetRir = preferences.defaultTargetRir.first()
+            val exerciseRirOverrides = preferences.exerciseRirOverrides.first()
             val profileDeferred = async { profileDao.getProfile() }
             val latestWeightDeferred = async { profileDao.getLatestWeight() }
             val rawPrsDeferred = async { progressDao.getAllPrs() }
@@ -423,7 +437,10 @@ class ProgressViewModel @Inject constructor(
                             val config = ProgressionConfig(
                                 repMin = firstSet.repMin,
                                 repMax = firstSet.repMax,
-                                targetRir = firstSet.targetRir ?: planExercise.targetRir ?: 2,
+                                targetRir = firstSet.targetRir
+                                    ?: planExercise.targetRir
+                                    ?: exerciseRirOverrides[planExercise.exerciseId]
+                                    ?: defaultTargetRir,
                                 incrementKg = increment,
                                 enabled = planExercise.progressionEnabled,
                             )
@@ -531,6 +548,8 @@ class ProgressViewModel @Inject constructor(
                     totalSessions = totalSessions,
                     cycleState = cycleState,
                     effectiveSets = effectiveSets,
+                    defaultTargetRir = defaultTargetRir,
+                    exerciseRirOverrides = exerciseRirOverrides,
                 )
             }
             }
@@ -682,6 +701,8 @@ class ProgressViewModel @Inject constructor(
 
     fun openHistoryDay(date: LocalDate) {
         viewModelScope.launch {
+            val defaultTargetRir = preferences.defaultTargetRir.first()
+            val exerciseRirOverrides = preferences.exerciseRirOverrides.first()
             _state.update { it.copy(historyDayLoading = true) }
             coroutineScope {
                 val detailDeferred = async { loadHistoryDay(date) }
@@ -711,6 +732,8 @@ class ProgressViewModel @Inject constructor(
                         historyDayCanRepeat = date == clock.today(),
                         historySessionOptions = sessionOptions,
                         historySessionPickerVisible = false,
+                        defaultTargetRir = defaultTargetRir,
+                        exerciseRirOverrides = exerciseRirOverrides,
                     )
                 }
             }

@@ -70,6 +70,10 @@ class WorkoutFlowTest {
             preferences,
             context,
         )
+        runBlocking {
+            preferences.setDefaultTargetRir(2)
+            preferences.exerciseRirOverrides.first().keys.forEach { preferences.removeExerciseRirOverride(it) }
+        }
     }
 
     @After
@@ -823,4 +827,128 @@ class WorkoutFlowTest {
         assertTrue(database.workoutDao().getVolumeSetRows().isEmpty())
         workouts.finishSession(runId, today, clock.now())
     }
+
+    @Test
+    fun unspecifiedRirUsesDefaultSettingInPlanAndStartedSession() = runBlocking {
+        seedExercise()
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "ex2",
+                    nameOriginal = "barbell row",
+                    category = "back",
+                    bodyPart = "back",
+                    equipment = "barbell",
+                    target = "lats",
+                ),
+                ExerciseEntity(
+                    id = "ex3",
+                    nameOriginal = "barbell curl",
+                    category = "arms",
+                    bodyPart = "arms",
+                    equipment = "barbell",
+                    target = "biceps",
+                ),
+            ),
+        )
+        preferences.setDefaultTargetRir(4)
+
+        val planId = plans.createPlan("RIR", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "ex1")
+        val planExercise = plans.getPlanExercises(sessionId).single()
+        assertNull(planExercise.targetRir)
+        assertTrue(plans.getPlanSets(planExerciseId).all { it.targetRir == null })
+
+        // Un RIR explícito en la serie sigue teniendo prioridad sobre el predeterminado.
+        val explicitExerciseId = plans.addExerciseToSession(sessionId, "ex2")
+        plans.updateSet(plans.getPlanSets(explicitExerciseId).first().copy(targetRir = 1))
+
+        plans.setScheduleDay(planId, clock.today().dayOfWeek.value, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val detail = workouts.getSessionDetail(runId)!!
+        val defaultExercise = detail.exercises.first { it.exercise.exerciseId == "ex1" }
+        assertTrue(defaultExercise.sets.all { it.set.targetRir == 4 })
+        val explicitExercise = detail.exercises.first { it.exercise.exerciseId == "ex2" }
+        assertEquals(1, explicitExercise.sets.first().set.targetRir)
+        assertTrue(explicitExercise.sets.drop(1).all { it.set.targetRir == 4 })
+
+        workouts.addExtraSet(defaultExercise.exercise.id)
+        val withExtra = workouts.getSessionDetail(runId)!!
+            .exercises.first { it.exercise.exerciseId == "ex1" }
+        assertTrue(withExtra.sets.all { it.set.targetRir == 4 })
+
+        val addedExerciseId = workouts.addExerciseToSession(runId, "ex3")!!
+        val addedExercise = workouts.getSessionDetail(runId)!!
+            .exercises.first { it.exercise.id == addedExerciseId }
+        assertTrue(addedExercise.sets.all { it.set.targetRir == 4 })
+
+        // Las series sueltas creadas en el historial también parten del RIR predeterminado.
+        val looseDate = LocalDate.of(2026, 12, 10)
+        val looseExerciseId = workouts.addLooseExercise(looseDate, "ex1", "Series sueltas")
+        assertNotNull(looseExerciseId)
+        val looseSession = workouts.getCompletedSessionsForDate(looseDate).single()
+        val looseSet = workouts.getSessionDetail(looseSession.id)!!.exercises.single().sets.single()
+        assertEquals(4, looseSet.set.targetRir)
+        assertEquals(4, looseSet.log?.rir)
+
+        // El valor se limita al rango RIR 0–10.
+        preferences.setDefaultTargetRir(99)
+        assertEquals(10, preferences.defaultTargetRir.first())
+    }
+
+
+    @Test
+    fun exerciseSpecificRirFromDetailSheetAppliesWhenPlanDoesNotSpecifyIt() = runBlocking {
+        seedExercise()
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "ex2",
+                    nameOriginal = "barbell row",
+                    category = "back",
+                    bodyPart = "back",
+                    equipment = "barbell",
+                    target = "lats",
+                ),
+            ),
+        )
+        preferences.setDefaultTargetRir(4)
+        preferences.setExerciseRirOverride("ex1", 1)
+        preferences.setExerciseRirOverride("ex2", 3)
+        assertEquals(1, preferences.effectiveTargetRir("ex1"))
+        assertEquals(3, preferences.effectiveTargetRir("ex2"))
+
+        val planId = plans.createPlan("RIR ficha", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val ex1PlanId = plans.addExerciseToSession(sessionId, "ex1")
+        val ex2PlanId = plans.addExerciseToSession(sessionId, "ex2")
+        // El RIR explícito del plan (ejercicio y serie) tiene prioridad sobre la ficha.
+        val ex2PlanExercise = plans.getPlanExercises(sessionId).first { it.id == ex2PlanId }
+        plans.updatePlanExercise(ex2PlanExercise.copy(targetRir = 5))
+        val ex2FirstSet = plans.getPlanSets(ex2PlanId).first()
+        plans.updateSet(ex2FirstSet.copy(targetRir = 6))
+        assertNull(plans.getPlanExercises(sessionId).first { it.id == ex1PlanId }.targetRir)
+
+        plans.setScheduleDay(planId, clock.today().dayOfWeek.value, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val detail = workouts.getSessionDetail(runId)!!
+        val ex1 = detail.exercises.first { it.exercise.exerciseId == "ex1" }
+        assertTrue(ex1.sets.all { it.set.targetRir == 1 })
+        val ex2 = detail.exercises.first { it.exercise.exerciseId == "ex2" }
+        assertEquals(6, ex2.sets.first().set.targetRir)
+        assertTrue(ex2.sets.drop(1).all { it.set.targetRir == 5 })
+
+        // Un RIR de ficha igual al predeterminado no crea sobrescritura.
+        preferences.setExerciseRirOverride("ex1", 4)
+        assertNull(preferences.exerciseRirOverrides.first()["ex1"])
+        assertEquals(4, preferences.effectiveTargetRir("ex1"))
+    }
+
 }

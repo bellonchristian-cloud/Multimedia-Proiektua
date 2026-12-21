@@ -103,6 +103,9 @@
     <string name="settings_sound_subtitle">Sonido propio al pulsar, seleccionar, iniciar o completar, y al terminar un descanso</string>
     <string name="settings_haptics">Vibración al pulsar</string>
     <string name="settings_haptics_subtitle">Respuesta háptica en botones y controles, y al terminar un descanso</string>
+    <string name="settings_training">Entrenamiento</string>
+    <string name="settings_training_default_rir">RIR predeterminado</string>
+    <string name="settings_training_default_rir_subtitle">Se usa en los ejercicios y series que no tienen un RIR especificado.</string>
     <string name="settings_timers">Temporizadores</string>
     <string name="settings_timers_default_rest">Descanso predeterminado</string>
     <string name="settings_timers_default_rest_subtitle">Duración que se aplica a los ejercicios nuevos; después puedes ajustarla por ejercicio.</string>
@@ -330,6 +333,11 @@
     <string name="session_rest_specific_subtitle">Elige un descanso propio para este ejercicio o usa el predeterminado.</string>
     <string name="session_rest_default_option">Predeterminado (%1$d s)</string>
     <string name="session_rest_no_timer">Sin temporizador</string>
+    <string name="exercise_rir_specific_title">RIR específico del ejercicio</string>
+    <string name="exercise_rir_specific_subtitle">Elige un RIR propio para este ejercicio o usa el predeterminado.</string>
+    <string name="exercise_rir_default_option">Predeterminado (RIR %1$d)</string>
+    <string name="exercise_rir_summary">RIR %1$d</string>
+    <string name="exercise_rir_override_active">Usando un RIR propio para este ejercicio</string>
     <string name="session_exercise_reorder">Mantener pulsado y arrastrar para mover el ejercicio</string>
     <string name="session_exercises_reorder_hint">Mantén pulsado un ejercicio o arrastra el asa para cambiar su orden.</string>
     <string name="session_exercise_settings">Ajustes del ejercicio</string>
@@ -354,6 +362,8 @@
     <string name="set_target_added_weight">Lastre objetivo (kg)</string>
     <string name="set_added_weight_short">lastre %1$s kg</string>
     <string name="set_target_rir">RIR objetivo</string>
+    <string name="session_rir_default_hint">Vacío = RIR predeterminado (%1$d)</string>
+    <string name="set_rir_default_hint">Vacío = RIR del ejercicio o predeterminado (%1$d)</string>
     <string name="set_rest_seconds">Descanso (segundos)</string>
 
     <string name="cardio_dialog_title">Registrar cardio</string>

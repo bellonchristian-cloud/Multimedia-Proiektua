@@ -103,6 +103,9 @@
     <string name="settings_sound_subtitle">Barne-soinua sakatzean, hautatzean, hastean edo osatzean, eta atsedena amaitzean</string>
     <string name="settings_haptics">Sakatzean dardara</string>
     <string name="settings_haptics_subtitle">Erantzun haptikoa botoietan eta kontrolak sakatzean, eta atsedena amaitzean</string>
+    <string name="settings_training">Entrenamendua</string>
+    <string name="settings_training_default_rir">RIR lehenetsia</string>
+    <string name="settings_training_default_rir_subtitle">RIR zehaztuta ez duten ariketetan eta serieetan erabiltzen da.</string>
     <string name="settings_timers">Tenporizadoreak</string>
     <string name="settings_timers_default_rest">Atseden lehenetsia</string>
     <string name="settings_timers_default_rest_subtitle">Ariketa berriei aplikatzen zaien iraupena; gero ariketa bakoitzeko egokitu dezakezu.</string>
@@ -330,6 +333,11 @@
     <string name="session_rest_specific_subtitle">Aukeratu atseden propioa ariketa honentzat edo erabili lehenetsia.</string>
     <string name="session_rest_default_option">Lehenetsia (%1$d s)</string>
     <string name="session_rest_no_timer">Tenporizadorerik gabe</string>
+    <string name="exercise_rir_specific_title">Ariketaren RIR espezifikoa</string>
+    <string name="exercise_rir_specific_subtitle">Aukeratu RIR propioa ariketa honentzat edo erabili lehenetsia.</string>
+    <string name="exercise_rir_default_option">Lehenetsia (RIR %1$d)</string>
+    <string name="exercise_rir_summary">RIR %1$d</string>
+    <string name="exercise_rir_override_active">Ariketa honetarako RIR propioa erabiltzen</string>
     <string name="session_exercise_reorder">Mantendu sakatuta eta arrastatu ariketa lekuz aldatzeko</string>
     <string name="session_exercises_reorder_hint">Mantendu sakatuta ariketa bat edo arrastatu heldulekua ordena aldatzeko.</string>
     <string name="session_exercise_settings">Ariketaren ezarpenak</string>
@@ -354,6 +362,8 @@
     <string name="set_target_added_weight">Helburuko pisua gehigarria (kg)</string>
     <string name="set_added_weight_short">gehigarria %1$s kg</string>
     <string name="set_target_rir">Helburuko RIR</string>
+    <string name="session_rir_default_hint">Hutsik = RIR lehenetsia (%1$d)</string>
+    <string name="set_rir_default_hint">Hutsik = ariketaren RIRa edo lehenetsia (%1$d)</string>
     <string name="set_rest_seconds">Atsedena (segundoak)</string>
 
     <string name="cardio_dialog_title">Kardioa erregistratu</string>

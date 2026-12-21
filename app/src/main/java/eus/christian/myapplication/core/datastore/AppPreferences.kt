@@ -35,8 +35,10 @@ class AppPreferences @Inject constructor(
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val DEFAULT_REST_SEC = intPreferencesKey("default_rest_sec")
+        val DEFAULT_TARGET_RIR = intPreferencesKey("default_target_rir")
         val REST_AUTO_START = booleanPreferencesKey("rest_auto_start")
         val EXERCISE_REST_OVERRIDES = stringPreferencesKey("exercise_rest_overrides")
+        val EXERCISE_RIR_OVERRIDES = stringPreferencesKey("exercise_rir_overrides")
         val STEP_TRACKER_DAY = stringPreferencesKey("step_tracker_day")
         val STEP_TRACKER_LAST_RAW = longPreferencesKey("step_tracker_last_raw")
         val STEP_TRACKER_STEPS = intPreferencesKey("step_tracker_steps")
@@ -118,12 +120,20 @@ class AppPreferences @Inject constructor(
         (prefs[Keys.DEFAULT_REST_SEC] ?: 120).coerceIn(0, 1800)
     }
 
+    val defaultTargetRir: Flow<Int> = context.dataStore.data.map { prefs ->
+        (prefs[Keys.DEFAULT_TARGET_RIR] ?: 2).coerceIn(0, 10)
+    }
+
     val restAutoStart: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.REST_AUTO_START] ?: true
     }
 
     val exerciseRestOverrides: Flow<Map<String, Int>> = context.dataStore.data.map { prefs ->
         parseExerciseRestOverrides(prefs[Keys.EXERCISE_REST_OVERRIDES])
+    }
+
+    val exerciseRirOverrides: Flow<Map<String, Int>> = context.dataStore.data.map { prefs ->
+        parseExerciseRirOverrides(prefs[Keys.EXERCISE_RIR_OVERRIDES])
     }
 
     val autoPublicStats: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -215,6 +225,16 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun setDefaultTargetRir(rir: Int) {
+        context.dataStore.edit { prefs ->
+            val normalized = rir.coerceIn(0, 10)
+            prefs[Keys.DEFAULT_TARGET_RIR] = normalized
+            val pruned = parseExerciseRirOverrides(prefs[Keys.EXERCISE_RIR_OVERRIDES])
+                .filterValues { it != normalized }
+            writeExerciseRirOverrides(prefs, pruned)
+        }
+    }
+
     suspend fun setRestAutoStart(enabled: Boolean) {
         context.dataStore.edit { it[Keys.REST_AUTO_START] = enabled }
     }
@@ -239,6 +259,34 @@ class AppPreferences @Inject constructor(
             overrides.remove(exerciseId)
             writeExerciseRestOverrides(prefs, overrides)
         }
+    }
+
+    suspend fun setExerciseRirOverride(exerciseId: String, rir: Int) {
+        context.dataStore.edit { prefs ->
+            val normalized = rir.coerceIn(0, 10)
+            val base = (prefs[Keys.DEFAULT_TARGET_RIR] ?: 2).coerceIn(0, 10)
+            val overrides = parseExerciseRirOverrides(prefs[Keys.EXERCISE_RIR_OVERRIDES]).toMutableMap()
+            if (normalized == base) {
+                overrides.remove(exerciseId)
+            } else {
+                overrides[exerciseId] = normalized
+            }
+            writeExerciseRirOverrides(prefs, overrides)
+        }
+    }
+
+    suspend fun removeExerciseRirOverride(exerciseId: String) {
+        context.dataStore.edit { prefs ->
+            val overrides = parseExerciseRirOverrides(prefs[Keys.EXERCISE_RIR_OVERRIDES]).toMutableMap()
+            overrides.remove(exerciseId)
+            writeExerciseRirOverrides(prefs, overrides)
+        }
+    }
+
+    suspend fun effectiveTargetRir(exerciseId: String): Int {
+        val prefs = context.dataStore.data.first()
+        val base = (prefs[Keys.DEFAULT_TARGET_RIR] ?: 2).coerceIn(0, 10)
+        return parseExerciseRirOverrides(prefs[Keys.EXERCISE_RIR_OVERRIDES])[exerciseId] ?: base
     }
 
     suspend fun effectiveRestSec(exerciseId: String): Int {
@@ -266,6 +314,28 @@ class AppPreferences @Inject constructor(
             prefs[Keys.EXERCISE_REST_OVERRIDES] = overrides.entries
                 .sortedBy { it.key }
                 .joinToString(",") { (id, seconds) -> "$id=$seconds" }
+        }
+    }
+
+    private fun parseExerciseRirOverrides(raw: String?): Map<String, Int> =
+        raw.orEmpty().split(',').mapNotNull { entry ->
+            val separator = entry.lastIndexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            val id = entry.substring(0, separator)
+            val rir = entry.substring(separator + 1).toIntOrNull() ?: return@mapNotNull null
+            id to rir.coerceIn(0, 10)
+        }.toMap()
+
+    private fun writeExerciseRirOverrides(
+        prefs: androidx.datastore.preferences.core.MutablePreferences,
+        overrides: Map<String, Int>,
+    ) {
+        if (overrides.isEmpty()) {
+            prefs.remove(Keys.EXERCISE_RIR_OVERRIDES)
+        } else {
+            prefs[Keys.EXERCISE_RIR_OVERRIDES] = overrides.entries
+                .sortedBy { it.key }
+                .joinToString(",") { (id, rir) -> "$id=$rir" }
         }
     }
 

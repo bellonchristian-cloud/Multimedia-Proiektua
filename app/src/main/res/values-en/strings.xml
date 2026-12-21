@@ -103,6 +103,9 @@
     <string name="settings_sound_subtitle">Built-in sound on tap, selection, start or completion, and when rest ends</string>
     <string name="settings_haptics">Haptic feedback on tap</string>
     <string name="settings_haptics_subtitle">Haptic feedback on buttons and controls, and when rest ends</string>
+    <string name="settings_training">Training</string>
+    <string name="settings_training_default_rir">Default RIR</string>
+    <string name="settings_training_default_rir_subtitle">Used for exercises and sets without a specified RIR.</string>
     <string name="settings_timers">Timers</string>
     <string name="settings_timers_default_rest">Default rest</string>
     <string name="settings_timers_default_rest_subtitle">Duration applied to new exercises; you can then adjust it per exercise.</string>
@@ -330,6 +333,11 @@
     <string name="session_rest_specific_subtitle">Choose a rest duration for this exercise or use the default.</string>
     <string name="session_rest_default_option">Default (%1$d s)</string>
     <string name="session_rest_no_timer">No timer</string>
+    <string name="exercise_rir_specific_title">Exercise-specific RIR</string>
+    <string name="exercise_rir_specific_subtitle">Choose a custom RIR for this exercise or use the default.</string>
+    <string name="exercise_rir_default_option">Default (RIR %1$d)</string>
+    <string name="exercise_rir_summary">RIR %1$d</string>
+    <string name="exercise_rir_override_active">Using a custom RIR for this exercise</string>
     <string name="session_exercise_reorder">Long-press and drag to move the exercise</string>
     <string name="session_exercises_reorder_hint">Long-press an exercise or drag its handle to change its order.</string>
     <string name="session_exercise_settings">Exercise settings</string>
@@ -354,6 +362,8 @@
     <string name="set_target_added_weight">Target added weight (kg)</string>
     <string name="set_added_weight_short">added %1$s kg</string>
     <string name="set_target_rir">Target RIR</string>
+    <string name="session_rir_default_hint">Empty = default RIR (%1$d)</string>
+    <string name="set_rir_default_hint">Empty = exercise RIR or default (%1$d)</string>
     <string name="set_rest_seconds">Rest (seconds)</string>
 
     <string name="cardio_dialog_title">Log cardio</string>

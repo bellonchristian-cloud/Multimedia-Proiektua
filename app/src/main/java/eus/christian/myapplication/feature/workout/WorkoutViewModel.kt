@@ -63,6 +63,7 @@ data class WorkoutUiState(
     val comparison: SessionVolumeComparison? = null,
     val bodyWeightKg: Double? = null,
     val defaultRestSec: Int = 120,
+    val defaultTargetRir: Int = 2,
     val error: String? = null,
 )
 
@@ -94,6 +95,11 @@ class WorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             preferences.defaultRestSec.collect { value ->
                 _state.update { it.copy(defaultRestSec = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.defaultTargetRir.collect { value ->
+                _state.update { it.copy(defaultTargetRir = value) }
             }
         }
     }
@@ -150,7 +156,16 @@ class WorkoutViewModel @Inject constructor(
 
     fun loadOrStart() {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            val defaultRestSec = preferences.defaultRestSec.first()
+            val defaultTargetRir = preferences.defaultTargetRir.first()
+            _state.update {
+                it.copy(
+                    loading = true,
+                    error = null,
+                    defaultRestSec = defaultRestSec,
+                    defaultTargetRir = defaultTargetRir,
+                )
+            }
             runCatching {
                 val today = clock.today()
                 var active = coroutineScope {
@@ -175,6 +190,8 @@ class WorkoutViewModel @Inject constructor(
                             loading = false,
                             detail = null,
                             bodyWeightKg = it.bodyWeightKg,
+                            defaultRestSec = defaultRestSec,
+                            defaultTargetRir = defaultTargetRir,
                         )
                     }
                     return@runCatching
@@ -188,6 +205,8 @@ class WorkoutViewModel @Inject constructor(
                         detail = detail,
                         selectedExerciseId = firstExerciseId,
                         bodyWeightKg = it.bodyWeightKg,
+                        defaultRestSec = defaultRestSec,
+                        defaultTargetRir = defaultTargetRir,
                     )
                 }
                 ensureExerciseMetadata(detail)
@@ -204,6 +223,8 @@ class WorkoutViewModel @Inject constructor(
                         loading = false,
                         error = error.message ?: "Error",
                         bodyWeightKg = it.bodyWeightKg,
+                        defaultRestSec = defaultRestSec,
+                        defaultTargetRir = defaultTargetRir,
                     )
                 }
             }

@@ -562,7 +562,7 @@ class GymManeImporter @Inject constructor(
                         exerciseId = mappedEx.catalogId,
                         orderIndex = exIndex,
                         restSec = 120,
-                        targetRir = 2,
+                        targetRir = null,
                         progressionEnabled = true,
                         progressionMode = ProgressionMode.AUTO,
                         weightIncrementKg = null,
@@ -577,7 +577,7 @@ class GymManeImporter @Inject constructor(
                     repMin = 8,
                     repMax = 12,
                     targetWeightKg = null,
-                    targetRir = 2,
+                    targetRir = null,
                     isWarmup = false,
                     isPerSide = false,
                 )

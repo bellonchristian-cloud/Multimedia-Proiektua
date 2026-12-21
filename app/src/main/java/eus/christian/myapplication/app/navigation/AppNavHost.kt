@@ -215,6 +215,7 @@ fun AppNavHost(
                 val soundEnabled by mainViewModel.soundEnabled.collectAsStateWithLifecycle()
                 val hapticsEnabled by mainViewModel.hapticsEnabled.collectAsStateWithLifecycle()
                 val defaultRestSec by mainViewModel.defaultRestSec.collectAsStateWithLifecycle()
+                val defaultTargetRir by mainViewModel.defaultTargetRir.collectAsStateWithLifecycle()
                 val restAutoStart by mainViewModel.restAutoStart.collectAsStateWithLifecycle()
                 val checkinReminderEnabled by mainViewModel.checkinReminderEnabled.collectAsStateWithLifecycle()
                 val workoutNotificationsEnabled by mainViewModel.workoutNotificationsEnabled.collectAsStateWithLifecycle()
@@ -227,6 +228,7 @@ fun AppNavHost(
                     soundEnabled = soundEnabled,
                     hapticsEnabled = hapticsEnabled,
                     defaultRestSec = defaultRestSec,
+                    defaultTargetRir = defaultTargetRir,
                     restAutoStart = restAutoStart,
                     checkinReminderEnabled = checkinReminderEnabled,
                     workoutNotificationsEnabled = workoutNotificationsEnabled,
@@ -238,6 +240,7 @@ fun AppNavHost(
                     onSoundEnabledChange = mainViewModel::setSoundEnabled,
                     onHapticsEnabledChange = mainViewModel::setHapticsEnabled,
                     onDefaultRestSecChange = mainViewModel::setDefaultRestSec,
+                    onDefaultTargetRirChange = mainViewModel::setDefaultTargetRir,
                     onRestAutoStartChange = mainViewModel::setRestAutoStart,
                     onCheckinReminderEnabledChange = mainViewModel::setCheckinReminderEnabled,
                     onWorkoutNotificationsEnabledChange = mainViewModel::setWorkoutNotificationsEnabled,

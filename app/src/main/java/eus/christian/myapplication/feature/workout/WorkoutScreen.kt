@@ -110,12 +110,12 @@ private data class WorkoutSetDraft(
     val repsRight: Int? = null,
 )
 
-private fun defaultWorkoutDraft(setData: SessionSetData): WorkoutSetDraft {
+private fun defaultWorkoutDraft(setData: SessionSetData, defaultTargetRir: Int): WorkoutSetDraft {
     val reps = setData.log?.reps ?: setData.set.repMax
     return WorkoutSetDraft(
         weightKg = setData.log?.weightKg ?: setData.set.targetWeightKg,
         reps = reps,
-        rir = setData.log?.rir ?: setData.set.targetRir,
+        rir = setData.log?.rir ?: setData.set.targetRir ?: defaultTargetRir,
         notes = setData.log?.notes,
         repsRight = if (setData.set.isPerSide) setData.log?.repsRight ?: reps else null,
     )
@@ -225,14 +225,14 @@ fun WorkoutScreen(
             detail.exercises.flatMap { it.sets }
                 .mapNotNull { it.log?.rir ?: it.set.targetRir }
                 .firstOrNull()
-                ?.coerceIn(0, 10) ?: 2,
+                ?.coerceIn(0, 10) ?: state.defaultTargetRir,
         )
     }
     val applyGenericRir: (Int) -> Unit = { next ->
         val value = next.coerceIn(0, 10)
         genericRir = value
         detail.exercises.flatMap { it.sets }.forEach { setData ->
-            val current = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
+            val current = drafts[setData.set.id] ?: defaultWorkoutDraft(setData, state.defaultTargetRir)
             drafts[setData.set.id] = current.copy(rir = value)
         }
         viewModel.applyRirToAllLogs(value)
@@ -240,7 +240,7 @@ fun WorkoutScreen(
     LaunchedEffect(detail) {
         detail.exercises.flatMap { it.sets }.forEach { setData ->
             if (setData.set.id !in drafts) {
-                drafts[setData.set.id] = defaultWorkoutDraft(setData)
+                drafts[setData.set.id] = defaultWorkoutDraft(setData, state.defaultTargetRir)
             }
         }
     }
@@ -565,11 +565,12 @@ fun WorkoutScreen(
                                 drafts = drafts,
                                 isActive = setData.set.id == activeSet?.set?.id,
                                 isBodyWeight = selectedIsBodyWeight,
+                                defaultTargetRir = state.defaultTargetRir,
                                 onDraftChange = { drafts[setData.set.id] = it },
                                 onOpenOptions = { showSetOptionsId = setData.set.id },
                                 onOpenRir = { showRirEditId = setData.set.id },
                                 onComplete = {
-                                    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
+                                    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData, state.defaultTargetRir)
                                     if (setData.log?.completed == true) {
                                         feedback(UiSound.CLICK)
                                         viewModel.uncompleteSet(
@@ -686,7 +687,7 @@ fun WorkoutScreen(
                             val setToComplete = activeSet
                             if (setToComplete != null) {
                                 feedback(UiSound.COMPLETE)
-                                val draft = drafts[setToComplete.set.id] ?: defaultWorkoutDraft(setToComplete)
+                                val draft = drafts[setToComplete.set.id] ?: defaultWorkoutDraft(setToComplete, state.defaultTargetRir)
                                 viewModel.completeSet(
                                     setId = setToComplete.set.id,
                                     weightKg = draft.weightKg,
@@ -794,9 +795,10 @@ fun WorkoutScreen(
             SetOptionsSheet(
                 setData = setData,
                 defaultRestSec = exerciseData.exercise.restSec,
+                defaultTargetRir = state.defaultTargetRir,
                 draft = draft,
                 onSave = { type, rest, rir, notes, completed ->
-                    val baseDraft = draft ?: defaultWorkoutDraft(setData)
+                    val baseDraft = draft ?: defaultWorkoutDraft(setData, state.defaultTargetRir)
                     drafts[setData.set.id] = baseDraft.copy(rir = rir, notes = notes)
                     viewModel.updateSetOptions(
                         setId = setData.set.id,
@@ -823,12 +825,12 @@ fun WorkoutScreen(
         detail.exercises.flatMap { it.sets }.firstOrNull { it.set.id == id }
     }
     if (rirSetData != null) {
-        val current = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData)
+        val current = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData, state.defaultTargetRir)
         RirEditDialog(
-            initial = current.rir ?: rirSetData.set.targetRir ?: 2,
+            initial = current.rir ?: rirSetData.set.targetRir ?: state.defaultTargetRir,
             onDismiss = { showRirEditId = null },
             onConfirm = { value ->
-                val base = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData)
+                val base = drafts[rirSetData.set.id] ?: defaultWorkoutDraft(rirSetData, state.defaultTargetRir)
                 drafts[rirSetData.set.id] = base.copy(rir = value)
                 if (rirSetData.log != null) viewModel.updateSetRir(rirSetData.set.id, value)
                 showRirEditId = null
@@ -949,13 +951,14 @@ private fun WorkoutSetRow(
     drafts: Map<String, WorkoutSetDraft>,
     isActive: Boolean,
     isBodyWeight: Boolean,
+    defaultTargetRir: Int,
     onDraftChange: (WorkoutSetDraft) -> Unit,
     onOpenOptions: () -> Unit,
     onOpenRir: () -> Unit,
     onComplete: () -> Unit,
 ) {
     val colors = LocalExtendedColors.current
-    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData)
+    val draft = drafts[setData.set.id] ?: defaultWorkoutDraft(setData, defaultTargetRir)
     val set = setData.set
     val completed = setData.log?.completed == true
     val rowBg = when {
@@ -1519,6 +1522,7 @@ private fun SessionListSheet(
 private fun SetOptionsSheet(
     setData: SessionSetData,
     defaultRestSec: Int,
+    defaultTargetRir: Int,
     draft: WorkoutSetDraft?,
     onSave: (SetType, Int?, Int?, String?, Boolean) -> Unit,
     onDelete: () -> Unit,
@@ -1529,7 +1533,9 @@ private fun SetOptionsSheet(
     val log = setData.log
     var selectedType by remember(set.id) { mutableStateOf(set.setType) }
     var restSec by remember(set.id) { mutableStateOf((set.restSec ?: defaultRestSec).coerceAtLeast(0)) }
-    var rir by remember(set.id) { mutableStateOf((draft?.rir ?: log?.rir ?: set.targetRir ?: 2).coerceIn(0, 10)) }
+    var rir by remember(set.id) {
+        mutableStateOf((draft?.rir ?: log?.rir ?: set.targetRir ?: defaultTargetRir).coerceIn(0, 10))
+    }
     var note by remember(set.id) { mutableStateOf(draft?.notes ?: log?.notes.orEmpty()) }
 
     Column(

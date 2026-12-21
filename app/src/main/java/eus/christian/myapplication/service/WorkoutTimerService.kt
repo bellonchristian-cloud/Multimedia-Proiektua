@@ -152,7 +152,9 @@ class WorkoutTimerService : Service() {
         } else {
             null
         }
-        val rir = setData.log?.rir ?: setData.set.targetRir
+        val rir = setData.log?.rir
+            ?: setData.set.targetRir
+            ?: preferences.effectiveTargetRir(exerciseData.exercise.exerciseId)
         workoutRepository.logSet(
             setId = setId,
             weightKg = weight,

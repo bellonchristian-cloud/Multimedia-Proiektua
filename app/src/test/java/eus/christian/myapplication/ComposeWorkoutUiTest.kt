@@ -28,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,6 +63,7 @@ class ComposeWorkoutUiTest {
             .allowMainThreadQueries()
             .build()
         preferences = defaultTestPreferences(context)
+        preferences.setDefaultTargetRir(2)
         preferences.setWorkoutNotificationsEnabled(false)
         preferences.setSoundEnabled(false)
         preferences.setHapticsEnabled(false)
@@ -198,4 +200,54 @@ class ComposeWorkoutUiTest {
         composeRule.onNodeWithText("Sesión ligera").performScrollTo().performClick()
         composeRule.waitUntilIdle { viewModel.state.value.detail?.session?.isLight == true }
     }
+
+    @Test
+    fun defaultTargetRirAppliesToUnspecifiedWorkoutSet() = runBlocking<Unit> {
+        preferences.setDefaultTargetRir(4)
+        seedBenchExercise(database)
+        val planId = plans.createPlan("Push RIR", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        val planExerciseId = plans.addExerciseToSession(sessionId, "ex1")
+        val planExercise = plans.getPlanExercises(sessionId).single().copy(restSec = 0)
+        plans.updatePlanExercise(planExercise)
+        assertNull(plans.getPlanSets(planExerciseId).first().targetRir)
+        plans.setScheduleDay(planId, today.dayOfWeek.value, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+
+        val publicStats = PublicStatsSyncManager(
+            context = context,
+            database = database,
+            workoutDao = database.workoutDao(),
+            progressDao = database.progressDao(),
+            preferences = preferences,
+            socialRepository = NoopSocialRepository(),
+            clock = clock,
+        )
+        val viewModel = WorkoutViewModel(
+            workoutRepository = workouts,
+            preferences = preferences,
+            clock = clock,
+            profileDao = database.profileDao(),
+            publicStatsSyncManager = publicStats,
+            taxonomy = Taxonomy(context),
+            context = context,
+        )
+
+        composeRule.setContent {
+            AppTheme {
+                WorkoutScreen(onBack = {}, onDone = {}, viewModel = viewModel)
+            }
+        }
+        composeRule.waitUntilIdle { viewModel.state.value.detail != null }
+        composeRule.waitForIdle()
+
+        val setData = viewModel.state.value.detail!!.exercises.single().sets.first()
+        assertEquals(4, setData.set.targetRir)
+        composeRule.onAllNodesWithContentDescription("Completar serie")[0].performScrollTo().performClick()
+        composeRule.waitUntilIdle {
+            viewModel.state.value.detail!!.exercises.single().sets.first().log?.completed == true
+        }
+        assertEquals(4, database.workoutDao().getSetLog(setData.set.id)?.rir)
+    }
+
 }
