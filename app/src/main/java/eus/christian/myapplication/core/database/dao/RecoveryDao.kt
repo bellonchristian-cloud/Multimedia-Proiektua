@@ -105,6 +105,15 @@ interface RecoveryDao {
     @Query("DELETE FROM recovery_calibrations WHERE muscleId = :muscleId")
     suspend fun deleteCalibration(muscleId: String)
 
+    @Query("DELETE FROM daily_checkins WHERE muscleId IN ('knees', 'ankles')")
+    suspend fun deleteRetiredCheckins()
+
+    @Query("DELETE FROM recovery_calibrations WHERE muscleId IN ('knees', 'ankles')")
+    suspend fun deleteRetiredCalibrations()
+
+    @Query("DELETE FROM calibration_events WHERE muscleId IN ('knees', 'ankles')")
+    suspend fun deleteRetiredCalibrationEvents()
+
     @Query("SELECT COUNT(DISTINCT localDate) FROM daily_checkins")
     suspend fun countCheckins(): Int
 }

@@ -19,16 +19,17 @@ import shutil
 import sys
 from pathlib import Path
 
-# `feet` y `hands` se dibujan en el mapa como piezas neutras, sin seguimiento ni
-# selección, igual que `head`/`hair` se excluyen del dibujo; por eso no están en `base`.
+# `feet`, `hands`, `knees` y `ankles` se dibujan en el mapa como piezas neutras,
+# sin seguimiento ni selección, igual que `head`/`hair` se excluyen del dibujo;
+# por eso no están en `base`/`subGroups`.
 BASE_MUSCLES = [
     "abs", "biceps", "calves", "chest", "deltoids", "forearm",
-    "gluteal", "hamstring", "knees", "lower-back",
+    "gluteal", "hamstring", "lower-back",
     "obliques", "quadriceps", "tibialis", "trapezius", "triceps",
     "upper-back", "rotator-cuff", "serratus", "rhomboids",
 ]
 SUB_GROUP_MUSCLES = [
-    "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
+    "adductors", "neck", "hip-flexors", "upper-chest",
     "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
     "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
     "central-quad", "lateral-deltoid",
@@ -67,11 +68,11 @@ FILES = {
 MUSCLE_NAMES_ES = {
     "abs": "Abdominales", "biceps": "Bíceps", "calves": "Gemelos", "chest": "Pectorales",
     "deltoids": "Deltoides", "forearm": "Antebrazos", "gluteal": "Glúteos",
-    "hamstring": "Isquiotibiales", "knees": "Rodillas",
+    "hamstring": "Isquiotibiales",
     "lower-back": "Espalda baja", "obliques": "Oblicuos", "quadriceps": "Cuádriceps",
     "tibialis": "Tibial anterior", "trapezius": "Trapecio", "triceps": "Tríceps",
     "upper-back": "Espalda alta", "rotator-cuff": "Manguito rotador", "serratus": "Serrato",
-    "rhomboids": "Romboides", "ankles": "Tobillos", "adductors": "Aductores", "neck": "Cuello",
+    "rhomboids": "Romboides", "adductors": "Aductores", "neck": "Cuello",
     "hip-flexors": "Flexores de cadera", "upper-chest": "Pecho superior",
     "lower-chest": "Pecho inferior", "inner-quad": "Cuádriceps interno",
     "outer-quad": "Cuádriceps externo", "central-quad": "Cuádriceps central",
@@ -104,11 +105,11 @@ MUSCLE_NAMES_ES = {
 MUSCLE_NAMES_EU = {
     "abs": "Sabelaldekoak", "biceps": "Bizepea", "calves": "Zangarra", "chest": "Bularra",
     "deltoids": "Deltoidea", "forearm": "Aurrebesoa", "gluteal": "Gluteoak",
-    "hamstring": "Isquiotibialak", "knees": "Belaunak",
+    "hamstring": "Isquiotibialak",
     "lower-back": "Bizkar-behea", "obliques": "Oblikuak", "quadriceps": "Koadrizepsak",
     "tibialis": "Tibial aurrekoa", "trapezius": "Trapezioa", "triceps": "Trizepsak",
     "upper-back": "Bizkar-gainekoa", "rotator-cuff": "Rotadore-mahuka", "serratus": "Serratua",
-    "rhomboids": "Erronboideak", "ankles": "Orpoak", "adductors": "Adduktoreak", "neck": "Lepoa",
+    "rhomboids": "Erronboideak", "adductors": "Adduktoreak", "neck": "Lepoa",
     "hip-flexors": "Aldaka-flexoreak", "upper-chest": "Bular-gainekoa",
     "lower-chest": "Bular-behekoa", "inner-quad": "Barne-koadrizepsa",
     "outer-quad": "Kanpo-koadrizepsa", "central-quad": "Erdiko koadrizepsa",
@@ -140,11 +141,11 @@ MUSCLE_NAMES_EU = {
 MUSCLE_NAMES_EN = {
     "abs": "Abs", "biceps": "Biceps", "calves": "Calves", "chest": "Chest",
     "deltoids": "Deltoids", "forearm": "Forearms", "gluteal": "Glutes",
-    "hamstring": "Hamstrings", "knees": "Knees", "lower-back": "Lower back",
+    "hamstring": "Hamstrings", "lower-back": "Lower back",
     "obliques": "Obliques", "quadriceps": "Quadriceps", "tibialis": "Tibialis",
     "trapezius": "Trapezius", "triceps": "Triceps", "upper-back": "Upper back",
     "rotator-cuff": "Rotator cuff", "serratus": "Serratus", "rhomboids": "Rhomboids",
-    "ankles": "Ankles", "adductors": "Adductors", "neck": "Neck",
+    "adductors": "Adductors", "neck": "Neck",
     "hip-flexors": "Hip flexors", "upper-chest": "Upper chest", "lower-chest": "Lower chest",
     "inner-quad": "Inner quad", "outer-quad": "Outer quad", "central-quad": "Central quad",
     "upper-abs": "Upper abs", "lower-abs": "Lower abs", "front-deltoid": "Front deltoids",

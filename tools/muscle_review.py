@@ -23,13 +23,14 @@ COEFF_STEP = 0.05
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 DEFAULT_REVIEW_PATH = Path(__file__).resolve().with_name("exercise_muscle_review.json")
 
-# Taxonomía de 61 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
-# `feet` queda fuera del seguimiento; las guías `biceps`, `triceps`… solo se usan
-# como respaldo de importación, ya que la revisión ya apunta a sus subpartes.
+# Taxonomía de 59 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
+# `feet`, `knees` y `ankles` quedan fuera del seguimiento; las guías `biceps`,
+# `triceps`… solo se usan como respaldo de importación, ya que la revisión ya
+# apunta a sus subpartes.
 ALLOWED_MUSCLE_IDS = {
-    "abs", "biceps", "calves", "chest", "deltoids", "forearm", "gluteal", "hamstring", "knees",
+    "abs", "biceps", "calves", "chest", "deltoids", "forearm", "gluteal", "hamstring",
     "lower-back", "obliques", "quadriceps", "tibialis", "trapezius", "triceps", "upper-back",
-    "rotator-cuff", "serratus", "rhomboids", "ankles", "adductors", "neck", "hip-flexors",
+    "rotator-cuff", "serratus", "rhomboids", "adductors", "neck", "hip-flexors",
     "upper-chest", "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
     "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius", "central-quad",
     "lateral-deltoid", "semitendinosus", "semimembranosus", "biceps-femoris-long-head",

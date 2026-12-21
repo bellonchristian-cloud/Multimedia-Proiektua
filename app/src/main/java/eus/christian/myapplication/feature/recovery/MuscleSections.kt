@@ -41,8 +41,6 @@ val muscleListSections = listOf(
     MuscleListSection("adductors"),
     MuscleListSection("calves"),
     MuscleListSection("tibialis"),
-    MuscleListSection("ankles"),
-    MuscleListSection("knees"),
     MuscleListSection("neck"),
 )
 

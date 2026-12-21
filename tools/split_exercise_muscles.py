@@ -44,7 +44,7 @@ COARSE_GROUPS = {
     "biceps", "triceps", "forearm", "hamstring", "gluteal",
     "upper-back", "lower-back", "rhomboids",
 }
-REMOVED_MUSCLES = {"feet"}
+REMOVED_MUSCLES = {"feet", "knees", "ankles"}
 
 
 def normalize(name: str) -> str:

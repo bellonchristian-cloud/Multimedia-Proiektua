@@ -47,7 +47,7 @@ Principios rectores:
 - Atribución visible a Gym visual y cumplimiento de licencias, con pantalla de "Licencias y créditos" mencionando la inclusión de todos los recursos (dataset, media, mapa muscular, fuentes, etc.).
 
 ### 3.4 Mapa muscular y recuperación
-- Mapa corporal interactivo (front/back, hombre/mujer) con 61 músculos/unidades y subgrupos anatómicos.
+- Mapa corporal interactivo (front/back, hombre/mujer) con 59 músculos/unidades y subgrupos anatómicos.
 - Colorear músculos según recuperación/fatiga (heatmap) y mostrar qué músculos trabaja cada ejercicio.
 - Recuperación que **escala según el tiempo desde la última serie** de cada músculo.
 - **Check-in diario adaptativo**: mostrar porcentaje estimado de recuperación por zona, preguntar si acierta y, si no, el motivo (sueño, calorías, otros esfuerzos físicos, estrés, enfermedad, etc.); aplicar modificador contextual temporal y ajustar la calibración si el patrón se repite, o corregir la calibración directamente si no hay motivo.
@@ -310,7 +310,7 @@ Notas de diseño:
 
 ### 7.2 MuscleMapJS (`abdofallah/MuscleMapJS`)
 - Es una librería TypeScript/Canvas web; **no se puede usar directamente en Android nativo**.
-- Plan recomendado: **portar los datos de trazados SVG y la taxonomía de 61 músculos/unidades a Kotlin/Compose Canvas** (o generar VectorDrawables), reutilizando la lógica de heatmap, estilos, selección y locales. **Todo queda empaquetado en la app** (sin red).
+- Plan recomendado: **portar los datos de trazados SVG y la taxonomía de 59 músculos/unidades a Kotlin/Compose Canvas** (o generar VectorDrawables), reutilizando la lógica de heatmap, estilos, selección y locales. **Todo queda empaquetado en la app** (sin red).
 - Licencia MIT; mantener créditos a MuscleMapJS y al MuscleMap Swift original en la pantalla de licencias/créditos.
 - Alternativa rápida de prototipo (no recomendada para producción): WebView con el JS empaquetado; peor rendimiento/integración.
 - Mapeo dataset → músculos MuscleMap en tabla curada (ver 5.3).
@@ -425,7 +425,7 @@ Notas de diseño:
 - **Recursos**: GIFs convertidos a WebP animado con ffmpeg cuando reduce ≥20 % y SSIM ≥0.985 (1.320 WebP + 4 GIF conservados; 56,2 MB frente a 122,8 MB); catálogo JSON 3,49 MB; APK release ~77 MB.
 - **Traducciones**: 1.324 nombres es/eu revisados (`ASSISTED_REVIEWED`; español con overrides curados y naturalización, euskera desde el español revisado con léxico protegido) e instrucciones eu generadas de forma asistida (`MACHINE_ASSISTED`, pendientes de revisión editorial). Se añade **inglés** completo (interfaz, taxonomía y catálogo de ejercicios; 1.324 nombres/instrucciones/pasos, con `0609` completado asistidamente) y la revisión anatómica individual de músculos para los 1.324 ejercicios (`tools/exercise_muscle_review.json`).
 - **Fase 1 completada**: planes fijos y cíclicos, editor de sesiones/ejercicios/series y cardio, calendario con ocurrencias/rollover/skip/reprogramación, ejecución de sesión con series peso/reps/RIR, temporizador de descanso persistido, biblioteca con filtros/detalle/GIF e historial básico. Añadida opción «Por lado (unilateral)» en series (Room v2).
-- **Fase 2 completada**: port de MuscleMapJS a Compose Canvas (4 modelos, 61 músculos/unidades, heatmap, selección por toque y lista accesible), `RecoveryEngine` con decaimiento/RIR/reps/por lado/cardio/contexto, `CheckinEngine` híbrido, check-in diario con motivos/dirección/nota, calibraciones auditadas, historial y recordatorio diario con WorkManager.
+- **Fase 2 completada**: port de MuscleMapJS a Compose Canvas (4 modelos, 59 músculos/unidades, heatmap, selección por toque y lista accesible), `RecoveryEngine` con decaimiento/RIR/reps/por lado/cardio/contexto, `CheckinEngine` híbrido, check-in diario con motivos/dirección/nota, calibraciones auditadas, historial y recordatorio diario con WorkManager.
 - **Fase 3 completada**: doble progresión y predicción con ajuste por recuperación, PR automáticos (peso máx./1RM estimado/reps) y calculadora Epley/Brzycki, niveles de fuerza por sexo/peso corporal, consistencia semanal/mensual con calendario y racha, pasos con `StepCounterService` en primer plano y `StepBucketTracker`, logros con evaluador y catálogo de 20 logros; pantalla de Progreso ampliada.
 - **Ajustes de UX**: modo oscuro automático del sistema con opción de forzar oscuro/claro/AMOLED, ajustes de temporizadores (descanso predeterminado, inicio automático y sobrescrituras específicas por ejercicio editables en sesión, en el detalle del ejercicio y en Ajustes) y de sonidos de pulsación/vibración (además de aviso sonoro/vibratorio al terminar un descanso), feedback táctil/sonoro propio en componentes (pulsación, selección, inicio y completado) y contorno fino del músculo seleccionado respetando los huecos del trazado.
 - **Onboarding inicial**: al primer arranque se muestran 4 pasos (bienvenida, modelo corporal Hombre/Mujer que se usa por defecto en el mapa muscular, nombre y peso opcionales, resumen/privacidad) y se guarda el perfil local; después la app recuerda que el onboarding está completado.

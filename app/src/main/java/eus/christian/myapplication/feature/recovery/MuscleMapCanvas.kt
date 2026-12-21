@@ -63,7 +63,7 @@ private val HIDDEN_ON_MAP_SLUGS = setOf(
 )
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
-private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet")
+private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet", "knees", "ankles")
 
 /** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
 private val DERIVED_SUBGROUP_SLUGS = setOf(

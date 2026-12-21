@@ -6,11 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.AppDatabase
 import eus.christian.myapplication.core.database.CatalogSeedResult
 import eus.christian.myapplication.core.database.CatalogSeeder
+import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
 import eus.christian.myapplication.core.database.entity.PlanEntity
+import eus.christian.myapplication.core.database.entity.RecoveryCalibrationEntity
 import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.domain.model.ScheduleType
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -107,6 +110,8 @@ class CatalogSeederTest {
         assertTrue("head" !in allMuscleIds)
         assertTrue("hands" !in allMuscleIds)
         assertTrue("feet" !in allMuscleIds)
+        assertTrue("knees" !in allMuscleIds)
+        assertTrue("ankles" !in allMuscleIds)
         assertTrue("neck" in allMuscleIds)
         assertTrue("biceps-long-head" in allMuscleIds)
         assertTrue("gluteus-minimus" in allMuscleIds)
@@ -114,8 +119,35 @@ class CatalogSeederTest {
         assertTrue("rhomboid-minor" in allMuscleIds)
         assertTrue("psoas-major" in allMuscleIds)
         assertTrue(database.exerciseDao().getMuscles("1428").none { it.muscleId == "hands" })
+        assertTrue(database.exerciseDao().getMuscles("1368").none { it.muscleId == "ankles" })
+        assertTrue(database.exerciseDao().getMuscles("0257").none { it.muscleId == "knees" })
     }
 
+
+    @Test
+    fun seedingDropsLegacyKneeAndAnkleTracking() = runBlocking {
+        val today = LocalDate.of(2026, 12, 18)
+        val now = Instant.parse("2026-12-18T12:00:00Z")
+        val recoveryDao = database.recoveryDao()
+        recoveryDao.upsertCheckin(
+            DailyCheckinEntity("legacy-knees", today, "knees", 100.0, null, true, null, null, now),
+        )
+        recoveryDao.upsertCheckin(
+            DailyCheckinEntity("legacy-ankles", today, "ankles", 100.0, null, true, null, null, now),
+        )
+        recoveryDao.upsertCalibrations(
+            listOf(
+                RecoveryCalibrationEntity("knees", 36.0, 1.0, now),
+                RecoveryCalibrationEntity("ankles", 36.0, 1.0, now),
+            ),
+        )
+
+        val result = CatalogSeeder(context, database, preferences).ensureSeeded()
+        assertTrue("Seed failed: $result", result is CatalogSeedResult.Ready)
+        assertTrue(recoveryDao.getCheckinsForDate(today).isEmpty())
+        assertTrue(recoveryDao.getCalibration("knees") == null)
+        assertTrue(recoveryDao.getCalibration("ankles") == null)
+    }
 
     @Test
     fun muscleMapAssetsExcludeHeadAndAreCroppedToBody() = runBlocking {

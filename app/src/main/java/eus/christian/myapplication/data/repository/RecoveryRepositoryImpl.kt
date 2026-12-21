@@ -89,7 +89,10 @@ class RecoveryRepositoryImpl @Inject constructor(
         }
         val profileDeferred = async { profileDao.getProfile() }
         val checkedDeferred = async {
-            recoveryDao.getCheckinsForDate(today).map { it.muscleId }.toSet()
+            recoveryDao.getCheckinsForDate(today)
+                .map { it.muscleId }
+                .filter { it in taxonomy.allMuscleIds }
+                .toSet()
         }
         val recentDeferred = async { recoveryDao.getRecentCheckins(15) }
         val failureDeferred = async {

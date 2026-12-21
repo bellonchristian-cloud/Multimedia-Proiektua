@@ -52,9 +52,9 @@ class Taxonomy @Inject constructor(
         get() = muscles.all.ifEmpty {
             listOf(
                 "abs", "biceps", "calves", "chest", "deltoids", "forearm", "gluteal",
-                "hamstring", "knees", "lower-back", "obliques", "quadriceps",
+                "hamstring", "lower-back", "obliques", "quadriceps",
                 "tibialis", "trapezius", "triceps", "upper-back", "rotator-cuff", "serratus",
-                "rhomboids", "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
+                "rhomboids", "adductors", "neck", "hip-flexors", "upper-chest",
                 "lower-chest", "inner-quad", "outer-quad", "central-quad", "upper-abs", "lower-abs",
                 "front-deltoid", "rear-deltoid", "lateral-deltoid", "upper-trapezius", "lower-trapezius",
                 "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
@@ -64,8 +64,6 @@ class Taxonomy @Inject constructor(
                 "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
             )
         }
-
-    fun isCosmeticMuscle(muscleId: String): Boolean = muscleId == "knees"
 
     private fun langOrEs(lang: String): String = when (lang) {
         "eu" -> "eu"

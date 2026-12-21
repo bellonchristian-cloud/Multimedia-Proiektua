@@ -130,7 +130,7 @@ class ComposeRecoveryUiTest {
         composeRule.waitForIdle()
 
         val checkins = database.recoveryDao().getCheckinsForDate(today)
-        assertEquals(61, checkins.size)
+        assertEquals(59, checkins.size)
         val chestIds = listOf("chest", "upper-chest", "lower-chest")
         assertTrue(chestIds.all { id -> checkins.first { it.muscleId == id }.isAccurate == false })
         assertFalse(checkins.first { it.muscleId == "biceps" }.isAccurate == false)
@@ -138,6 +138,8 @@ class ComposeRecoveryUiTest {
         assertTrue(checkins.any { it.muscleId == "latissimus-dorsi" })
         assertTrue(checkins.any { it.muscleId == "psoas-major" })
         assertTrue(checkins.none { it.muscleId == "feet" })
+        assertTrue(checkins.none { it.muscleId == "knees" })
+        assertTrue(checkins.none { it.muscleId == "ankles" })
         assertTrue(checkins.filter { it.muscleId !in chestIds }.all { it.isAccurate })
         assertTrue(chestIds.all { id -> checkins.first { it.muscleId == id }.reasonCode?.name == "STRESS" })
         assertEquals(true, viewModel.state.value.overview!!.checkedToday.containsAll(chestIds))

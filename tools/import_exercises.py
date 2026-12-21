@@ -74,8 +74,8 @@ MUSCLE_MAP: dict[str, list[str]] = {
     "shins": ["tibialis"],
     "sternocleidomastoid": ["neck"],
     "neck": ["neck"],
-    "ankles": ["ankles"],
-    "ankle stabilizers": ["ankles"],
+    "ankles": [],
+    "ankle stabilizers": [],
     "feet": ["feet"],
     "cardiovascular system": [],
 }

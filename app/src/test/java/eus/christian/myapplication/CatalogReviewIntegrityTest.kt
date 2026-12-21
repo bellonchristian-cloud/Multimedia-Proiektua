@@ -22,8 +22,8 @@ import org.robolectric.annotation.Config
 class CatalogReviewIntegrityTest {
     private val json = Json { ignoreUnknownKeys = true }
     private val allowedMuscles = setOf(
-        "abs", "calves", "chest", "deltoids", "knees", "obliques", "quadriceps", "tibialis",
-        "trapezius", "serratus", "ankles", "adductors", "neck", "hip-flexors", "upper-chest",
+        "abs", "calves", "chest", "deltoids", "obliques", "quadriceps", "tibialis",
+        "trapezius", "serratus", "adductors", "neck", "hip-flexors", "upper-chest",
         "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs", "front-deltoid",
         "rear-deltoid", "upper-trapezius", "lower-trapezius", "central-quad", "lateral-deltoid",
         "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
@@ -54,7 +54,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 24)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 25)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -71,6 +71,10 @@ class CatalogReviewIntegrityTest {
                 muscles.map { it.muscleId }.toSet().size,
             )
             muscles.forEach { muscle ->
+                assertTrue(
+                    "${exercise.id}: músculo retirado ${muscle.muscleId}",
+                    muscle.muscleId != "knees" && muscle.muscleId != "ankles",
+                )
                 assertTrue("${exercise.id}: muscleId inválido ${muscle.muscleId}", muscle.muscleId in allowedMuscles)
                 val range = roleCoeffRange[muscle.role]
                 assertTrue("${exercise.id}: rol inválido ${muscle.role}", range != null)
@@ -194,9 +198,19 @@ class CatalogReviewIntegrityTest {
         val neckStretch = byId.getValue("1403").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, neckStretch.getValue("neck").role)
         val ankleCircles = byId.getValue("1368").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("ankles").role)
+        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("calves").role)
+        assertFalse(ankleCircles.containsKey("ankles"))
         val kneeCircles = byId.getValue("0257").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, kneeCircles.getValue("knees").role)
+        assertEquals(ExerciseRole.PRIMARY.name, kneeCircles.getValue("calves").role)
+        assertFalse(kneeCircles.containsKey("knees"))
+        val peronealsStretch = byId.getValue("1388").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, peronealsStretch.getValue("calves").role)
+        assertFalse(peronealsStretch.containsKey("ankles"))
+        val balanceBoard = byId.getValue("0020").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, balanceBoard.getValue("gluteus-medius").role)
+        assertEquals(1.0, balanceBoard.getValue("gluteus-medius").coefficient, 0.0001)
+        assertFalse(balanceBoard.containsKey("ankles"))
+        assertFalse(balanceBoard.containsKey("knees"))
         val sideBendObliques = byId.getValue("0407").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, sideBendObliques.getValue("obliques").role)
         val calfRaise = byId.getValue("1379").muscles.associateBy { it.muscleId }
