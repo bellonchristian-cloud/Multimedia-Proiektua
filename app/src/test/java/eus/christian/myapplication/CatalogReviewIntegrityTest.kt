@@ -57,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 27)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 28)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -179,6 +179,24 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.STABILIZER.name, deadlift.getValue("upper-abs").role)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("upper-trapezius").role)
         assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("lower-trapezius").role)
+        assertEquals(ExerciseRole.SECONDARY.name, deadlift.getValue("hip-flexors").role)
+        assertEquals(0.45, deadlift.getValue("hip-flexors").coefficient, 0.0001)
+        val fullSquat = byId.getValue("0043").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.SECONDARY.name, fullSquat.getValue("hip-flexors").role)
+        // Todos los pesos muertos y sentadillas de fuerza incluyen flexores de cadera
+        // (salvo la elevación de gemelos sentada, que no es un patrón de sentadilla).
+        catalog.exercises
+            .filter { !it.isCardio && !it.isStretch && it.id != "1385" }
+            .filter {
+                val name = it.nameOriginal.lowercase()
+                "deadlift" in name || "squat" in name
+            }
+            .forEach { exercise ->
+                assertTrue(
+                    "${exercise.id}: peso muerto/sentadilla sin flexores de cadera",
+                    exercise.muscles.any { it.muscleId == "hip-flexors" },
+                )
+            }
         val romanianDeadlift = byId.getValue("0085").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.STABILIZER.name, romanianDeadlift.getValue("upper-trapezius").role)
         assertFalse(byId.getValue("0727").muscles.any { it.muscleId == "feet" })
