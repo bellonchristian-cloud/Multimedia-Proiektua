@@ -24,12 +24,11 @@ import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.health.HealthConnectManager
-import eus.christian.myapplication.data.AchievementEvaluator
 import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.engine.MuscleEffectiveSetEngine
+import eus.christian.myapplication.domain.engine.MuscleStimulusEngine
 import eus.christian.myapplication.domain.engine.MuscleSetShare
-import eus.christian.myapplication.domain.engine.MuscleVolumeEngine
 import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.engine.ConsistencyEngine
@@ -108,10 +107,6 @@ data class HistorySessionOption(
     val planName: String,
     val sessionName: String,
 )
-data class MuscleVolumeUi(
-    val muscleId: String,
-    val volumeKg: Double,
-)
 data class EffectiveSetUi(
     val muscleId: String,
     val totalSets: Double,
@@ -150,10 +145,8 @@ data class ProgressUiState(
     val stepDays: List<StepDayEntity> = emptyList(),
     val stepDailyGoal: Int = 10_000,
     val stepWeeklyGoal: Int = 70_000,
-    val unlockedAchievements: Set<String> = emptySet(),
     val totalSessions: Int = 0,
     val cycleState: CycleState? = null,
-    val muscleVolumes: List<MuscleVolumeUi> = emptyList(),
     val effectiveSets: List<EffectiveSetUi> = emptyList(),
     val historyDay: DayHistoryDetail? = null,
     val historyDayLoading: Boolean = false,
@@ -240,11 +233,6 @@ class ProgressViewModel @Inject constructor(
                 _state.update { it.copy(cardioLogs = logs) }
             }
         }
-        viewModelScope.launch {
-            progressDao.observeAchievements().collect { states ->
-                _state.update { it.copy(unlockedAchievements = states.filter { s -> s.unlockedAt != null }.map { s -> s.achievementId }.toSet()) }
-            }
-        }
     }
 
     private fun refreshCurrentMode() {
@@ -326,7 +314,6 @@ class ProgressViewModel @Inject constructor(
                 workoutDao.countSessionsWithStatus(SessionStatus.COMPLETED)
             }
             val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong())
-            val volumeRowsDeferred = async { workoutDao.getVolumeSetRows() }
             val weekSetRowsDeferred = async {
                 workoutDao.getCompletedWorkingSetRows(weekStart, weekStart.plusDays(6))
             }
@@ -479,65 +466,10 @@ class ProgressViewModel @Inject constructor(
                 }
             }
 
-            val unlocked = runCatching {
-                AchievementEvaluator.evaluateAll(
-                    database = database,
-                    now = now,
-                    today = today,
-                    occurrenceInputs = occurrenceInputs,
-                ).unlockedIds
-            }.getOrElse {
-                progressDao.getAchievements()
-                    .filter { it.unlockedAt != null }
-                    .map { it.achievementId }
-                    .toSet()
-            }
-
-            val volumeRows = volumeRowsDeferred.await()
             val weekSetRows = weekSetRowsDeferred.await()
-            val metricExerciseIds = (volumeRows.map { it.exerciseId } + weekSetRows.map { it.exerciseId }).distinct()
+            val metricExerciseIds = weekSetRows.map { it.exerciseId }.distinct()
             val metricExercisesById = loadExercises(metricExerciseIds)
             val metricMusclesByExercise = loadMuscles(metricExerciseIds)
-            val sharesByExercise = volumeRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
-                val exercise = metricExercisesById[exerciseId]
-                if (exercise == null) {
-                    emptyMap()
-                } else {
-                    MuscleActivationEngine.volumeShares(
-                        ExerciseActivationContext(
-                            nameOriginal = exercise.nameOriginal,
-                            target = exercise.target,
-                            muscleGroup = exercise.muscleGroup,
-                            equipment = exercise.equipment,
-                            category = exercise.category,
-                            bodyPart = exercise.bodyPart,
-                        ),
-                        metricMusclesByExercise[exerciseId].orEmpty(),
-                    )
-                }
-            }
-            val muscleVolumes = MuscleVolumeEngine.aggregate(
-                sets = volumeRows.map {
-                    val left = it.reps ?: 0
-                    val right = it.repsRight ?: left
-                    val totalReps = if (it.isPerSide) left + right else left
-                    MuscleVolumeEngine.VolumeSet(
-                        exerciseId = it.exerciseId,
-                        weightKg = BodyWeightLoad.effectiveWeightKg(
-                            enteredWeightKg = it.weightKg,
-                            bodyWeightKg = bodyWeight,
-                            isBodyWeight = BodyWeightLoad.isBodyWeightExercise(it.equipment),
-                        ),
-                        reps = totalReps,
-                        isPerSide = false,
-                    )
-                },
-                sharesByExercise = sharesByExercise,
-            ).entries
-                .sortedByDescending { it.value }
-                .take(12)
-                .map { MuscleVolumeUi(it.key, it.value) }
-
             val weekSharesByExercise = weekSetRows.map { it.exerciseId }.distinct().associateWith { exerciseId ->
                 val exercise = metricExercisesById[exerciseId]
                 if (exercise == null) {
@@ -596,10 +528,8 @@ class ProgressViewModel @Inject constructor(
                     sex = sex,
                     bodyWeightKg = bodyWeight,
                     hasProfile = profile != null && bodyWeight != null && sex != Sex.UNSPECIFIED,
-                    unlockedAchievements = unlocked,
                     totalSessions = totalSessions,
                     cycleState = cycleState,
-                    muscleVolumes = muscleVolumes,
                     effectiveSets = effectiveSets,
                 )
             }
@@ -888,6 +818,7 @@ class ProgressViewModel @Inject constructor(
 
     private suspend fun loadHistoryDay(date: LocalDate): DayHistoryDetail = coroutineScope {
         val bodyWeightDeferred = async { profileDao.getLatestWeight()?.weightKg }
+        val cardioDeferred = async { workoutDao.getCardioForDate(date) }
         val sessions = workoutRepository.getCompletedSessionsForDate(date)
         val details = sessions.map { session ->
             async { workoutRepository.getSessionDetail(session.id) }
@@ -896,12 +827,18 @@ class ProgressViewModel @Inject constructor(
         val exerciseIds = details.flatMap { detail ->
             detail.exercises.map { it.exercise.exerciseId }
         }.distinct()
-        val bodyWeightByExercise = if (exerciseIds.isEmpty()) {
+        val exerciseById = if (exerciseIds.isEmpty()) {
             emptyMap()
         } else {
-            exerciseDao.getByIds(exerciseIds).associate { exercise ->
-                exercise.id to BodyWeightLoad.isBodyWeightExercise(exercise.equipment)
-            }
+            exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+        }
+        val musclesByExercise = if (exerciseIds.isEmpty()) {
+            emptyMap()
+        } else {
+            exerciseDao.getMusclesForExercises(exerciseIds).groupBy { it.exerciseId }
+        }
+        val bodyWeightByExercise = exerciseById.mapValues { (_, exercise) ->
+            BodyWeightLoad.isBodyWeightExercise(exercise.equipment)
         }
         val daySessions = details.map { detail ->
             val session = detail.session
@@ -915,13 +852,13 @@ class ProgressViewModel @Inject constructor(
                 )
             }
             val completedSets = detail.exercises.sumOf { item ->
-                item.sets.count { it.log?.completed == true && it.set.setType != SetType.WARMUP }
+                item.sets.count { it.log?.completed == true && it.set.setType != SetType.WARMUP && !it.set.isWarmup }
             }
             val volume = detail.exercises.sumOf { item ->
                 val isBodyWeight = bodyWeightByExercise[item.exercise.exerciseId] == true
                 item.sets.sumOf { setData ->
                     val log = setData.log
-                    if (log?.completed == true && setData.set.setType != SetType.WARMUP) {
+                    if (log?.completed == true && setData.set.setType != SetType.WARMUP && !setData.set.isWarmup) {
                         val left = log.reps ?: 0
                         val right = log.repsRight ?: left
                         val totalReps = if (setData.set.isPerSide) left + right else left
@@ -930,6 +867,21 @@ class ProgressViewModel @Inject constructor(
                         0.0
                     }
                 }
+            }
+            val stimulus = mutableMapOf<String, Double>()
+            detail.exercises.forEach { item ->
+                val exercise = exerciseById[item.exercise.exerciseId] ?: return@forEach
+                val workingSets = item.sets.count { setData ->
+                    setData.log?.completed == true &&
+                        setData.set.setType != SetType.WARMUP &&
+                        !setData.set.isWarmup
+                }
+                MuscleStimulusEngine.addExercise(
+                    target = stimulus,
+                    exercise = exercise,
+                    muscles = musclesByExercise[item.exercise.exerciseId].orEmpty(),
+                    workingSets = workingSets,
+                )
             }
             val durationMinutes = if (session.startedAt != null && session.finishedAt != null) {
                 Duration.between(session.startedAt, session.finishedAt).toMinutes().coerceAtLeast(0).toInt()
@@ -942,6 +894,7 @@ class ProgressViewModel @Inject constructor(
                 volumeKg = volume,
                 completedSets = completedSets,
                 durationMinutes = durationMinutes,
+                stimulusByMuscle = stimulus,
             )
         }
         DayHistoryDetail(
@@ -951,6 +904,7 @@ class ProgressViewModel @Inject constructor(
             setsCount = daySessions.sumOf { it.completedSets },
             volumeKg = daySessions.sumOf { it.volumeKg },
             durationMinutes = daySessions.sumOf { it.durationMinutes },
+            cardioLogs = cardioDeferred.await(),
         )
     }
 

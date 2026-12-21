@@ -10,6 +10,8 @@ import eus.christian.myapplication.core.datastore.AppPreferences
 import eus.christian.myapplication.core.util.AppClock
 import eus.christian.myapplication.data.repository.PlanRepositoryImpl
 import eus.christian.myapplication.data.repository.WorkoutRepositoryImpl
+import eus.christian.myapplication.domain.model.CardioType
+import eus.christian.myapplication.domain.model.Intensity
 import eus.christian.myapplication.domain.model.OccurrenceStatus
 import eus.christian.myapplication.domain.model.PrType
 import eus.christian.myapplication.domain.model.ScheduleType
@@ -743,6 +745,51 @@ class WorkoutFlowTest {
         assertEquals(today.plusDays(1), created?.plannedDate)
         assertEquals(OccurrenceStatus.PLANNED, created?.status)
         assertTrue(true)
+    }
+
+    @Test
+    fun cardioLogAllowsStationaryBikeAndOptionalHeartRate() = runBlocking {
+        val id = workouts.logCardio(
+            workoutSessionId = null,
+            type = CardioType.STATIONARY_BIKE,
+            distanceKm = 12.5,
+            durationSec = 1800,
+            avgHeartRateBpm = null,
+            intensity = Intensity.MODERATE,
+            notes = "Bici en casa",
+            now = clock.now(),
+            today = clock.today(),
+        )
+        val log = database.workoutDao().getCardioForDate(clock.today()).single()
+        assertEquals(id, log.id)
+        assertEquals(CardioType.STATIONARY_BIKE, log.type)
+        assertEquals(12.5, log.distanceKm!!, 0.001)
+        assertEquals(null, log.avgHeartRateBpm)
+        assertEquals(Intensity.MODERATE, log.intensity)
+        assertEquals("Bici en casa", log.notes)
+    }
+
+    @Test
+    fun discardSessionWithoutSavingRemovesLogsAndRestoresOccurrence() = runBlocking {
+        seedExercise()
+        val planId = plans.createPlan("Push", null, ScheduleType.FIXED_WEEKDAYS)
+        val sessionId = plans.addSession(planId, "Pecho", SessionType.STRENGTH)
+        plans.addExerciseToSession(sessionId, "ex1")
+        plans.setScheduleDay(planId, 5, StepType.WORKOUT, sessionId)
+        plans.setActivePlan(planId)
+        val today = clock.today()
+        val occurrence = workouts.ensureSchedule(today).single()
+        val runId = workouts.startOrResumeSession(occurrence.id, today)!!
+        val setId = workouts.getSessionDetail(runId)!!.exercises.single().sets.first().set.id
+        workouts.logSet(setId, 60.0, 8, 2, completed = true, now = clock.now())
+        assertTrue(database.progressDao().getPrsForExercise("ex1").isNotEmpty())
+
+        workouts.discardSession(runId, occurrence.id, clock.now())
+
+        assertNull(workouts.getSessionDetail(runId))
+        assertTrue(database.progressDao().getPrsForExercise("ex1").isEmpty())
+        assertEquals(OccurrenceStatus.PLANNED, database.workoutDao().getOccurrence(occurrence.id)?.status)
+        assertTrue(workouts.getCompletedSessionsForDate(today).isEmpty())
     }
 
     @Test

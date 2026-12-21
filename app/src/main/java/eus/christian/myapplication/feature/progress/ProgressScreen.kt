@@ -75,7 +75,6 @@ import eus.christian.myapplication.core.designsystem.components.SelectionDropdow
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.feedback.UiSound
-import eus.christian.myapplication.domain.engine.AchievementEngine
 import eus.christian.myapplication.domain.engine.CalendarDayMark
 import eus.christian.myapplication.domain.model.CyclePhase
 import eus.christian.myapplication.domain.model.CycleState
@@ -263,49 +262,6 @@ fun ProgressDashboard(
         )
 
         Spacer(Modifier.height(14.dp))
-        if (state.muscleVolumes.isNotEmpty()) {
-            ProgressSectionHeader(
-                title = stringResource(R.string.progress_muscle_volume_title),
-                expanded = "muscle_volume" in expandedSections,
-                onToggle = { toggleSection("muscle_volume") },
-            )
-            if ("muscle_volume" in expandedSections) {
-                Spacer(Modifier.height(6.dp))
-                EmberCard(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.progress_muscle_volume_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textTertiary,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    state.muscleVolumes.forEach { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = viewModel.muscleLabel(item.muscleId, lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textPrimary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${item.volumeKg.roundToInt()} kg",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent,
-                            )
-                        }
-                    }
-                }
-            }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
         if (state.effectiveSets.isNotEmpty()) {
             ProgressSectionHeader(
                 title = stringResource(R.string.progress_effective_sets_title),
@@ -453,69 +409,62 @@ fun ProgressDashboard(
         Spacer(Modifier.height(10.dp))
 
         ProgressSectionHeader(
-            title = stringResource(R.string.achievements_title) + " · ${state.unlockedAchievements.size}/${AchievementEngine.allIds.size}",
-            expanded = "achievements" in expandedSections,
-            onToggle = { toggleSection("achievements") },
-        )
-        if ("achievements" in expandedSections) {
-            Spacer(Modifier.height(6.dp))
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AchievementEngine.allIds.forEach { id ->
-                    val unlocked = id in state.unlockedAchievements
-                    Text(
-                        text = stringResource(achievementTitle(id)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (unlocked) colors.onEmber else colors.textTertiary,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (unlocked) colors.accent else colors.mutedFill)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-            }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        ProgressSectionHeader(
             title = stringResource(R.string.history_cardio_section),
             expanded = "cardio" in expandedSections,
             onToggle = { toggleSection("cardio") },
         )
         if ("cardio" in expandedSections) {
-        Spacer(Modifier.height(6.dp))
-        if (state.cardioLogs.isEmpty()) {
-            EmberCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.history_cardio_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.cardioLogs.take(10).forEach { log ->
-                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
-                        Column {
-                            SectionLabel(log.localDate.toString())
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(cardioTypeLabel(log.type)),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.textPrimary,
-                            )
-                            val details = buildList {
-                                add("${log.durationSec / 60} min")
-                                log.distanceKm?.let { add("$it km") }
-                                add(stringResource(intensityLabel(log.intensity)))
-                            }.joinToString(" · ")
-                            Text(details, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            Spacer(Modifier.height(6.dp))
+            if (state.cardioLogs.isEmpty()) {
+                EmberCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.history_cardio_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    state.cardioLogs
+                        .groupBy { it.localDate }
+                        .entries
+                        .sortedByDescending { it.key }
+                        .take(7)
+                        .forEach { (date, logs) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SectionLabel(
+                                    date.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale))
+                                        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() },
+                                )
+                                logs.forEach { log ->
+                                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                                        Column {
+                                            Text(
+                                                text = stringResource(cardioTypeLabel(log.type)),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = colors.textPrimary,
+                                            )
+                                            val details = buildList {
+                                                add("${log.durationSec / 60} min")
+                                                log.distanceKm?.let { add("$it km") }
+                                                log.avgHeartRateBpm?.let { add("$it lpm") }
+                                                add(stringResource(intensityLabel(log.intensity)))
+                                            }.joinToString(" · ")
+                                            Text(details, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                            log.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                                                Text(
+                                                    text = note,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = colors.textTertiary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
-                    }
                 }
             }
-        }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -893,9 +842,12 @@ private fun MonthYearPickerDialog(
 ) {
     val colors = LocalExtendedColors.current
     var selectedYear by remember(selectedMonth) { mutableStateOf(selectedMonth.year) }
+    var selectedMonthNumber by remember(selectedMonth) { mutableStateOf(selectedMonth.monthValue) }
     val minYear = minOf(2000, selectedMonth.year)
     val latestYear = maxOf(latestMonth.year, selectedMonth.year)
     val years = remember(minYear, latestYear) { (minYear..latestYear).toList().reversed() }
+    val draftMonth = YearMonth.of(selectedYear, selectedMonthNumber)
+    val canApply = !draftMonth.isAfter(latestMonth)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.bgRaised,
@@ -912,7 +864,12 @@ private fun MonthYearPickerDialog(
                 SelectionDropdown(
                     selected = selectedYear,
                     options = years,
-                    onSelect = { selectedYear = it },
+                    onSelect = { year ->
+                        selectedYear = year
+                        if (YearMonth.of(year, selectedMonthNumber).isAfter(latestMonth)) {
+                            selectedMonthNumber = latestMonth.monthValue
+                        }
+                    },
                     optionLabel = { it.toString() },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -927,7 +884,7 @@ private fun MonthYearPickerDialog(
                         row.forEach { monthNumber ->
                             val month = Month.of(monthNumber)
                             val target = YearMonth.of(selectedYear, monthNumber)
-                            val isSelected = target == selectedMonth
+                            val isSelected = selectedMonthNumber == monthNumber
                             val isFuture = target.isAfter(latestMonth)
                             Box(
                                 modifier = Modifier
@@ -949,7 +906,9 @@ private fun MonthYearPickerDialog(
                                         },
                                         shape = RoundedCornerShape(12.dp),
                                     )
-                                    .feedbackClick(enabled = !isFuture, sound = UiSound.SELECTION) { onSelect(target) }
+                                    .feedbackClick(enabled = !isFuture, sound = UiSound.SELECTION) {
+                                        selectedMonthNumber = monthNumber
+                                    }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -975,6 +934,14 @@ private fun MonthYearPickerDialog(
             }
         },
         confirmButton = {
+            TextButton(
+                onClick = { onSelect(draftMonth) },
+                enabled = canApply,
+            ) {
+                Text(stringResource(R.string.common_accept))
+            }
+        },
+        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.common_cancel))
             }
@@ -1491,28 +1458,4 @@ private fun strengthLevelLabel(level: StrengthLevel): Int = when (level) {
     StrengthLevel.INTERMEDIATE -> R.string.strength_level_intermediate
     StrengthLevel.ADVANCED -> R.string.strength_level_advanced
     StrengthLevel.ELITE -> R.string.strength_level_elite
-}
-
-private fun achievementTitle(id: String): Int = when (id) {
-    AchievementEngine.FIRST_PLAN -> R.string.achievement_first_plan
-    AchievementEngine.FIRST_WORKOUT -> R.string.achievement_first_workout
-    AchievementEngine.WORKOUTS_10 -> R.string.achievement_workouts_10
-    AchievementEngine.WORKOUTS_50 -> R.string.achievement_workouts_50
-    AchievementEngine.WORKOUTS_100 -> R.string.achievement_workouts_100
-    AchievementEngine.STREAK_3 -> R.string.achievement_streak_3
-    AchievementEngine.STREAK_12 -> R.string.achievement_streak_12
-    AchievementEngine.PERFECT_WEEK -> R.string.achievement_perfect_week
-    AchievementEngine.CONSISTENT_MONTH -> R.string.achievement_consistent_month
-    AchievementEngine.FIRST_PR -> R.string.achievement_first_pr
-    AchievementEngine.PR_10 -> R.string.achievement_pr_10
-    AchievementEngine.VOLUME_10T -> R.string.achievement_volume_10t
-    AchievementEngine.VOLUME_100T -> R.string.achievement_volume_100t
-    AchievementEngine.FIRST_CHECKIN -> R.string.achievement_first_checkin
-    AchievementEngine.CHECKIN_7 -> R.string.achievement_checkin_7
-    AchievementEngine.CHECKIN_30 -> R.string.achievement_checkin_30
-    AchievementEngine.STEPS_10K -> R.string.achievement_steps_10k
-    AchievementEngine.STEPS_WEEK_70K -> R.string.achievement_steps_week_70k
-    AchievementEngine.FIRST_CARDIO -> R.string.achievement_first_cardio
-    AchievementEngine.CARDIO_50KM -> R.string.achievement_cardio_50km
-    else -> R.string.achievements_title
 }

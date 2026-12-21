@@ -1088,6 +1088,7 @@ class WorkoutRepositoryImpl @Inject constructor(
 
     override suspend fun discardSession(sessionId: String, occurrenceId: String?, now: Instant) {
         database.withTransaction {
+            database.progressDao().deletePrRecordsForSession(sessionId)
             workoutDao.deleteSession(sessionId)
             if (occurrenceId != null) {
                 val occurrence = workoutDao.getOccurrence(occurrenceId) ?: return@withTransaction

@@ -1,5 +1,6 @@
 package eus.christian.myapplication.feature.progress
 
+import eus.christian.myapplication.core.database.entity.CardioLogEntity
 import eus.christian.myapplication.core.database.entity.WorkoutSessionEntity
 import eus.christian.myapplication.domain.model.ExerciseChoice
 import eus.christian.myapplication.domain.model.SessionSetData
@@ -31,6 +32,7 @@ data class DayHistorySession(
     val volumeKg: Double,
     val completedSets: Int,
     val durationMinutes: Int,
+    val stimulusByMuscle: Map<String, Double> = emptyMap(),
 )
 
 data class DayHistoryDetail(
@@ -40,6 +42,7 @@ data class DayHistoryDetail(
     val setsCount: Int,
     val volumeKg: Double,
     val durationMinutes: Int,
+    val cardioLogs: List<CardioLogEntity> = emptyList(),
 )
 
 data class HistoryExercisePickerState(

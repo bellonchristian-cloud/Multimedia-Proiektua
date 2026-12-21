@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import eus.christian.myapplication.domain.model.SessionType
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.feature.common.ConfirmDialog
+import eus.christian.myapplication.feature.common.MuscleStimulusCard
 import eus.christian.myapplication.feature.common.ScrollableAlertDialog
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -72,6 +75,7 @@ fun PlanDetailScreen(
     var renameName by remember { mutableStateOf("") }
     var renameDescription by remember { mutableStateOf("") }
     var deleteSessionTarget by remember { mutableStateOf<PlanSessionEntity?>(null) }
+    var showMuscleMap by remember(plan?.id) { mutableStateOf(true) }
 
     if (state.loading) {
         Column(
@@ -164,6 +168,45 @@ fun PlanDetailScreen(
             }
         }
 
+        if (state.sessions.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            EmberCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .feedbackClick { showMuscleMap = !showMuscleMap }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            SectionLabel(stringResource(R.string.muscle_stimulus_plan_title))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.muscle_stimulus_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showMuscleMap) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = stringResource(
+                                if (showMuscleMap) R.string.hide_muscle_map else R.string.show_muscle_map,
+                            ),
+                            tint = colors.textSecondary,
+                        )
+                    }
+                    if (showMuscleMap) {
+                        Spacer(Modifier.height(8.dp))
+                        MuscleStimulusCard(
+                            values = state.muscleStimulus,
+                            gender = state.gender,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
         if (plan.scheduleType == ScheduleType.FIXED_WEEKDAYS) {
             SectionLabel(stringResource(R.string.plan_schedule_section))

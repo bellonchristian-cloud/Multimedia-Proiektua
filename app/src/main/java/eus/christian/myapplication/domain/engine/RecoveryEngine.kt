@@ -195,7 +195,7 @@ object RecoveryEngine {
             "hamstring" to 0.15,
             "abs" to 0.05,
         )
-        CardioType.CYCLING, CardioType.ELLIPTICAL -> mapOf(
+        CardioType.CYCLING, CardioType.STATIONARY_BIKE, CardioType.ELLIPTICAL -> mapOf(
             "quadriceps" to 0.40,
             "gluteal" to 0.20,
             "hamstring" to 0.15,

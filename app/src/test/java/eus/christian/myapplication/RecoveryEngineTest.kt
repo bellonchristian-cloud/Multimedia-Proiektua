@@ -262,6 +262,14 @@ class RecoveryEngineTest {
     }
 
     @Test
+    fun stationaryBikeUsesCyclingRecoveryDistribution() {
+        assertEquals(
+            RecoveryEngine.cardioDistribution(CardioType.CYCLING),
+            RecoveryEngine.cardioDistribution(CardioType.STATIONARY_BIKE),
+        )
+    }
+
+    @Test
     fun selectCheckinMusclesFiltersSortsAndLimits() {
         val states = listOf(
             MuscleRecovery("chest", 50.0, 50.0, RecoveryStatus.FATIGUED, now),

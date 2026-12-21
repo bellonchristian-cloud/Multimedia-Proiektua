@@ -3,34 +3,45 @@ package eus.christian.myapplication.app.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import eus.christian.myapplication.R
 import eus.christian.myapplication.app.MainViewModel
 import eus.christian.myapplication.core.designsystem.components.CircularIconButton
+import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.feature.common.AppTopActionsHandler
 import eus.christian.myapplication.feature.common.LocalAppTopActions
@@ -48,6 +59,7 @@ import eus.christian.myapplication.feature.settings.ComponentGalleryScreen
 import eus.christian.myapplication.feature.settings.SettingsScreen
 import eus.christian.myapplication.feature.social.SocialScreen
 import eus.christian.myapplication.feature.workout.WorkoutScreen
+import kotlinx.coroutines.delay
 
 private val topLevelRoutes = setOf(Routes.HOME, Routes.PERFORMANCE, Routes.RECOVERY, Routes.PROGRESS)
 
@@ -91,6 +103,8 @@ fun AppNavHost(
         )
     }
 
+    var showStartCountdown by remember { mutableStateOf(false) }
+
     LaunchedEffect(openWorkoutRequested) {
         if (openWorkoutRequested) {
             navController.navigate(Routes.WORKOUT) { launchSingleTop = true }
@@ -104,6 +118,13 @@ fun AppNavHost(
         contentColor = colors.textPrimary,
         topBar = {
             AppTopBar(
+                onOpenHome = {
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.HOME) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
                 onOpenSocial = topActions.onOpenSocial,
                 onOpenSettings = topActions.onOpenSettings,
             )
@@ -119,7 +140,7 @@ fun AppNavHost(
                             restoreState = true
                         }
                     },
-                    onTrain = { navController.navigate(Routes.WORKOUT) },
+                    onTrain = { showStartCountdown = true },
                 )
             }
         },
@@ -240,10 +261,60 @@ fun AppNavHost(
         }
     }
     }
+    if (showStartCountdown) {
+        TrainCountdownDialog(
+            onStart = {
+                showStartCountdown = false
+                navController.navigate(Routes.WORKOUT) { launchSingleTop = true }
+            },
+            onDismiss = { showStartCountdown = false },
+        )
+    }
+}
+
+@Composable
+private fun TrainCountdownDialog(
+    onStart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var remaining by remember { mutableStateOf(5) }
+    val currentOnStart by rememberUpdatedState(onStart)
+    LaunchedEffect(Unit) {
+        while (remaining > 0) {
+            delay(1_000)
+            remaining -= 1
+        }
+        currentOnStart()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.train_countdown_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.train_countdown_body, remaining),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "$remaining",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = LocalExtendedColors.current.accent,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onStart) { Text(stringResource(R.string.train_countdown_skip)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.train_countdown_exit)) }
+        },
+    )
 }
 
 @Composable
 private fun AppTopBar(
+    onOpenHome: () -> Unit,
     onOpenSocial: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -261,7 +332,9 @@ private fun AppTopBar(
             text = stringResource(eus.christian.myapplication.R.string.app_name),
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .feedbackClick(role = Role.Button) { onOpenHome() },
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

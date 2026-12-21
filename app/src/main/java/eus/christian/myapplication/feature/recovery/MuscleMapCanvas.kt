@@ -682,11 +682,14 @@ fun MuscleMapCanvas(
     selectedMuscleId: String?,
     onMuscleClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    colorsOverride: Map<String, Color>? = null,
+    interactive: Boolean = true,
+    mapDescriptionOverride: String? = null,
 ) {
     val colors = LocalExtendedColors.current
     val feedback = rememberFeedback()
     val currentFeedback by rememberUpdatedState(feedback)
-    val mapDescription = stringResource(R.string.recovery_map_description)
+    val mapDescription = mapDescriptionOverride ?: stringResource(R.string.recovery_map_description)
     val builtMap = remember(asset) {
         val key = assetCacheKey(asset)
         builtMapCache[key] ?: buildMap(asset).also { builtMapCache[key] = it }
@@ -695,6 +698,7 @@ fun MuscleMapCanvas(
     val splitLines = builtMap.splitLines
     val currentSelectedId by rememberUpdatedState(selectedMuscleId)
     val currentOnMuscleClick by rememberUpdatedState(onMuscleClick)
+    val currentColorsOverride by rememberUpdatedState(colorsOverride)
     val highlightedPieces = remember(pieces, selectedMuscleId) {
         selectedMuscleId?.let { selected ->
             val ownPieces = pieces.filter { it.slug == selected }
@@ -706,6 +710,17 @@ fun MuscleMapCanvas(
     }
 
     fun colorFor(slug: String): Color {
+        val customColors = colorsOverride
+        if (customColors != null) {
+            val effectiveSlug = if (slug in customColors) {
+                slug
+            } else {
+                pieces.firstOrNull { it.slug == slug }?.parentSlug ?: slug
+            }
+            return customColors[effectiveSlug]
+                ?: customColors[slug]
+                ?: if (slug == "hair") colors.bgRaised2 else colors.mutedFill
+        }
         val effectiveSlug = if (recovery.containsKey(slug)) {
             slug
         } else {
@@ -721,58 +736,63 @@ fun MuscleMapCanvas(
         )
     }
 
-    val coloredPieces = remember(pieces, recovery, colors) {
+    val coloredPieces = remember(pieces, recovery, colors, colorsOverride) {
         pieces.map { it to colorFor(it.slug) }
     }
     val highlightFill = colors.ember.copy(alpha = 0.16f)
     val highlightStrokeColor = colors.ember.copy(alpha = 0.95f)
+    val interactionModifier = if (interactive) {
+        Modifier.pointerInput(pieces, asset.viewBox) {
+            fun hitAt(tap: Offset): MusclePiece? {
+                val vb = asset.viewBox
+                val vbWidth = vb.width.toFloat()
+                val vbHeight = vb.height.toFloat()
+                val scale = min(size.width / vbWidth, size.height / vbHeight)
+                val offsetX = (size.width - vbWidth * scale) / 2f
+                val offsetY = (size.height - vbHeight * scale) / 2f
+                val vx = ((tap.x - offsetX) / scale + vb.originX).toInt()
+                val vy = ((tap.y - offsetY) / scale + vb.originY).toInt()
+                return pieces.asReversed().firstOrNull { parsed ->
+                    parsed.region?.contains(vx, vy) == true
+                }
+            }
+            var lastTapSlug: String? = null
+            var lastTapDownTime = 0L
+            var lastTapPreSelected: String? = null
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                val hit = hitAt(up.position) ?: return@awaitEachGesture
+                if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
+                up.consume()
+                val timeout = viewConfiguration.doubleTapTimeoutMillis
+                val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
+                if (samePiece) {
+                    val preSelected = lastTapPreSelected
+                    lastTapSlug = null
+                    lastTapDownTime = 0L
+                    lastTapPreSelected = null
+                    val groupId = RecoveryEngine.groupIdFor(hit.slug)
+                    val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
+                    currentFeedback(UiSound.SELECTION)
+                    currentOnMuscleClick(target)
+                } else {
+                    lastTapSlug = hit.slug
+                    lastTapDownTime = down.uptimeMillis
+                    lastTapPreSelected = currentSelectedId
+                    currentFeedback(UiSound.SELECTION)
+                    currentOnMuscleClick(hit.slug)
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
 
     Canvas(
         modifier = modifier
             .semantics { contentDescription = mapDescription }
-            .pointerInput(pieces, asset.viewBox) {
-                fun hitAt(tap: Offset): MusclePiece? {
-                    val vb = asset.viewBox
-                    val vbWidth = vb.width.toFloat()
-                    val vbHeight = vb.height.toFloat()
-                    val scale = min(size.width / vbWidth, size.height / vbHeight)
-                    val offsetX = (size.width - vbWidth * scale) / 2f
-                    val offsetY = (size.height - vbHeight * scale) / 2f
-                    val vx = ((tap.x - offsetX) / scale + vb.originX).toInt()
-                    val vy = ((tap.y - offsetY) / scale + vb.originY).toInt()
-                    return pieces.asReversed().firstOrNull { parsed ->
-                        parsed.region?.contains(vx, vy) == true
-                    }
-                }
-                var lastTapSlug: String? = null
-                var lastTapDownTime = 0L
-                var lastTapPreSelected: String? = null
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                    val hit = hitAt(up.position) ?: return@awaitEachGesture
-                    if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
-                    up.consume()
-                    val timeout = viewConfiguration.doubleTapTimeoutMillis
-                    val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
-                    if (samePiece) {
-                        val preSelected = lastTapPreSelected
-                        lastTapSlug = null
-                        lastTapDownTime = 0L
-                        lastTapPreSelected = null
-                        val groupId = RecoveryEngine.groupIdFor(hit.slug)
-                        val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
-                        currentFeedback(UiSound.SELECTION)
-                        currentOnMuscleClick(target)
-                    } else {
-                        lastTapSlug = hit.slug
-                        lastTapDownTime = down.uptimeMillis
-                        lastTapPreSelected = currentSelectedId
-                        currentFeedback(UiSound.SELECTION)
-                        currentOnMuscleClick(hit.slug)
-                    }
-                }
-            },
+            .then(interactionModifier),
     ) {
         val vb = asset.viewBox
         val vbWidth = vb.width.toFloat()

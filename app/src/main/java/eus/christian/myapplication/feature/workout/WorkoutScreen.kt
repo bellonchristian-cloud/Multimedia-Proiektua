@@ -868,15 +868,40 @@ fun WorkoutScreen(
     }
 
     if (showFinishConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.workout_finish_title),
-            message = stringResource(R.string.workout_finish_message),
-            confirmLabel = stringResource(R.string.workout_finish),
-            onConfirm = {
-                showFinishConfirm = false
-                viewModel.finishSession(onDone)
+        AlertDialog(
+            onDismissRequest = { showFinishConfirm = false },
+            title = { Text(stringResource(R.string.workout_finish_title)) },
+            text = {
+                Text(stringResource(R.string.workout_finish_message))
             },
-            onDismiss = { showFinishConfirm = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFinishConfirm = false
+                        viewModel.finishSession(onDone)
+                    },
+                ) {
+                    Text(stringResource(R.string.workout_finish))
+                }
+            },
+            dismissButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(
+                        onClick = {
+                            showFinishConfirm = false
+                            viewModel.discardSession(onDone)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.workout_finish_without_saving),
+                            color = colors.danger,
+                        )
+                    }
+                    TextButton(onClick = { showFinishConfirm = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            },
         )
     }
     if (showDiscardConfirm) {

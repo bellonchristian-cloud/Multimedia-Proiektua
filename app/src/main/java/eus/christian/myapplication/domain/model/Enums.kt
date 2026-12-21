@@ -34,6 +34,7 @@ enum class CardioType {
     RUNNING,
     WALKING,
     CYCLING,
+    STATIONARY_BIKE,
     SWIMMING,
     ROWING,
     ELLIPTICAL,

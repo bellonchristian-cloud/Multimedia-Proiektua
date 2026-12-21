@@ -37,7 +37,7 @@ Principios rectores:
 - Cada ejercicio tiene series planificadas con **peso objetivo** (opcional) y **rango de repeticiones** (`repMin`–`repMax`).
 - Registro real por serie: peso, repeticiones, **RIR** (opcional, precargado con el RIR objetivo o el de la serie anterior y editable), completada/saltada, descanso entre series.
 - **Cardio y pesas integrados**: sesiones de solo fuerza, solo cardio o mixtas.
-- Cardio: día independiente o parte de una sesión, con km/distancia, duración, frecuencia cardiaca media, intensidad, tipo de cardio y notas.
+- Cardio: día independiente o parte de una sesión, con km/distancia, duración, frecuencia cardiaca media opcional, intensidad con zona al lado (0–3), tipo de cardio (incluida bici estática) y notas.
 - Temporizador de descanso entre series (sugerido por ejercicio/sesión y configurable por ejercicio), con avisos fiables en segundo plano mediante servicio en primer plano mientras la sesión está activa (ver 6.10).
 
 ### 3.3 Biblioteca de ejercicios y media

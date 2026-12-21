@@ -2,6 +2,7 @@ package eus.christian.myapplication.feature.exercises
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -423,6 +427,9 @@ private fun ExerciseEvolutionCard(
 ) {
     val colors = LocalExtendedColors.current
     var selectedMetric by remember { mutableStateOf(StrengthEvolutionMetric.WEIGHT) }
+    var selectedIndex by remember(points) {
+        mutableStateOf(if (points.isEmpty()) 0 else points.lastIndex)
+    }
     EmberCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             SectionLabel(stringResource(R.string.strength_evolution_title))
@@ -487,7 +494,60 @@ private fun ExerciseEvolutionCard(
                     dates = points.map { it.localDate },
                     color = metricColor,
                     locale = locale,
+                    selectedIndex = selectedIndex.coerceIn(0, points.lastIndex),
+                    onSelectIndex = { selectedIndex = it },
                 )
+                points.getOrNull(selectedIndex.coerceIn(0, points.lastIndex))?.let { point ->
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.bgRaised2)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.exercise_evolution_selected_title),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = point.localDate.format(
+                                DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale),
+                            ).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${stringResource(selectedMetric.labelRes)}: ${selectedMetric.format(selectedMetric.value(point))}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = metricColor,
+                        )
+                        Text(
+                            text = "${stringResource(R.string.strength_evo_set)}: " +
+                                "${formatEvolutionWeight(point.bestWeightKg)} kg × ${point.bestWeightReps} " +
+                                stringResource(R.string.exercise_evolution_reps_unit) +
+                                " · ${stringResource(R.string.strength_evo_e1rm)}: ${point.e1rmKg.roundToInt()} kg",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                        Text(
+                            text = "${stringResource(R.string.strength_evo_volume)}: " +
+                                "${formatEvolutionWeight(point.volumeKg)} kg" +
+                                " · ${stringResource(R.string.strength_evo_sets)}: ${point.setCount}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.exercise_evolution_touch_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 SectionLabel(stringResource(R.string.exercise_evolution_history))
                 Spacer(Modifier.height(4.dp))
@@ -526,8 +586,11 @@ private fun StrengthEvolutionChart(
     dates: List<java.time.LocalDate>,
     color: Color,
     locale: Locale,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
 ) {
     val colors = LocalExtendedColors.current
+    val currentOnSelect by rememberUpdatedState(onSelectIndex)
     val minValue = values.minOrNull() ?: 0.0
     val maxValue = values.maxOrNull() ?: 0.0
     val valueRange = maxValue - minValue
@@ -573,7 +636,21 @@ private fun StrengthEvolutionChart(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 4.dp)
+                .pointerInput(values, dates) {
+                    detectTapGestures { offset ->
+                        if (values.isEmpty()) return@detectTapGestures
+                        if (values.size == 1) {
+                            currentOnSelect(0)
+                            return@detectTapGestures
+                        }
+                        val left = 4.dp.toPx()
+                        val right = size.width - 4.dp.toPx()
+                        val width = (right - left).coerceAtLeast(1f)
+                        val fraction = ((offset.x - left) / width).coerceIn(0f, 1f)
+                        currentOnSelect((fraction * values.lastIndex).roundToInt().coerceIn(0, values.lastIndex))
+                    }
+                },
         ) {
             val left = 4.dp.toPx()
             val right = size.width - 4.dp.toPx()
@@ -593,6 +670,14 @@ private fun StrengthEvolutionChart(
             if (values.size == 1) {
                 val y = bottom - (((values[0] - low) / span) * chartHeight).toFloat()
                 drawCircle(color = color, radius = 5.dp.toPx(), center = Offset(left + chartWidth / 2f, y))
+                if (selectedIndex == 0) {
+                    drawCircle(
+                        color = color,
+                        radius = 8.dp.toPx(),
+                        center = Offset(left + chartWidth / 2f, y),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
                 return@Canvas
             }
             val xs = values.indices.map { index ->
@@ -611,6 +696,14 @@ private fun StrengthEvolutionChart(
                 lineTo(xs.last(), bottom)
                 close()
             }
+            selectedIndex.coerceIn(0, values.lastIndex).let { index ->
+                drawLine(
+                    color = color.copy(alpha = 0.35f),
+                    start = Offset(xs[index], top),
+                    end = Offset(xs[index], bottom),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
             drawPath(path = areaPath, color = color.copy(alpha = 0.12f))
             drawPath(
                 path = linePath,
@@ -622,10 +715,18 @@ private fun StrengthEvolutionChart(
                 ),
             )
             xs.zip(ys).forEachIndexed { index, (x, y) ->
-                drawCircle(color = colors.bgRaised, radius = 4.5.dp.toPx(), center = Offset(x, y))
+                val selected = index == selectedIndex.coerceIn(0, values.lastIndex)
+                if (selected) {
+                    drawCircle(
+                        color = color.copy(alpha = 0.25f),
+                        radius = 9.dp.toPx(),
+                        center = Offset(x, y),
+                    )
+                }
+                drawCircle(color = colors.bgRaised, radius = if (selected) 5.5.dp.toPx() else 4.5.dp.toPx(), center = Offset(x, y))
                 drawCircle(
                     color = color,
-                    radius = if (index == values.lastIndex) 4.5.dp.toPx() else 3.5.dp.toPx(),
+                    radius = if (selected) 4.dp.toPx() else if (index == values.lastIndex) 4.5.dp.toPx() else 3.5.dp.toPx(),
                     center = Offset(x, y),
                 )
             }

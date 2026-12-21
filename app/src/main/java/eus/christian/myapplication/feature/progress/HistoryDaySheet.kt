@@ -71,8 +71,13 @@ import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.domain.engine.BodyWeightLoad
 import eus.christian.myapplication.domain.model.SessionSetData
 import eus.christian.myapplication.domain.model.SetType
+import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.feature.common.ConfirmDialog
 import eus.christian.myapplication.feature.exercises.ExerciseThumbnail
+import eus.christian.myapplication.feature.plans.cardioTypeLabel
+import eus.christian.myapplication.feature.plans.intensityLabel
+import eus.christian.myapplication.feature.common.MuscleStimulusCard
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -107,6 +112,7 @@ fun HistoryDaySheet(
     sessionOptions: List<HistorySessionOption>,
     sessionPickerVisible: Boolean,
     bodyWeightKg: Double?,
+    gender: String,
     picker: HistoryExercisePickerState,
     locale: Locale,
     onDismiss: () -> Unit,
@@ -126,6 +132,7 @@ fun HistoryDaySheet(
 ) {
     var editingExerciseId by remember(day.date) { mutableStateOf<String?>(null) }
     var deleteSessionTarget by remember(day.date) { mutableStateOf<DayHistorySession?>(null) }
+    var expandedStimulusSessionId by remember(day.date) { mutableStateOf<String?>(null) }
     val editingExercise = editingExerciseId?.let { id ->
         day.sessions.flatMap { it.exercises }.firstOrNull { it.sessionExerciseId == id }
     }
@@ -270,6 +277,25 @@ fun HistoryDaySheet(
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f),
                         )
+                        TextButton(
+                            onClick = {
+                                expandedStimulusSessionId = if (expandedStimulusSessionId == session.session.id) {
+                                    null
+                                } else {
+                                    session.session.id
+                                }
+                            },
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (expandedStimulusSessionId == session.session.id) {
+                                        R.string.hide_muscle_map
+                                    } else {
+                                        R.string.show_muscle_map
+                                    },
+                                ),
+                            )
+                        }
                         IconButton(
                             onClick = { deleteSessionTarget = session },
                             modifier = Modifier.size(36.dp),
@@ -280,6 +306,23 @@ fun HistoryDaySheet(
                                 tint = colors.danger,
                                 modifier = Modifier.size(18.dp),
                             )
+                        }
+                    }
+                    if (expandedStimulusSessionId == session.session.id) {
+                        EmberCard(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), padding = 10.dp) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.muscle_stimulus_sessions_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                MuscleStimulusCard(
+                                    values = session.stimulusByMuscle,
+                                    gender = gender,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                     session.exercises.forEachIndexed { index, exercise ->
@@ -333,6 +376,49 @@ fun HistoryDaySheet(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                }
+            }
+            if (day.cardioLogs.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.history_cardio_section),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    day.cardioLogs.forEach { log ->
+                        EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
+                            Column {
+                                val time = log.performedAt
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("HH:mm", locale))
+                                Text(
+                                    text = "$time · ${stringResource(cardioTypeLabel(log.type))}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                )
+                                val details = buildList {
+                                    add("${log.durationSec / 60} min")
+                                    log.distanceKm?.let { add("$it km") }
+                                    log.avgHeartRateBpm?.let { add("$it lpm") }
+                                    add(stringResource(intensityLabel(log.intensity)))
+                                }.joinToString(" · ")
+                                Text(
+                                    text = details,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                )
+                                log.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                                    Text(
+                                        text = note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textTertiary,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (canAddSession) {
@@ -1288,6 +1374,7 @@ fun HistoryDayHost(
             sessionOptions = state.historySessionOptions,
             sessionPickerVisible = state.historySessionPickerVisible,
             bodyWeightKg = state.bodyWeightKg,
+            gender = if (state.sex == Sex.FEMALE) "female" else "male",
             picker = state.historyExercisePicker,
             locale = locale,
             onDismiss = viewModel::closeHistoryDay,

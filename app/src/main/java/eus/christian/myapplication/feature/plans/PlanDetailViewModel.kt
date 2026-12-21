@@ -4,12 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import eus.christian.myapplication.core.database.dao.ExerciseDao
+import eus.christian.myapplication.core.database.dao.ProfileDao
 import eus.christian.myapplication.core.database.entity.PlanCycleStateEntity
 import eus.christian.myapplication.core.database.entity.PlanCycleStepEntity
 import eus.christian.myapplication.core.database.entity.PlanEntity
 import eus.christian.myapplication.core.database.entity.PlanScheduleDayEntity
 import eus.christian.myapplication.core.database.entity.PlanSessionEntity
+import eus.christian.myapplication.domain.engine.MuscleStimulusEngine
 import eus.christian.myapplication.domain.model.SessionType
+import eus.christian.myapplication.domain.model.Sex
 import eus.christian.myapplication.domain.model.StepType
 import eus.christian.myapplication.domain.repository.PlanRepository
 import javax.inject.Inject
@@ -31,12 +35,16 @@ data class PlanDetailUiState(
     val schedule: Map<Int, PlanScheduleDayEntity> = emptyMap(),
     val cycleSteps: List<PlanCycleStepEntity> = emptyList(),
     val cycleState: PlanCycleStateEntity? = null,
+    val muscleStimulus: Map<String, Double> = emptyMap(),
+    val gender: String = "male",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlanDetailViewModel @Inject constructor(
     private val repository: PlanRepository,
+    private val exerciseDao: ExerciseDao,
+    private val profileDao: ProfileDao,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val planId: String = savedStateHandle.get<String>("planId").orEmpty()
@@ -52,13 +60,48 @@ class PlanDetailViewModel @Inject constructor(
                     val scheduleDeferred = async { repository.getScheduleDays(planId) }
                     val cycleStepsDeferred = async { repository.getCycleSteps(planId) }
                     val cycleStateDeferred = async { repository.getCycleState(planId) }
+                    val profileDeferred = async { runCatching { profileDao.getProfile() }.getOrNull() }
+                    val sessions = sessionsDeferred.await()
+                    val planExercises = sessions.flatMap { session ->
+                        repository.getPlanExercises(session.id)
+                    }
+                    val exerciseIds = planExercises.map { it.exerciseId }.distinct()
+                    val setsByExercise = if (planExercises.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        repository.getPlanSetsForExercises(planExercises.map { it.id })
+                            .groupBy { it.planExerciseId }
+                    }
+                    val exercisesById = if (exerciseIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        exerciseDao.getByIds(exerciseIds).associateBy { it.id }
+                    }
+                    val musclesByExercise = if (exerciseIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        exerciseDao.getMusclesForExercises(exerciseIds).groupBy { it.exerciseId }
+                    }
+                    val muscleStimulus = mutableMapOf<String, Double>()
+                    planExercises.forEach { planExercise ->
+                        val exercise = exercisesById[planExercise.exerciseId] ?: return@forEach
+                        val workingSets = setsByExercise[planExercise.id].orEmpty().count { !it.isWarmup }
+                        MuscleStimulusEngine.addExercise(
+                            target = muscleStimulus,
+                            exercise = exercise,
+                            muscles = musclesByExercise[planExercise.exerciseId].orEmpty(),
+                            workingSets = workingSets,
+                        )
+                    }
                     PlanDetailUiState(
                         loading = false,
                         plan = plan,
-                        sessions = sessionsDeferred.await(),
+                        sessions = sessions,
                         schedule = scheduleDeferred.await().associateBy { it.dayOfWeek },
                         cycleSteps = cycleStepsDeferred.await(),
                         cycleState = cycleStateDeferred.await(),
+                        muscleStimulus = muscleStimulus,
+                        gender = if (profileDeferred.await()?.sex == Sex.FEMALE) "female" else "male",
                     )
                 }
             }

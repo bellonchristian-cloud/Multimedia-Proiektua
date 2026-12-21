@@ -745,6 +745,7 @@ fun cardioTypeLabel(type: CardioType): Int = when (type) {
     CardioType.RUNNING -> R.string.cardio_type_running
     CardioType.WALKING -> R.string.cardio_type_walking
     CardioType.CYCLING -> R.string.cardio_type_cycling
+    CardioType.STATIONARY_BIKE -> R.string.cardio_type_stationary_bike
     CardioType.SWIMMING -> R.string.cardio_type_swimming
     CardioType.ROWING -> R.string.cardio_type_rowing
     CardioType.ELLIPTICAL -> R.string.cardio_type_elliptical

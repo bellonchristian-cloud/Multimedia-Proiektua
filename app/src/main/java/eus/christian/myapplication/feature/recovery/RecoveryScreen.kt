@@ -67,6 +67,7 @@ import eus.christian.myapplication.domain.model.MuscleRecovery
 import eus.christian.myapplication.domain.model.RecoveryStatus
 import eus.christian.myapplication.service.CheckinReminderScheduler
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -106,6 +107,7 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
     var allMusclesExpanded by remember { mutableStateOf(false) }
     var expandedGroups by remember { mutableStateOf(setOf<String>()) }
     var historyExpanded by remember { mutableStateOf(false) }
+    var expandedHistoryDays by remember { mutableStateOf(setOf<LocalDate>()) }
     var pendingDelete by remember { mutableStateOf<DailyCheckinEntity?>(null) }
     LaunchedEffect(state.selectedMuscleId) {
         val groupId = state.selectedMuscleId?.let { muscleSectionByMuscle[it] }
@@ -398,6 +400,14 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
 
         Spacer(Modifier.height(18.dp))
         val history = overview?.recentCheckins.orEmpty()
+        val historyByDay = remember(history) {
+            history.groupBy { it.localDate }.toSortedMap(compareByDescending { it })
+        }
+        LaunchedEffect(historyExpanded, history.firstOrNull()?.localDate) {
+            if (historyExpanded && expandedHistoryDays.isEmpty()) {
+                historyByDay.keys.firstOrNull()?.let { expandedHistoryDays = setOf(it) }
+            }
+        }
         EmberCard(
             modifier = Modifier
                 .fillMaxWidth()
@@ -432,53 +442,104 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    history.forEach { item ->
-                        EmberCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
-                            Column {
-                                SectionLabel("${item.localDate} · ${viewModel.muscleLabel(item.muscleId, lang)}")
-                                Spacer(Modifier.height(4.dp))
-                                val base = stringResource(R.string.recovery_history_predicted, item.predictedRecovery.roundToInt())
-                                val detail = if (item.isAccurate) {
-                                    stringResource(R.string.recovery_history_accurate)
-                                } else {
-                                    stringResource(
-                                        R.string.recovery_history_reason,
-                                        item.reasonCode?.let { stringResource(checkinReasonLabel(it)) } ?: stringResource(R.string.skip_reason_other),
-                                    )
-                                }
-                                Text(
-                                    text = "$base · $detail",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                )
-                                if (!item.isAccurate) {
-                                    item.perceivedRecovery?.let { perceived ->
-                                        Text(
-                                            text = stringResource(
-                                                R.string.recovery_history_perceived,
-                                                perceived.roundToInt(),
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.textTertiary,
-                                        )
+                    historyByDay.forEach { (date, entries) ->
+                        val dayExpanded = date in expandedHistoryDays
+                        EmberCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .feedbackClick {
+                                    expandedHistoryDays = if (dayExpanded) {
+                                        expandedHistoryDays - date
+                                    } else {
+                                        expandedHistoryDays + date
                                     }
-                                }
-                                item.note?.takeIf { it.isNotBlank() }?.let { note ->
+                                },
+                            padding = 12.dp,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = note,
+                                        text = date.format(
+                                            DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale),
+                                        ).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.textPrimary,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.recovery_history_day_count, entries.size),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textTertiary,
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    TextButton(onClick = { viewModel.startEditCheckin(item) }) {
-                                        Text(stringResource(R.string.recovery_checkin_edit))
-                                    }
-                                    TextButton(onClick = { pendingDelete = item }) {
-                                        Text(stringResource(R.string.recovery_checkin_delete))
+                                Icon(
+                                    imageVector = if (dayExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = stringResource(
+                                        if (dayExpanded) R.string.recovery_group_collapse else R.string.recovery_group_expand,
+                                    ),
+                                    tint = colors.textSecondary,
+                                )
+                            }
+                        }
+                        if (dayExpanded) {
+                            Column(
+                                modifier = Modifier.padding(start = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                entries.forEach { item ->
+                                    EmberCard(modifier = Modifier.fillMaxWidth(), padding = 12.dp) {
+                                        Column {
+                                            SectionLabel(viewModel.muscleLabel(item.muscleId, lang))
+                                            Spacer(Modifier.height(4.dp))
+                                            val base = stringResource(
+                                                R.string.recovery_history_predicted,
+                                                item.predictedRecovery.roundToInt(),
+                                            )
+                                            val detail = if (item.isAccurate) {
+                                                stringResource(R.string.recovery_history_accurate)
+                                            } else {
+                                                stringResource(
+                                                    R.string.recovery_history_reason,
+                                                    item.reasonCode?.let {
+                                                        stringResource(checkinReasonLabel(it))
+                                                    } ?: stringResource(R.string.skip_reason_other),
+                                                )
+                                            }
+                                            Text(
+                                                text = "$base · $detail",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.textSecondary,
+                                            )
+                                            if (!item.isAccurate) {
+                                                item.perceivedRecovery?.let { perceived ->
+                                                    Text(
+                                                        text = stringResource(
+                                                            R.string.recovery_history_perceived,
+                                                            perceived.roundToInt(),
+                                                        ),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = colors.textTertiary,
+                                                    )
+                                                }
+                                            }
+                                            item.note?.takeIf { it.isNotBlank() }?.let { note ->
+                                                Text(
+                                                    text = note,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = colors.textTertiary,
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                            ) {
+                                                TextButton(onClick = { viewModel.startEditCheckin(item) }) {
+                                                    Text(stringResource(R.string.recovery_checkin_edit))
+                                                }
+                                                TextButton(onClick = { pendingDelete = item }) {
+                                                    Text(stringResource(R.string.recovery_checkin_delete))
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
