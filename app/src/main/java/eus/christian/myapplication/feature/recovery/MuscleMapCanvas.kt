@@ -69,6 +69,27 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
 /** Partes que no forman parte del mapa recortado al cuerpo. */
 private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair")
 
+/**
+ * Músculos profundos, ocultos bajo la capa superficial o que solo estabilizan:
+ * siguen en la taxonomía, recuperación y listas, pero no se dibujan como piezas
+ * inventadas en el mapa corporal superficial.
+ */
+internal val MAP_HIDDEN_MUSCLE_IDS = setOf(
+    "pectoralis-minor",
+    "transverse-abdominis",
+    "levator-scapulae",
+    "rhomboid-major",
+    "rhomboid-minor",
+    "rotator-cuff",
+    "teres-minor",
+    "brachialis",
+    "coracobrachialis",
+    "gluteus-minimus",
+    "multifidus",
+    "quadratus-lumborum",
+    "psoas-major",
+)
+
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
 private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet", "knees", "ankles")
 
@@ -232,72 +253,6 @@ private fun addPlain(paths: List<String>, slug: String, pieces: MutableList<Musc
     }
 }
 
-/** Divide una pieza existente con una curva vertical y añade sus dos mitades. */
-private fun addVerticalCarved(
-    info: PathInfo,
-    centerX: Float,
-    outerFraction: Float,
-    bottomFraction: Float,
-    innerSlug: String,
-    innerParent: String,
-    outerSlug: String,
-    outerParent: String,
-    pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
-    fallbackSlug: String,
-) {
-    val split = verticalSplit(
-        bounds = info.bounds,
-        centerX = centerX,
-        topFraction = outerFraction,
-        bottomFraction = bottomFraction,
-        bowFraction = 0.02f,
-    )
-    val inner = intersectPath(info.androidPath, split.first)
-    val outer = intersectPath(info.androidPath, split.second)
-    if (inner != null && outer != null) {
-        pieces.add(piece(innerSlug, innerParent, inner))
-        pieces.add(piece(outerSlug, outerParent, outer))
-        splitLines.add(SplitLine(split.cut, info.path))
-    } else {
-        val fallbackParent = if (fallbackSlug == innerSlug) innerParent else outerParent
-        pieces.add(piece(fallbackSlug, fallbackParent, info.path))
-    }
-}
-
-/** Divide una pieza existente con una curva horizontal y añade sus dos mitades. */
-private fun addHorizontalCarved(
-    info: PathInfo,
-    centerX: Float,
-    outerFraction: Float,
-    innerFraction: Float,
-    topSlug: String,
-    topParent: String,
-    bottomSlug: String,
-    bottomParent: String,
-    pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
-    fallbackSlug: String,
-) {
-    val split = horizontalSplit(
-        bounds = info.bounds,
-        centerX = centerX,
-        outerFraction = outerFraction,
-        innerFraction = innerFraction,
-        bowFraction = 0.02f,
-    )
-    val top = intersectPath(info.androidPath, split.first)
-    val bottom = intersectPath(info.androidPath, split.second)
-    if (top != null && bottom != null) {
-        pieces.add(piece(topSlug, topParent, top))
-        pieces.add(piece(bottomSlug, bottomParent, bottom))
-        splitLines.add(SplitLine(split.cut, info.path))
-    } else {
-        val fallbackParent = if (fallbackSlug == topSlug) topParent else bottomParent
-        pieces.add(piece(fallbackSlug, fallbackParent, info.path))
-    }
-}
-
 /** Divide una pieza en tres franjas verticales (interior, central y exterior) con dos cortes. */
 private fun addThreeVerticalParts(
     info: PathInfo,
@@ -363,44 +318,12 @@ private fun addBicepsSide(
         val outer = intersectPath(info.androidPath, split.second)
         if (inner != null && outer != null) {
             splitLines.add(SplitLine(split.cut, info.path))
-            val innerInfo = pathInfoOf(inner)
-            if (innerInfo != null) {
-                addHorizontalCarved(
-                    info = innerInfo,
-                    centerX = centerX,
-                    outerFraction = 0.35f,
-                    innerFraction = 0.35f,
-                    topSlug = "coracobrachialis",
-                    topParent = "biceps",
-                    bottomSlug = "biceps-short-head",
-                    bottomParent = "biceps",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "biceps-short-head",
-                )
-            } else {
-                pieces.add(piece("biceps-short-head", "biceps", inner))
-            }
-            val outerInfo = pathInfoOf(outer)
-            if (outerInfo != null) {
-                addHorizontalCarved(
-                    info = outerInfo,
-                    centerX = centerX,
-                    outerFraction = 0.66f,
-                    innerFraction = 0.60f,
-                    topSlug = "biceps-long-head",
-                    topParent = "biceps",
-                    bottomSlug = "brachialis",
-                    bottomParent = "biceps",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "biceps-long-head",
-                )
-            } else {
-                pieces.add(piece("biceps-long-head", "biceps", outer))
-            }
+            pieces.add(piece("biceps-short-head", "biceps", inner))
+            pieces.add(piece("biceps-long-head", "biceps", outer))
         } else {
-            pieces.add(piece("biceps", "biceps", info.path))
+            if (inner != null) pieces.add(piece("biceps-short-head", "biceps", inner))
+            if (outer != null) pieces.add(piece("biceps-long-head", "biceps", outer))
+            if (inner == null && outer == null) pieces.add(piece("biceps", "biceps", info.path))
         }
     }
 }
@@ -530,12 +453,10 @@ private fun addHamstringSide(
     }
 }
 
-/** Glúteo: la pieza mayor es el mayor y la pequeña se divide en medio/menor con un corte. */
+/** Glúteo: la pieza mayor es el glúteo mayor y la pequeña el glúteo medio (el menor es profundo y no se dibuja). */
 private fun addGlutealSide(
     paths: List<String>,
-    centerX: Float,
     pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     if (infos.size < 2) {
@@ -547,29 +468,15 @@ private fun addGlutealSide(
         if (info === maximus) {
             pieces.add(piece("gluteus-maximus", "gluteal", info.path))
         } else {
-            addHorizontalCarved(
-                info = info,
-                centerX = centerX,
-                outerFraction = 0.55f,
-                innerFraction = 0.50f,
-                topSlug = "gluteus-medius",
-                topParent = "gluteal",
-                bottomSlug = "gluteus-minimus",
-                bottomParent = "gluteal",
-                pieces = pieces,
-                splitLines = splitLines,
-                fallbackSlug = "gluteus-medius",
-            )
+            pieces.add(piece("gluteus-medius", "gluteal", info.path))
         }
     }
 }
 
-/** Abdomen: filas existentes para superior; la inferior se divide en abdomen inferior y transverso. */
+/** Abdomen: filas existentes para superior y la pieza inferior completa para abdomen inferior (el transverso es profundo). */
 private fun addAbsSide(
     paths: List<String>,
-    centerX: Float,
     pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     if (infos.size < 2) {
@@ -579,19 +486,7 @@ private fun addAbsSide(
     val lower = infos.maxByOrNull { it.bounds.height() }
     infos.forEach { info ->
         if (info === lower) {
-            addHorizontalCarved(
-                info = info,
-                centerX = centerX,
-                outerFraction = 0.62f,
-                innerFraction = 0.56f,
-                topSlug = "lower-abs",
-                topParent = "abs",
-                bottomSlug = "transverse-abdominis",
-                bottomParent = "abs",
-                pieces = pieces,
-                splitLines = splitLines,
-                fallbackSlug = "lower-abs",
-            )
+            pieces.add(piece("lower-abs", "abs", info.path))
         } else {
             pieces.add(piece("upper-abs", "abs", info.path))
         }
@@ -696,7 +591,7 @@ private fun addAdductorsSide(
     }
 }
 
-/** Pecho: se parte el pectoral con una línea curva y del superior se recorta el pectoral menor. */
+/** Pecho: se parte el pectoral mayor con una línea curva (superior/inferior); el pectoral menor es profundo y no se dibuja. */
 private fun addChestSide(
     paths: List<String>,
     centerX: Float,
@@ -715,24 +610,7 @@ private fun addChestSide(
         val lower = intersectPath(info.androidPath, split.second)
         if (upper != null && lower != null) {
             splitLines.add(SplitLine(split.cut, info.path))
-            val upperInfo = pathInfoOf(upper)
-            if (upperInfo != null) {
-                addVerticalCarved(
-                    info = upperInfo,
-                    centerX = centerX,
-                    outerFraction = 0.32f,
-                    bottomFraction = 0.30f,
-                    innerSlug = "upper-chest",
-                    innerParent = "chest",
-                    outerSlug = "pectoralis-minor",
-                    outerParent = "chest",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "upper-chest",
-                )
-            } else {
-                pieces.add(piece("upper-chest", "chest", upper))
-            }
+            pieces.add(piece("upper-chest", "chest", upper))
             pieces.add(piece("lower-chest", "chest", lower))
         } else if (upper == null && lower == null) {
             pieces.add(piece("chest", "chest", info.path))
@@ -778,7 +656,7 @@ private fun addDeltoidSide(
     if (inner == null && outer == null) pieces.add(piece("deltoids", "deltoids", info.path))
 }
 
-/** Trapecio: superior/medio/inferior y recortes mediales para elevador de la escápula y romboides con líneas sobre el trazado. */
+/** Trapecio superficial: superior/medio/inferior con cortes horizontales; elevador y romboides son profundos y no se dibujan. */
 private fun addTrapeziusSide(
     paths: List<String>,
     centerX: Float,
@@ -805,26 +683,7 @@ private fun addTrapeziusSide(
             pieces.add(piece("trapezius", "trapezius", info.path))
             return@forEach
         }
-        if (upper != null) {
-            val upperInfo = pathInfoOf(upper)
-            if (upperInfo != null) {
-                addVerticalCarved(
-                    info = upperInfo,
-                    centerX = centerX,
-                    outerFraction = 0.70f,
-                    bottomFraction = 0.68f,
-                    innerSlug = "levator-scapulae",
-                    innerParent = "levator-scapulae",
-                    outerSlug = "upper-trapezius",
-                    outerParent = "trapezius",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "upper-trapezius",
-                )
-            } else {
-                pieces.add(piece("upper-trapezius", "trapezius", upper))
-            }
-        }
+        if (upper != null) pieces.add(piece("upper-trapezius", "trapezius", upper))
         if (rest == null) return@forEach
         splitLines.add(SplitLine(first.cut, info.path))
         val restInfo = pathInfoOf(rest)
@@ -841,46 +700,8 @@ private fun addTrapeziusSide(
         )
         val middle = intersectPath(restInfo.androidPath, second.first)
         val lower = intersectPath(restInfo.androidPath, second.second)
-        if (middle != null) {
-            val middleInfo = pathInfoOf(middle)
-            if (middleInfo != null) {
-                addVerticalCarved(
-                    info = middleInfo,
-                    centerX = centerX,
-                    outerFraction = 0.68f,
-                    bottomFraction = 0.66f,
-                    innerSlug = "rhomboid-minor",
-                    innerParent = "rhomboids",
-                    outerSlug = "middle-trapezius",
-                    outerParent = "trapezius",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "middle-trapezius",
-                )
-            } else {
-                pieces.add(piece("middle-trapezius", "trapezius", middle))
-            }
-        }
-        if (lower != null) {
-            val lowerInfo = pathInfoOf(lower)
-            if (lowerInfo != null) {
-                addVerticalCarved(
-                    info = lowerInfo,
-                    centerX = centerX,
-                    outerFraction = 0.66f,
-                    bottomFraction = 0.64f,
-                    innerSlug = "rhomboid-major",
-                    innerParent = "rhomboids",
-                    outerSlug = "lower-trapezius",
-                    outerParent = "trapezius",
-                    pieces = pieces,
-                    splitLines = splitLines,
-                    fallbackSlug = "lower-trapezius",
-                )
-            } else {
-                pieces.add(piece("lower-trapezius", "trapezius", lower))
-            }
-        }
+        if (middle != null) pieces.add(piece("middle-trapezius", "trapezius", middle))
+        if (lower != null) pieces.add(piece("lower-trapezius", "trapezius", lower))
         if (middle != null && lower != null) splitLines.add(SplitLine(second.cut, rest))
         if (middle == null && lower == null) pieces.add(piece("trapezius", "trapezius", rest))
     }
@@ -922,116 +743,36 @@ private fun addCalvesSide(
     if (upper == null && lower == null) pieces.add(piece("calves", "calves", info.path))
 }
 
-/** Espalda alta: dorsal ancho, redondo mayor y redondo menor; del menor se recorta el manguito rotador. */
+/** Espalda alta superficial: dorsal ancho y redondo mayor; redondo menor y manguito rotador son profundos y no se dibujan. */
 private fun addUpperBackSide(
     paths: List<String>,
-    centerX: Float,
     pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.isEmpty()) return
     if (infos.size < 2) {
         infos.forEach { pieces.add(piece("upper-back", "upper-back", it.path)) }
         return
     }
     val latissimus = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
     pieces.add(piece("latissimus-dorsi", "upper-back", latissimus!!.path))
-    val rest = infos.filter { it !== latissimus }
-    if (rest.size == 1) {
-        val info = rest.first()
-        val split = horizontalSplit(
-            bounds = info.bounds,
-            centerX = centerX,
-            outerFraction = 0.46f,
-            innerFraction = 0.54f,
-            bowFraction = 0.02f,
-        )
-        val minor = intersectPath(info.androidPath, split.first)
-        val major = intersectPath(info.androidPath, split.second)
-        if (minor != null) {
-            addTeresMinorPieces(minor, centerX, pieces, splitLines)
-        }
-        if (major != null) pieces.add(piece("teres-major", "upper-back", major))
-        if (minor != null && major != null) splitLines.add(SplitLine(split.cut, info.path))
-        if (minor == null && major == null) pieces.add(piece("teres-major", "upper-back", info.path))
-        return
+    infos.filter { it !== latissimus }.forEach { info ->
+        pieces.add(piece("teres-major", "upper-back", info.path))
     }
-    val byY = rest.sortedBy { it.bounds.centerY() }
-    addTeresMinorPieces(byY.first().path, centerX, pieces, splitLines)
-    byY.drop(1).forEach { pieces.add(piece("teres-major", "upper-back", it.path)) }
 }
 
-private fun addTeresMinorPieces(
-    minorPath: Path,
-    centerX: Float,
-    pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
-) {
-    val info = pathInfoOf(minorPath)
-    if (info == null) {
-        pieces.add(piece("teres-minor", "upper-back", minorPath))
-        return
-    }
-    addHorizontalCarved(
-        info = info,
-        centerX = centerX,
-        outerFraction = 0.46f,
-        innerFraction = 0.42f,
-        topSlug = "rotator-cuff",
-        topParent = "rotator-cuff",
-        bottomSlug = "teres-minor",
-        bottomParent = "upper-back",
-        pieces = pieces,
-        splitLines = splitLines,
-        fallbackSlug = "teres-minor",
-    )
-}
-
-/** Espalda baja: erector y cuadrado lumbar recortados con multifidos y psoas mayor. */
+/** Espalda baja superficial: columnas del erector; cuadrado lumbar, multífidos y psoas mayor son profundos y no se dibujan. */
 private fun addLowerBackSide(
     paths: List<String>,
-    centerX: Float,
     pieces: MutableList<MusclePiece>,
-    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.isEmpty()) return
     if (infos.size < 2) {
         infos.forEach { pieces.add(piece("lower-back", "lower-back", it.path)) }
         return
     }
-    val erector = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }!!
-    addVerticalCarved(
-        info = erector,
-        centerX = centerX,
-        outerFraction = 0.72f,
-        bottomFraction = 0.70f,
-        innerSlug = "multifidus",
-        innerParent = "lower-back",
-        outerSlug = "erector-spinae",
-        outerParent = "lower-back",
-        pieces = pieces,
-        splitLines = splitLines,
-        fallbackSlug = "erector-spinae",
-    )
-    infos.filter { it !== erector }.forEachIndexed { index, info ->
-        if (index == 0) {
-            addVerticalCarved(
-                info = info,
-                centerX = centerX,
-                outerFraction = 0.72f,
-                bottomFraction = 0.70f,
-                innerSlug = "psoas-major",
-                innerParent = "lower-back",
-                outerSlug = "quadratus-lumborum",
-                outerParent = "lower-back",
-                pieces = pieces,
-                splitLines = splitLines,
-                fallbackSlug = "quadratus-lumborum",
-            )
-        } else {
-            pieces.add(piece("quadratus-lumborum", "lower-back", info.path))
-        }
-    }
+    infos.forEach { pieces.add(piece("erector-spinae", "lower-back", it.path)) }
 }
 
 private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
@@ -1043,8 +784,8 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
         if (part.slug in DERIVED_SUBGROUP_SLUGS || part.slug in HIDDEN_ON_MAP_SLUGS) return@forEach
         when (part.slug) {
             "abs" -> {
-                addAbsSide(part.left, centerX, pieces, splitLines)
-                addAbsSide(part.right, centerX, pieces, splitLines)
+                addAbsSide(part.left, pieces)
+                addAbsSide(part.right, pieces)
                 addPlain(part.common, "abs", pieces)
             }
             "quadriceps" -> {
@@ -1094,8 +835,8 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
             }
             "gluteal" -> {
                 addPlain(part.common, "gluteal", pieces)
-                addGlutealSide(part.left, centerX, pieces, splitLines)
-                addGlutealSide(part.right, centerX, pieces, splitLines)
+                addGlutealSide(part.left, pieces)
+                addGlutealSide(part.right, pieces)
             }
             "adductors" -> {
                 addPlain(part.common, "adductors", pieces)
@@ -1104,13 +845,13 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
             }
             "upper-back" -> {
                 addPlain(part.common, "upper-back", pieces)
-                addUpperBackSide(part.left, centerX, pieces, splitLines)
-                addUpperBackSide(part.right, centerX, pieces, splitLines)
+                addUpperBackSide(part.left, pieces)
+                addUpperBackSide(part.right, pieces)
             }
             "lower-back" -> {
                 addPlain(part.common, "lower-back", pieces)
-                addLowerBackSide(part.left, centerX, pieces, splitLines)
-                addLowerBackSide(part.right, centerX, pieces, splitLines)
+                addLowerBackSide(part.left, pieces)
+                addLowerBackSide(part.right, pieces)
             }
             else -> {
                 addPlain(part.common, part.slug, pieces)

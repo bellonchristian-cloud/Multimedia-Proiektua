@@ -3,6 +3,7 @@ package eus.christian.myapplication
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.media.MuscleMapAssets
+import eus.christian.myapplication.feature.recovery.MAP_HIDDEN_MUSCLE_IDS
 import eus.christian.myapplication.feature.recovery.mapPieceSlugs
 import eus.christian.myapplication.feature.recovery.muscleListSections
 import kotlinx.coroutines.runBlocking
@@ -18,18 +19,25 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MuscleMapPiecesTest {
     @Test
-    fun everyLeafMuscleHasItsOwnDrawnPieceUsingExistingPaths() = runBlocking {
+    fun superficialMusclesUseMapPiecesAndHiddenOnesAreOmitted() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val assets = MuscleMapAssets(context)
         val leafIds = muscleListSections.flatMap { section ->
             if (section.partIds.isNotEmpty()) section.partIds else listOf(section.id)
         }.toSet()
+        assertTrue(
+            "músculos ocultos que no están en la taxonomía: ${MAP_HIDDEN_MUSCLE_IDS - leafIds}",
+            (MAP_HIDDEN_MUSCLE_IDS - leafIds).isEmpty(),
+        )
+        val expected = leafIds - MAP_HIDDEN_MUSCLE_IDS
         listOf("male", "female").forEach { gender ->
             val drawn = listOf("front", "back").flatMap { side ->
                 mapPieceSlugs(assets.load(gender, side))
             }.toSet()
-            val missing = leafIds - drawn
-            assertTrue("$gender: músculos sin pieza dibujada: $missing", missing.isEmpty())
+            val missing = expected - drawn
+            val hiddenDrawn = drawn intersect MAP_HIDDEN_MUSCLE_IDS
+            assertTrue("$gender: músculos superficiales sin pieza dibujada: $missing", missing.isEmpty())
+            assertTrue("$gender: músculos profundos/estabilizadores dibujados: $hiddenDrawn", hiddenDrawn.isEmpty())
         }
     }
 }
