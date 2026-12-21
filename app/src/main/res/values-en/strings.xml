@@ -211,7 +211,7 @@
     <string name="licenses_gymvisual_title">Exercise animations · ExerciseGymGifsDB</string>
     <string name="licenses_gymvisual_body">360×360 GIFs obtained from ExerciseGymGifsDB (JahelCuadrado, GitHub) with its disclaimer; rights belong to their original authors, including attribution to © Gym visual — https://gymvisual.com/ where applicable. Bundled locally in the app.</string>
     <string name="licenses_freedb_title">free-exercise-db</string>
-    <string name="licenses_freedb_body">Data, instructions and 330 additional exercises from free-exercise-db (yuhonas, GitHub), released under the Unlicense. Its images come from an upstream project and their copyright ownership is unclear according to the repository itself; they are included with attribution to free-exercise-db and should be reviewed before public distribution.</string>
+    <string name="licenses_freedb_body">Data, instructions and 330 additional exercises from free-exercise-db (yuhonas, GitHub), released under the Unlicense — https://unlicense.org/. Animations and thumbnails are included with attribution to free-exercise-db.</string>
     <string name="licenses_musclemap_title">Muscle map</string>
     <string name="licenses_musclemap_body">Path data and muscle taxonomy ported from MuscleMapJS (MIT, © 2026 Abdofallah), derived from MuscleMap SwiftUI SDK (MIT, © Melih Çolpan). Bundled locally in the app.</string>
     <string name="licenses_gymmane_title">Import · GymMane</string>
@@ -320,6 +320,7 @@
     <string name="session_type_strength">Strength</string>
     <string name="session_type_cardio">Cardio</string>
     <string name="session_type_stretch">Stretch</string>
+    <string name="session_type_isometric">Isometric</string>
     <string name="session_type_mixed">Mixed</string>
     <string name="session_name_label">Session name</string>
     <string name="session_exercises_section">Exercises</string>

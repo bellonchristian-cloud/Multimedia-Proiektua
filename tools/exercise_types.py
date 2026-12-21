@@ -1,4 +1,4 @@
-"""Clasificación de tipos de ejercicio del catálogo (fuerza, cardio y estiramiento)."""
+"""Clasificación de tipos de ejercicio del catálogo (fuerza, isométrico, cardio y estiramiento)."""
 from __future__ import annotations
 
 import re
@@ -82,3 +82,49 @@ def is_stretch_exercise(name_original: str, exercise_id: str | None = None) -> b
     if exercise_id is not None and str(exercise_id) in STRETCH_EXTRA_IDS:
         return True
     return name in STRETCH_EXTRA_NAMES
+
+
+# Ejercicios isométricos (contracción estática, sin rango de movimiento):
+# planchas, puentes laterales, levers, planches, cargas estáticas y pinzas.
+# Se excluyen los paseos/carretillas cargadas (farmers walk, yoke, rickshaw, Conan's wheel),
+# que son desplazamientos, y los estiramientos (tienen su propio tipo).
+ISOMETRIC_IDS = {
+    "0020", "0500", "0705", "0854", "1297", "2135",
+    "3296", "3297", "3298", "3299", "3300", "3301", "3302", "3303",
+    "3419", "3420", "3544", "3665",
+    "5271", "5280", "5328", "5329", "5406", "5407", "5418",
+}
+ISOMETRIC_NAMES = {
+    "balance board",
+    "isometric wipers",
+    "side bridge v. 2",
+    "weighted standing hand squeeze",
+    "isometric chest squeeze",
+    "weighted front plank",
+    "front lever",
+    "back lever",
+    "straddle planche",
+    "full planche",
+    "lean planche",
+    "frog planche",
+    "handstand",
+    "flag",
+    "l-sit on floor",
+    "v-sit on floor",
+    "bodyweight incline side plank",
+    "power point plank",
+    "crucifix",
+    "downward facing balance",
+    "isometric neck exercise - front and back",
+    "isometric neck exercise - sides",
+    "plank",
+    "plate pinch",
+    "prone manual hamstring",
+}
+
+
+def is_isometric_exercise(name_original: str, exercise_id: str | None = None) -> bool:
+    """Devuelve True para ejercicios isométricos (por ID o por nombre curado)."""
+    if exercise_id is not None and str(exercise_id) in ISOMETRIC_IDS:
+        return True
+    return (name_original or "").strip().lower() in ISOMETRIC_NAMES

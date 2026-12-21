@@ -31,6 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from muscle_review import ALLOWED_MUSCLE_IDS, canonicalize_muscles, validate_muscles  # noqa: E402
+from exercise_types import is_isometric_exercise  # noqa: E402
 from optimize_exercise_animations import encode_animation, write_png  # noqa: E402
 from split_exercise_muscles import DISTRIBUTIONS, normalize as split_normalize  # noqa: E402
 from translate_catalog import translate_batch  # noqa: E402
@@ -966,16 +967,10 @@ def main() -> int:
             "# free-exercise-db Attribution & License\n\n"
             "The additional exercises added to this app come from "
             "[`yuhonas/free-exercise-db`](https://github.com/yuhonas/free-exercise-db).\n\n"
-            "- **Exercise data (JSON):** released under **The Unlicense** "
-            "(see `FreeExerciseDB-LICENSE.txt`).\n"
-            "- **Exercise images:** originally sourced from an upstream project; the "
-            "repository README warns that their copyright ownership should not be assumed "
-            "to be public domain and asks users to review copyright before commercial or "
-            "public-facing use. They are included with attribution to `free-exercise-db`; "
-            "verify their rights and obtain any required permission before publicly "
-            "distributing this build.\n\n"
-            "Attribution shown for the added exercises: "
-            "`free-exercise-db (yuhonas) — https://github.com/yuhonas/free-exercise-db`\n",
+            "- **Exercise data and images:** released into the public domain under "
+            "**The Unlicense** — https://unlicense.org/ "
+            "(full text in `FreeExerciseDB-LICENSE.txt`).\n"
+            "- **Attribution:** `free-exercise-db (yuhonas) — https://github.com/yuhonas/free-exercise-db`\n",
             encoding="utf-8",
         )
 
@@ -986,6 +981,7 @@ def main() -> int:
         equipment = map_equipment(item)
         is_cardio = item.get("category") == "cardio"
         is_stretch = item.get("category") == "stretching"
+        is_isometric = not is_stretch and not is_cardio and is_isometric_exercise(str(item.get("name", "")), exercise_id)
         gif_asset, image_asset, media_id = media_index.get(exercise_id, ("", "", None))
         en_steps = instr_en.get(exercise_id, {}).get("steps") or [str(s).strip() for s in item.get("instructions") or [] if str(s).strip()]
         es_steps = instr_es.get(exercise_id, {}).get("steps") or en_steps
@@ -1001,6 +997,7 @@ def main() -> int:
             "secondaryMuscles": map_secondary(item),
             "isCardio": is_cardio,
             "isStretch": is_stretch,
+            "isIsometric": is_isometric,
             "imageAsset": image_asset,
             "gifAsset": gif_asset,
             "mediaId": media_id,

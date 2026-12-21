@@ -57,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(37, catalog.exercises.count { it.isCardio })
         assertEquals(141, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 34)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 35)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -144,6 +144,13 @@ class CatalogReviewIntegrityTest {
         assertFalse(byId.getValue("0025").isStretch)
         // free-exercise-db-etik gehitutako ariketak.
         assertEquals(330, catalog.exercises.count { it.id.toInt() >= 5202 })
+        assertEquals(25, catalog.exercises.count { it.isIsometric })
+        assertTrue(catalog.exercises.none { it.isIsometric && (it.isCardio || it.isStretch) })
+        assertTrue(byId.getValue("5406").isIsometric) // plank
+        assertTrue(byId.getValue("3296").isIsometric) // front lever
+        assertTrue(byId.getValue("0020").isIsometric) // balance board
+        assertTrue(byId.getValue("0025").isIsometric.not()) // barbell bench press
+        assertTrue(byId.getValue("1512").isIsometric.not()) // all fours squad stretch
         assertTrue(byId.getValue("5202").isStretch) // 90/90 hamstring
         assertTrue(byId.getValue("5466").isStretch.not()) // side jackknife (strength)
         assertTrue(byId.getValue("5448").isStretch) // scissor kick (stretching)

@@ -65,6 +65,7 @@ data class ExerciseEntity(
     val secondaryMusclesJson: String = "[]",
     val isCardio: Boolean = false,
     @ColumnInfo(defaultValue = "0") val isStretch: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isIsometric: Boolean = false,
     val imageAsset: String = "",
     val gifAsset: String = "",
     val mediaId: String? = null,
@@ -76,6 +77,7 @@ val ExerciseEntity.exerciseType: ExerciseType
     get() = when {
         isCardio -> ExerciseType.CARDIO
         isStretch -> ExerciseType.STRETCH
+        isIsometric -> ExerciseType.ISOMETRIC
         else -> ExerciseType.STRENGTH
     }
 

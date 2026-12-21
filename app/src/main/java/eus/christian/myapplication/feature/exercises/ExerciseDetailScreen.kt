@@ -166,9 +166,13 @@ fun ExerciseDetailScreen(
         EmberCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 val stretchLabel = stringResource(R.string.session_type_stretch)
-                SectionLabel(
-                    "$categoryLabel · $equipmentLabel" + if (exercise.isStretch) " · $stretchLabel" else "",
-                )
+                val isometricLabel = stringResource(R.string.session_type_isometric)
+                val typeSuffix = when {
+                    exercise.isStretch -> " · $stretchLabel"
+                    exercise.isIsometric -> " · $isometricLabel"
+                    else -> ""
+                }
+                SectionLabel("$categoryLabel · $equipmentLabel$typeSuffix")
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = displayName,

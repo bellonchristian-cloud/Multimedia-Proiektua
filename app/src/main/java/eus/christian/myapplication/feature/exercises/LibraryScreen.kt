@@ -107,6 +107,7 @@ fun LibraryScreen(
         val allLabel = stringResource(R.string.library_filter_all)
         val cardioLabel = stringResource(R.string.session_type_cardio)
         val strengthLabel = stringResource(R.string.session_type_strength)
+        val isometricLabel = stringResource(R.string.session_type_isometric)
         val stretchLabel = stringResource(R.string.session_type_stretch)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -143,17 +144,20 @@ fun LibraryScreen(
                 label = stringResource(R.string.library_filter_type),
                 value = when (state.exerciseType) {
                     ExerciseType.STRENGTH -> strengthLabel
+                    ExerciseType.ISOMETRIC -> isometricLabel
                     ExerciseType.CARDIO -> cardioLabel
                     ExerciseType.STRETCH -> stretchLabel
                 },
                 options = listOf(
                     "strength" to strengthLabel,
+                    "isometric" to isometricLabel,
                     "cardio" to cardioLabel,
                     "stretch" to stretchLabel,
                 ),
                 allLabel = allLabel,
                 onSelect = { key ->
                     val type = when (key) {
+                        "isometric" -> ExerciseType.ISOMETRIC
                         "cardio" -> ExerciseType.CARDIO
                         "stretch" -> ExerciseType.STRETCH
                         else -> ExerciseType.STRENGTH
@@ -280,6 +284,7 @@ fun LibraryScreen(
                                 }
                                 val typeBadge = when (item.row.exercise.exerciseType) {
                                     ExerciseType.CARDIO -> "CARDIO"
+                                    ExerciseType.ISOMETRIC -> isometricLabel
                                     ExerciseType.STRETCH -> stretchLabel
                                     ExerciseType.STRENGTH -> null
                                 }

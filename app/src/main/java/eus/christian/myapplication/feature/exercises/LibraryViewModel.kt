@@ -54,6 +54,7 @@ data class LibraryUiState(
     val muscleEmphasisFilter: String? = null,
     val muscleGroups: List<String> = emptyList(),
     val strengthEquipments: List<String> = emptyList(),
+    val isometricEquipments: List<String> = emptyList(),
     val cardioEquipments: List<String> = emptyList(),
     val stretchEquipments: List<String> = emptyList(),
     val muscleEmphasisOptions: List<String> = emptyList(),
@@ -68,6 +69,7 @@ data class LibraryUiState(
     val visibleEquipments: List<String>
         get() = when (exerciseType) {
             ExerciseType.STRENGTH -> strengthEquipments
+            ExerciseType.ISOMETRIC -> isometricEquipments
             ExerciseType.CARDIO -> cardioEquipments
             ExerciseType.STRETCH -> stretchEquipments
         }
@@ -173,18 +175,22 @@ class LibraryViewModel @Inject constructor(
                 val strengthEquipments = rows
                     .filter { it.row.exercise.exerciseType == ExerciseType.STRENGTH }
                     .map { it.row.exercise.equipment }.distinct().sorted()
+                val isometricEquipments = rows
+                    .filter { it.row.exercise.exerciseType == ExerciseType.ISOMETRIC }
+                    .map { it.row.exercise.equipment }.distinct().sorted()
                 val cardioEquipments = rows
                     .filter { it.row.exercise.exerciseType == ExerciseType.CARDIO }
                     .map { it.row.exercise.equipment }.distinct().sorted()
                 val stretchEquipments = rows
                     .filter { it.row.exercise.exerciseType == ExerciseType.STRETCH }
                     .map { it.row.exercise.equipment }.distinct().sorted()
-                val equipments = (strengthEquipments + cardioEquipments + stretchEquipments).distinct().sorted()
+                val equipments = (strengthEquipments + isometricEquipments + cardioEquipments + stretchEquipments).distinct().sorted()
                 val loadedState = _state.value.copy(
                     loading = false,
                     totalCount = data.size,
                     muscleGroups = muscleGroups,
                     strengthEquipments = strengthEquipments,
+                    isometricEquipments = isometricEquipments,
                     cardioEquipments = cardioEquipments,
                     stretchEquipments = stretchEquipments,
                     muscleEmphasisOptions = emphasisOptions,
@@ -224,6 +230,7 @@ class LibraryViewModel @Inject constructor(
         if (current.exerciseType == type) return
         val targetEquipments = when (type) {
             ExerciseType.STRENGTH -> current.strengthEquipments
+            ExerciseType.ISOMETRIC -> current.isometricEquipments
             ExerciseType.CARDIO -> current.cardioEquipments
             ExerciseType.STRETCH -> current.stretchEquipments
         }

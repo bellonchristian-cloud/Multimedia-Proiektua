@@ -24,7 +24,7 @@ from pathlib import Path
 
 from muscle_roles import refine_roles
 from muscle_review import load_review, reviewed_muscles
-from exercise_types import is_stretch_exercise
+from exercise_types import is_isometric_exercise, is_stretch_exercise
 
 MUSCLE_MAP: dict[str, list[str]] = {
     "abs": ["abs"],
@@ -294,6 +294,7 @@ def main() -> int:
         all_unmapped.update(unmapped)
         is_cardio = item.get("body_part") == "cardio" or item.get("target") == "cardiovascular system"
         is_stretch = is_stretch_exercise(item.get("name", ""), exercise_id)
+        is_isometric = not is_stretch and is_isometric_exercise(item.get("name", ""), exercise_id)
         reviewed = reviewed_muscles(muscle_review, exercise_id, is_cardio=is_cardio)
         if reviewed is None:
             print(f"Falta revisión muscular para {exercise_id}", file=sys.stderr)
@@ -344,6 +345,7 @@ def main() -> int:
             "secondaryMuscles": item.get("secondary_muscles", []) or [],
             "isCardio": is_cardio,
             "isStretch": is_stretch,
+            "isIsometric": is_isometric,
             "imageAsset": f"exercises/images/{image_name}" if image_name else "",
             "gifAsset": f"exercises/videos/{video_name}" if video_name else "",
             "mediaId": item.get("media_id"),

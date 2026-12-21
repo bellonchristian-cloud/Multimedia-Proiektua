@@ -2,6 +2,7 @@ package eus.christian.myapplication
 
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
@@ -70,6 +71,15 @@ class LibraryTypesTest {
                     target = "hamstrings",
                     isStretch = true,
                 ),
+                ExerciseEntity(
+                    id = "iso1",
+                    nameOriginal = "plank",
+                    category = "waist",
+                    bodyPart = "waist",
+                    equipment = "body weight",
+                    target = "abs",
+                    isIsometric = true,
+                ),
             ),
         )
         viewModel = LibraryViewModel(database.exerciseDao(), Taxonomy(context))
@@ -81,14 +91,14 @@ class LibraryTypesTest {
     }
 
     @Test
-    fun typeFilterSeparatesStrengthCardioAndStretch() {
+    fun typeFilterSeparatesStrengthIsometricCardioAndStretch() {
         composeRule.setContent {
             AppTheme {
                 LibraryScreen(viewModel = viewModel)
             }
         }
         composeRule.waitUntilIdle(10_000) {
-            !viewModel.state.value.loading && viewModel.state.value.totalCount == 3
+            !viewModel.state.value.loading && viewModel.state.value.totalCount == 4
         }
         assertEquals(ExerciseType.STRENGTH, viewModel.state.value.exerciseType)
         assertEquals(listOf("str1"), viewModel.state.value.rows.map { it.row.exercise.id })
@@ -96,6 +106,17 @@ class LibraryTypesTest {
         composeRule.onNodeWithText("hamstring stretch").assertDoesNotExist()
 
         composeRule.onNodeWithText("Fuerza").performClick()
+        composeRule.onNodeWithText("Isométrico").performClick()
+        composeRule.waitUntilIdle(5_000) {
+            viewModel.state.value.exerciseType == ExerciseType.ISOMETRIC &&
+                viewModel.state.value.rows.map { it.row.exercise.id } == listOf("iso1")
+        }
+        composeRule.onNodeWithText("plank").assertExists()
+        composeRule.onNodeWithText("barbell bench press").assertDoesNotExist()
+        assertEquals(listOf("body weight"), viewModel.state.value.visibleEquipments)
+        assertEquals(emptyList<String>(), viewModel.state.value.visibleMuscleEmphasisOptions)
+
+        composeRule.onAllNodesWithText("Isométrico")[0].performClick()
         composeRule.onNodeWithText("Cardio").performClick()
         composeRule.waitUntilIdle(5_000) {
             viewModel.state.value.exerciseType == ExerciseType.CARDIO &&

@@ -22,6 +22,7 @@ data class CatalogExercise(
     val secondaryMuscles: List<String> = emptyList(),
     val isCardio: Boolean = false,
     val isStretch: Boolean = false,
+    val isIsometric: Boolean = false,
     val imageAsset: String = "",
     val gifAsset: String = "",
     val mediaId: String? = null,

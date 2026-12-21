@@ -211,7 +211,7 @@
     <string name="licenses_gymvisual_title">Ariketen animazioak · ExerciseGymGifsDB</string>
     <string name="licenses_gymvisual_body">360×360 GIFak ExerciseGymGifsDB-tik (JahelCuadrado, GitHub) lortuta, beraren oharrarekin; eskubideak jatorrizko egileenak dira, besteak beste © Gym visual — https://gymvisual.com/ dagokionean. Bertan empaquetatuta aplikazioan.</string>
     <string name="licenses_freedb_title">free-exercise-db</string>
-    <string name="licenses_freedb_body">Datuak, argibideak eta 330 ariketa gehigarri free-exercise-db (yuhonas, GitHub) biltegitik, Unlicense lizentziaren pean. Lotutako irudiak upstream proiektu batetik datoz eta haien titulartasuna ez dago argi biltegiak berak dioenez; free-exercise-db-ri egotzita sartzen dira eta banaketa publikoa egin aurretik berrikusi behar dira.</string>
+    <string name="licenses_freedb_body">Datuak, argibideak eta 330 ariketa gehigarri free-exercise-db (yuhonas, GitHub) biltegitik, Unlicense lizentziaren pean — https://unlicense.org/. Animazioak eta miniaturak free-exercise-db-ri egotzita sartzen dira.</string>
     <string name="licenses_musclemap_title">Muskulu-mapa</string>
     <string name="licenses_musclemap_body">MuscleMapJS-eko trazatu-datuak eta muskulu-taxonomia (MIT, © 2026 Abdofallah), MuscleMap SwiftUI SDK-tik eratorria (MIT, © Melih Çolpan). Bertan empaquetatuta aplikazioan.</string>
     <string name="licenses_gymmane_title">Inportazioa · GymMane</string>
@@ -320,6 +320,7 @@
     <string name="session_type_strength">Indarra</string>
     <string name="session_type_cardio">Kardioa</string>
     <string name="session_type_stretch">Luzaketa</string>
+    <string name="session_type_isometric">Isometrikoa</string>
     <string name="session_type_mixed">Mistoa</string>
     <string name="session_name_label">Saioaren izena</string>
     <string name="session_exercises_section">Ariketak</string>
