@@ -1,6 +1,7 @@
 package eus.christian.myapplication.feature.recovery
 
 import android.graphics.Path as AndroidPath
+import android.graphics.PathMeasure
 import android.graphics.RectF
 import android.graphics.Region
 import androidx.compose.foundation.Canvas
@@ -46,8 +47,11 @@ import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.domain.model.MuscleRecovery
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 private const val FAR_COORD = 10000f
 private val SEPARATOR_COLOR = Color(0xFF0A0A0A)
@@ -302,7 +306,46 @@ private fun addThreeVerticalParts(
     if (middlePath == null && outerPath == null) pieces.add(piece(middleSlug, parentSlug, restPath))
 }
 
-/** Bíceps braquial: cabeza corta hacia dentro (medial) y larga hacia fuera (lateral). */
+/**
+ * Dirección del eje largo del bíceps (centro y pendiente dx/dy) a partir de su contorno,
+ * para cortarlo de arriba abajo siguiendo la inclinación del brazo.
+ */
+private fun principalAxis(path: AndroidPath): Triple<Float, Float, Float>? = runCatching {
+    val measure = PathMeasure(path, false)
+    val length = measure.length
+    if (length <= 0f) return@runCatching null
+    val steps = 96
+    val position = FloatArray(2)
+    val tangent = FloatArray(2)
+    var sx = 0.0
+    var sy = 0.0
+    var sxx = 0.0
+    var syy = 0.0
+    var sxy = 0.0
+    for (i in 0 until steps) {
+        measure.getPosTan(length * i / steps, position, tangent)
+        val x = position[0].toDouble()
+        val y = position[1].toDouble()
+        sx += x
+        sy += y
+        sxx += x * x
+        syy += y * y
+        sxy += x * y
+    }
+    val meanX = sx / steps
+    val meanY = sy / steps
+    val cxx = sxx / steps - meanX * meanX
+    val cyy = syy / steps - meanY * meanY
+    val cxy = sxy / steps - meanX * meanY
+    if (cxx + cyy <= 0.0) return@runCatching null
+    val theta = 0.5 * atan2(2.0 * cxy, cxx - cyy)
+    val dx = cos(theta)
+    val dy = sin(theta)
+    if (abs(dy) < 0.2) return@runCatching null
+    Triple(meanX.toFloat(), meanY.toFloat(), (dx / dy).toFloat())
+}.getOrNull()
+
+/** Bíceps braquial: corte longitudinal de arriba abajo siguiendo el ángulo del brazo; cabeza corta hacia dentro y larga hacia fuera. */
 private fun addBicepsSide(
     paths: List<String>,
     centerX: Float,
@@ -310,12 +353,32 @@ private fun addBicepsSide(
     splitLines: MutableList<SplitLine>,
 ) {
     paths.mapNotNull { parsePathInfo(it) }.forEach { info ->
+        val axis = principalAxis(info.androidPath)
+        val topX: Float
+        val bottomX: Float
+        if (axis != null) {
+            val (meanX, meanY, slope) = axis
+            topX = meanX + (info.bounds.top - meanY) * slope
+            bottomX = meanX + (info.bounds.bottom - meanY) * slope
+        } else {
+            topX = info.bounds.centerX()
+            bottomX = info.bounds.centerX()
+        }
+        val leftSide = info.bounds.centerX() < centerX
+        fun fractionFromOuter(x: Float): Float =
+            if (leftSide) {
+                (x - info.bounds.left) / info.bounds.width()
+            } else {
+                (info.bounds.right - x) / info.bounds.width()
+            }
+        val topFraction = fractionFromOuter(topX).coerceIn(0.05f, 0.95f)
+        val bottomFraction = fractionFromOuter(bottomX).coerceIn(0.05f, 0.95f)
         val split = verticalSplit(
             bounds = info.bounds,
             centerX = centerX,
-            topFraction = 0.50f,
-            bottomFraction = 0.50f,
-            bowFraction = 0.02f,
+            topFraction = topFraction,
+            bottomFraction = bottomFraction,
+            bowFraction = 0.0f,
         )
         val inner = intersectPath(info.androidPath, split.first)
         val outer = intersectPath(info.androidPath, split.second)
