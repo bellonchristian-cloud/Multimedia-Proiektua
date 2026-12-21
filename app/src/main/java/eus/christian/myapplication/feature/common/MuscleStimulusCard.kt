@@ -37,6 +37,7 @@ import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.feature.recovery.MuscleMapCanvas
+import eus.christian.myapplication.feature.recovery.MuscleMapZones
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -65,9 +66,10 @@ fun MuscleStimulusCard(
     LaunchedEffect(gender, side) {
         asset = runCatching { assets.load(if (gender == "female") "female" else "male", side) }.getOrNull()
     }
-    val maxValue = remember(values) { values.values.maxOrNull() ?: 0.0 }
-    val colorMap = remember(values, maxValue, colors) {
-        values.mapValues { (_, raw) ->
+    val mapValues = remember(values) { MuscleMapZones.mergeStimulus(values) }
+    val maxValue = remember(mapValues) { mapValues.values.maxOrNull() ?: 0.0 }
+    val colorMap = remember(mapValues, maxValue, colors) {
+        mapValues.mapValues { (_, raw) ->
             val value = raw.coerceAtLeast(0.0)
             if (value <= 0.0 || maxValue <= 0.0) {
                 colors.mutedFill
@@ -82,12 +84,13 @@ fun MuscleStimulusCard(
         }
     }
     fun stimulusFor(slug: String): Double {
-        values[slug]?.let { return it }
+        val zone = MuscleMapZones.zoneFor(slug)
+        mapValues[zone]?.let { return it }
         val group = RecoveryEngine.groupIdFor(slug) ?: return 0.0
-        return values.filterKeys { RecoveryEngine.groupIdFor(it) == group }.values.sum()
+        return mapValues.filterKeys { RecoveryEngine.groupIdFor(it) == group }.values.sum()
     }
     Column(modifier = modifier) {
-        if (values.isEmpty()) {
+        if (mapValues.isEmpty()) {
             Text(
                 text = stringResource(R.string.muscle_stimulus_empty),
                 style = MaterialTheme.typography.bodySmall,

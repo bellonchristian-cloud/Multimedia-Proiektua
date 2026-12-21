@@ -57,11 +57,9 @@ private val builtMapCache = ConcurrentHashMap<String, BuiltMuscleMap>()
 private fun assetCacheKey(asset: MuscleBodyAsset): String =
     "${asset.hashCode()}|${asset.parts.size}"
 
-/** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
+/** Partes demasiado pequeñas o poco relevantes que no se muestran con trazado propio en el mapa. */
 private val HIDDEN_ON_MAP_SLUGS = setOf(
     "hip-flexors", "serratus", "gluteus-minimus", "multifidus", "psoas-major", "head", "hair",
-    "gracilis", "levator-scapulae", "pectoralis-minor", "sartorius", "tensor-fasciae-latae",
-    "transverse-abdominis",
 )
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
@@ -768,8 +766,13 @@ fun MuscleMapCanvas(
         selectedMuscleId?.let { selected ->
             val ownPieces = pieces.filter { it.slug == selected }
             ownPieces.ifEmpty {
-                val groupId = RecoveryEngine.groupIdFor(selected) ?: selected
-                pieces.filter { it.parentSlug == groupId || RecoveryEngine.groupIdFor(it.slug) == groupId }
+                val zone = MuscleMapZones.zoneFor(selected)
+                val groupId = if (zone != selected) zone else RecoveryEngine.groupIdFor(selected) ?: selected
+                pieces.filter { parsed ->
+                    parsed.slug == groupId ||
+                        parsed.parentSlug == groupId ||
+                        RecoveryEngine.groupIdFor(parsed.slug) == groupId
+                }
             }
         }.orEmpty()
     }
@@ -786,12 +789,16 @@ fun MuscleMapCanvas(
                 ?: customColors[slug]
                 ?: if (slug == "hair") colors.bgRaised2 else colors.mutedFill
         }
-        val effectiveSlug = if (recovery.containsKey(slug)) {
-            slug
-        } else {
-            pieces.firstOrNull { it.slug == slug }?.parentSlug ?: slug
-        }
-        val state = recovery[effectiveSlug] ?: return if (slug == "hair") colors.bgRaised2 else colors.mutedFill
+        val state = MuscleMapZones.mergedRecovery(slug, recovery)
+            ?: run {
+                val effectiveSlug = if (recovery.containsKey(slug)) {
+                    slug
+                } else {
+                    pieces.firstOrNull { it.slug == slug }?.parentSlug ?: slug
+                }
+                recovery[effectiveSlug]
+            }
+            ?: return if (slug == "hair") colors.bgRaised2 else colors.mutedFill
         return recoveryColorForPercent(
             state.recoveryPercent,
             colors.danger,
