@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +36,7 @@ import eus.christian.myapplication.core.util.Taxonomy
 import eus.christian.myapplication.core.util.contentLanguage
 import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.feature.recovery.MuscleMapCanvas
+import eus.christian.myapplication.feature.recovery.muscleMapHeight
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,10 +111,7 @@ fun MuscleStimulusCard(
         val bodyAsset = asset
         if (bodyAsset != null) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val mapRatio = (bodyAsset.viewBox.width / bodyAsset.viewBox.height)
-                    .toFloat()
-                    .coerceIn(0.30f, 0.85f)
-                val mapHeight = (maxWidth / mapRatio).coerceIn(180.dp, 340.dp)
+                val mapHeight = muscleMapHeight(maxWidth, bodyAsset.viewBox)
                 MuscleMapCanvas(
                     asset = bodyAsset,
                     recovery = emptyMap(),
@@ -122,7 +119,6 @@ fun MuscleStimulusCard(
                     onMuscleClick = { selectedMuscleId = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 180.dp)
                         .height(mapHeight),
                     colorsOverride = colorMap,
                     interactive = true,

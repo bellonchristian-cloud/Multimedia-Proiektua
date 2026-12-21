@@ -146,11 +146,8 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                 Spacer(Modifier.height(6.dp))
                 val bodyAsset = state.bodyAsset
                 if (bodyAsset != null && overview != null) {
-                    val mapRatio = (bodyAsset.viewBox.width / bodyAsset.viewBox.height)
-                        .toFloat()
-                        .coerceIn(0.30f, 0.85f)
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val mapHeight = (maxWidth / mapRatio).coerceAtMost(680.dp)
+                        val mapHeight = muscleMapHeight(maxWidth, bodyAsset.viewBox)
                         MuscleMapCanvas(
                             asset = bodyAsset,
                             recovery = overview.muscles,

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -33,11 +34,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eus.christian.myapplication.R
 import eus.christian.myapplication.core.designsystem.feedback.rememberFeedback
 import eus.christian.myapplication.core.designsystem.feedback.UiSound
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
+import eus.christian.myapplication.core.media.BodyViewBox
 import eus.christian.myapplication.core.media.MuscleBodyAsset
 import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.domain.model.MuscleRecovery
@@ -1122,6 +1125,18 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
 internal fun mapPieceSlugs(asset: MuscleBodyAsset): Set<String> =
     buildMap(asset).pieces.mapTo(mutableSetOf()) { it.slug }
 
+/** Altura proporcional al cuerpo del mapa, igual en Recuperación, planes y sesiones. */
+internal fun muscleMapHeight(
+    maxWidth: Dp,
+    viewBox: BodyViewBox,
+    maxHeight: Dp = 680.dp,
+): Dp {
+    val mapRatio = (viewBox.width / viewBox.height)
+        .toFloat()
+        .coerceIn(0.30f, 0.85f)
+    return (maxWidth / mapRatio).coerceAtMost(maxHeight)
+}
+
 @Composable
 fun MuscleMapCanvas(
     asset: MuscleBodyAsset,
@@ -1250,6 +1265,7 @@ fun MuscleMapCanvas(
             var lastTapSlug: String? = null
             var lastTapDownTime = 0L
             var lastTapPreSelected: String? = null
+            var lastEmptyTapDownTime: Long? = null
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var transformed = false
@@ -1336,10 +1352,24 @@ fun MuscleMapCanvas(
                 }
                 if (!transformed && !canceledTap && !multiTouch) {
                     val up = upPosition ?: return@awaitEachGesture
-                    val hit = hitAt(up) ?: return@awaitEachGesture
-                    if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
+                    val hit = hitAt(up)?.takeUnless { it.slug in NON_INTERACTIVE_SLUGS }
                     val timeout = viewConfiguration.doubleTapTimeoutMillis
-                    val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
+                    val tapTime = down.uptimeMillis
+                    if (hit == null) {
+                        val previousEmptyTap = lastEmptyTapDownTime
+                        lastTapSlug = null
+                        lastTapPreSelected = null
+                        if (previousEmptyTap != null && tapTime - previousEmptyTap <= timeout) {
+                            lastEmptyTapDownTime = null
+                            zoomState.floatValue = MuscleMapTransform.MIN_ZOOM
+                            panState.value = Offset.Zero
+                        } else {
+                            lastEmptyTapDownTime = tapTime
+                        }
+                        return@awaitEachGesture
+                    }
+                    lastEmptyTapDownTime = null
+                    val samePiece = lastTapSlug == hit.slug && tapTime - lastTapDownTime <= timeout
                     if (samePiece) {
                         val preSelected = lastTapPreSelected
                         lastTapSlug = null
@@ -1351,7 +1381,7 @@ fun MuscleMapCanvas(
                         currentOnMuscleClick(target)
                     } else {
                         lastTapSlug = hit.slug
-                        lastTapDownTime = down.uptimeMillis
+                        lastTapDownTime = tapTime
                         lastTapPreSelected = currentSelectedId
                         currentFeedback(UiSound.SELECTION)
                         currentOnMuscleClick(hit.slug)
@@ -1392,45 +1422,47 @@ fun MuscleMapCanvas(
         )
         val viewportCenter = Offset(size.width / 2f, size.height / 2f)
         val strokeScale = (scaleValue * zoom).coerceAtLeast(0.0001f)
-        withTransform({
-            translate(left = pan.x, top = pan.y)
-            scale(scaleX = zoom, scaleY = zoom, pivot = viewportCenter)
-        }) {
-            translate(left = offsetX - vb.originX.toFloat() * scaleValue, top = offsetY - vb.originY.toFloat() * scaleValue) {
-                scale(scaleX = scaleValue, scaleY = scaleValue, pivot = Offset.Zero) {
-                    val separatorStroke = Stroke(
-                        width = 1.1.dp.toPx() / strokeScale,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    )
-                    val splitStroke = Stroke(
-                        width = 1.7.dp.toPx() / strokeScale,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    )
-                    val highlightStroke = Stroke(
-                        width = 1.9.dp.toPx() / strokeScale,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    )
-                    coloredPieces.forEach { (parsed, color) ->
-                        drawPath(path = parsed.path, color = color)
-                    }
-                    // Líneas negras entre músculos y subpartes existentes (incluidas las curvas de división).
-                    coloredPieces.forEach { (parsed, _) ->
-                        if (parsed.slug != "hair") {
-                            drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+        clipRect {
+            withTransform({
+                translate(left = pan.x, top = pan.y)
+                scale(scaleX = zoom, scaleY = zoom, pivot = viewportCenter)
+            }) {
+                translate(left = offsetX - vb.originX.toFloat() * scaleValue, top = offsetY - vb.originY.toFloat() * scaleValue) {
+                    scale(scaleX = scaleValue, scaleY = scaleValue, pivot = Offset.Zero) {
+                        val separatorStroke = Stroke(
+                            width = 1.1.dp.toPx() / strokeScale,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
+                        val splitStroke = Stroke(
+                            width = 1.7.dp.toPx() / strokeScale,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
+                        val highlightStroke = Stroke(
+                            width = 1.9.dp.toPx() / strokeScale,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
+                        coloredPieces.forEach { (parsed, color) ->
+                            drawPath(path = parsed.path, color = color)
                         }
-                    }
-                    // Las curvas de división de pecho, hombro y trapecio van algo más marcadas.
-                    splitLines.forEach { split ->
-                        clipPath(split.clipPath) {
-                            drawPath(path = split.path, color = SEPARATOR_COLOR, style = splitStroke)
+                        // Líneas negras entre músculos y subpartes existentes (incluidas las curvas de división).
+                        coloredPieces.forEach { (parsed, _) ->
+                            if (parsed.slug != "hair") {
+                                drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+                            }
                         }
-                    }
-                    highlightedPieces.forEach { parsed ->
-                        drawPath(path = parsed.path, color = highlightFill)
-                        drawPath(path = parsed.path, color = highlightStrokeColor, style = highlightStroke)
+                        // Las curvas de división de pecho, hombro y trapecio van algo más marcadas.
+                        splitLines.forEach { split ->
+                            clipPath(split.clipPath) {
+                                drawPath(path = split.path, color = SEPARATOR_COLOR, style = splitStroke)
+                            }
+                        }
+                        highlightedPieces.forEach { parsed ->
+                            drawPath(path = parsed.path, color = highlightFill)
+                            drawPath(path = parsed.path, color = highlightStrokeColor, style = highlightStroke)
+                        }
                     }
                 }
             }

@@ -1,7 +1,10 @@
 package eus.christian.myapplication
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import eus.christian.myapplication.core.media.BodyViewBox
 import eus.christian.myapplication.feature.recovery.MuscleMapTransform
+import eus.christian.myapplication.feature.recovery.muscleMapHeight
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -101,5 +104,15 @@ class MuscleMapTransformTest {
         val screen = center + (base - center) * 2f + Offset(20f, -10f)
         assertEquals(140f, screen.x, 0.01f)
         assertEquals(70f, screen.y, 0.01f)
+    }
+
+    @Test
+    fun mapHeightUsesTheSameRecoveryProportionsInPlansAndSessions() {
+        val front = BodyViewBox(originX = 44.0, originY = 231.0, width = 640.0, height = 1118.0)
+        val proportional = muscleMapHeight(maxWidth = 300.dp, viewBox = front)
+        assertEquals(300f / (640f / 1118f), proportional.value, 0.01f)
+
+        val capped = muscleMapHeight(maxWidth = 600.dp, viewBox = front)
+        assertEquals(680f, capped.value, 0.01f)
     }
 }
