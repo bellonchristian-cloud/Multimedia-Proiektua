@@ -57,6 +57,14 @@
     <string name="library_muscles_primary">Músculos principales</string>
     <string name="library_muscles_secondary">Músculos secundarios</string>
     <string name="library_muscles_stabilizer">Estabilizadores</string>
+    <string name="library_area_front_leg">Pierna delantera</string>
+    <string name="library_area_rear_leg">Pierna trasera</string>
+    <string name="library_area_chest">Pecho</string>
+    <string name="library_area_core">Core</string>
+    <string name="library_area_back">Espalda</string>
+    <string name="library_area_arm">Brazo</string>
+    <string name="library_area_shoulder">Hombro</string>
+    <string name="library_area_neck">Cuello</string>
     <string name="library_filter_body_part">Grupo muscular</string>
     <string name="library_filter_equipment">Equipo</string>
     <string name="library_filter_muscle_emphasis">Énfasis en parte muscular</string>

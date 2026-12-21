@@ -57,6 +57,14 @@
     <string name="library_muscles_primary">Muskulu nagusiak</string>
     <string name="library_muscles_secondary">Bigarren mailako muskuluak</string>
     <string name="library_muscles_stabilizer">Egonkortzaileak</string>
+    <string name="library_area_front_leg">Aurreko hanka</string>
+    <string name="library_area_rear_leg">Atzeko hanka</string>
+    <string name="library_area_chest">Bularra</string>
+    <string name="library_area_core">Muina</string>
+    <string name="library_area_back">Bizkarra</string>
+    <string name="library_area_arm">Besoa</string>
+    <string name="library_area_shoulder">Sorbalda</string>
+    <string name="library_area_neck">Lepoa</string>
     <string name="library_filter_body_part">Muskulu-taldea</string>
     <string name="library_filter_equipment">Ekipamendua</string>
     <string name="library_filter_muscle_emphasis">Muskulu-zatiko azpimarra</string>

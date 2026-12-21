@@ -57,6 +57,14 @@
     <string name="library_muscles_primary">Primary muscles</string>
     <string name="library_muscles_secondary">Secondary muscles</string>
     <string name="library_muscles_stabilizer">Stabilizers</string>
+    <string name="library_area_front_leg">Front leg</string>
+    <string name="library_area_rear_leg">Rear leg</string>
+    <string name="library_area_chest">Chest</string>
+    <string name="library_area_core">Core</string>
+    <string name="library_area_back">Back</string>
+    <string name="library_area_arm">Arm</string>
+    <string name="library_area_shoulder">Shoulder</string>
+    <string name="library_area_neck">Neck</string>
     <string name="library_filter_body_part">Muscle group</string>
     <string name="library_filter_equipment">Equipment</string>
     <string name="library_filter_muscle_emphasis">Muscle-part emphasis</string>

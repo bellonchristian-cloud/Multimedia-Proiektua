@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -111,10 +112,19 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterDropdown(
+            GroupedFilterDropdown(
                 label = stringResource(R.string.library_filter_body_part),
                 value = state.muscleGroupFilter?.let { state.muscleGroupLabels[it] ?: it } ?: allLabel,
-                options = state.muscleGroups.map { it to (state.muscleGroupLabels[it] ?: it) },
+                groups = libraryMuscleAreaGroups.map { areaGroup ->
+                    FilterGroup(
+                        key = areaGroup.area.id,
+                        title = stringResource(areaGroup.area.labelRes),
+                        options = areaGroup.groupIds.mapNotNull { id ->
+                            state.muscleGroupLabels[id]?.let { label -> id to label }
+                        },
+                    )
+                },
+                selectedKey = state.muscleGroupFilter,
                 allLabel = allLabel,
                 onSelect = viewModel::setMuscleGroupFilter,
                 enabled = state.exerciseType != ExerciseType.CARDIO,
@@ -322,6 +332,134 @@ fun LibraryScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class FilterGroup(
+    val key: String,
+    val title: String,
+    val options: List<Pair<String, String>>,
+)
+
+@Composable
+private fun GroupedFilterDropdown(
+    label: String,
+    value: String,
+    groups: List<FilterGroup>,
+    selectedKey: String?,
+    allLabel: String,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = LocalExtendedColors.current
+    val feedback = rememberFeedback()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expandedAreas by remember { mutableStateOf(emptyList<String>()) }
+    if (!enabled && expanded) expanded = false
+    val labelColor = if (enabled) colors.textSecondary else colors.textTertiary.copy(alpha = 0.65f)
+    val valueColor = if (enabled) colors.textPrimary else colors.textTertiary.copy(alpha = 0.65f)
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = {
+                feedback(UiSound.SELECTION)
+                if (!expanded) {
+                    val selectedArea = selectedKey?.let { libraryMuscleAreaFor(it)?.id }
+                    if (selectedArea != null && selectedArea !in expandedAreas) {
+                        expandedAreas = expandedAreas + selectedArea
+                    }
+                }
+                expanded = true
+            },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = valueColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = labelColor,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded && enabled,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(allLabel) },
+                onClick = {
+                    feedback(UiSound.SELECTION)
+                    expanded = false
+                    onSelect(null)
+                },
+            )
+            groups.forEach { group ->
+                val areaExpanded = group.key in expandedAreas
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = group.title,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = if (areaExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    onClick = {
+                        feedback(UiSound.SELECTION)
+                        expandedAreas = if (areaExpanded) {
+                            expandedAreas - group.key
+                        } else {
+                            expandedAreas + group.key
+                        }
+                    },
+                )
+                if (areaExpanded) {
+                    group.options.forEach { (key, optionLabel) ->
+                        val selected = key == selectedKey
+                        DropdownMenuItem(
+                            text = {
+                                Row(modifier = Modifier.padding(start = 16.dp)) {
+                                    Text(
+                                        text = optionLabel,
+                                        color = if (selected) colors.accent else colors.textPrimary,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                feedback(UiSound.SELECTION)
+                                expanded = false
+                                onSelect(key)
+                            },
+                        )
                     }
                 }
             }
