@@ -23,7 +23,7 @@ COEFF_STEP = 0.05
 ROLE_RANK = {"PRIMARY": 0, "SECONDARY": 1, "STABILIZER": 2}
 DEFAULT_REVIEW_PATH = Path(__file__).resolve().with_name("exercise_muscle_review.json")
 
-# Taxonomía de 59 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
+# Taxonomía de 68 músculos/unidades de MuscleMap (assets/muscles/muscles.json).
 # `feet`, `knees` y `ankles` quedan fuera del seguimiento; las guías `biceps`,
 # `triceps`… solo se usan como respaldo de importación, ya que la revisión ya
 # apunta a sus subpartes.
@@ -32,14 +32,16 @@ ALLOWED_MUSCLE_IDS = {
     "lower-back", "obliques", "quadriceps", "tibialis", "trapezius", "triceps", "upper-back",
     "rotator-cuff", "serratus", "rhomboids", "adductors", "neck", "hip-flexors",
     "upper-chest", "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
-    "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius", "central-quad",
-    "lateral-deltoid", "semitendinosus", "semimembranosus", "biceps-femoris-long-head",
-    "biceps-femoris-short-head", "biceps-long-head", "biceps-short-head", "brachialis",
-    "coracobrachialis", "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
-    "forearm-anterior", "forearm-posterior", "forearm-lateral", "gluteus-maximus",
-    "gluteus-medius", "gluteus-minimus", "latissimus-dorsi", "teres-major", "teres-minor",
-    "rhomboid-major", "rhomboid-minor", "erector-spinae", "quadratus-lumborum", "multifidus",
-    "psoas-major",
+    "front-deltoid", "rear-deltoid", "upper-trapezius", "middle-trapezius", "lower-trapezius",
+    "central-quad", "lateral-deltoid", "semitendinosus", "semimembranosus",
+    "biceps-femoris-long-head", "biceps-femoris-short-head", "biceps-long-head",
+    "biceps-short-head", "brachialis", "coracobrachialis", "triceps-long-head",
+    "triceps-lateral-head", "triceps-medial-head", "forearm-anterior", "forearm-posterior",
+    "forearm-lateral", "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+    "latissimus-dorsi", "teres-major", "teres-minor", "rhomboid-major", "rhomboid-minor",
+    "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
+    "gastrocnemius", "soleus", "pectoralis-minor", "transverse-abdominis", "gracilis",
+    "sartorius", "tensor-fasciae-latae", "levator-scapulae",
 }
 
 

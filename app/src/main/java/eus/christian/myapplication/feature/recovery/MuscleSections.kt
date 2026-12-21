@@ -9,13 +9,13 @@ data class MuscleListSection(
 }
 
 val muscleListSections = listOf(
-    MuscleListSection("chest", listOf("upper-chest", "lower-chest")),
+    MuscleListSection("chest", listOf("upper-chest", "lower-chest", "pectoralis-minor")),
     MuscleListSection("upper-back", listOf("latissimus-dorsi", "teres-major", "teres-minor")),
     MuscleListSection(
         "lower-back",
         listOf("erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major"),
     ),
-    MuscleListSection("trapezius", listOf("upper-trapezius", "lower-trapezius")),
+    MuscleListSection("trapezius", listOf("upper-trapezius", "middle-trapezius", "lower-trapezius")),
     MuscleListSection("rhomboids", listOf("rhomboid-major", "rhomboid-minor")),
     MuscleListSection("rotator-cuff"),
     MuscleListSection("serratus"),
@@ -26,9 +26,11 @@ val muscleListSections = listOf(
     ),
     MuscleListSection("triceps", listOf("triceps-long-head", "triceps-lateral-head", "triceps-medial-head")),
     MuscleListSection("forearm", listOf("forearm-anterior", "forearm-posterior", "forearm-lateral")),
-    MuscleListSection("abs", listOf("upper-abs", "lower-abs")),
+    MuscleListSection("abs", listOf("upper-abs", "lower-abs", "transverse-abdominis")),
     MuscleListSection("obliques"),
     MuscleListSection("hip-flexors"),
+    MuscleListSection("sartorius"),
+    MuscleListSection("tensor-fasciae-latae"),
     MuscleListSection("quadriceps", listOf("central-quad", "inner-quad", "outer-quad")),
     MuscleListSection(
         "hamstring",
@@ -39,9 +41,11 @@ val muscleListSections = listOf(
     ),
     MuscleListSection("gluteal", listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus")),
     MuscleListSection("adductors"),
-    MuscleListSection("calves"),
+    MuscleListSection("gracilis"),
+    MuscleListSection("calves", listOf("gastrocnemius", "soleus")),
     MuscleListSection("tibialis"),
     MuscleListSection("neck"),
+    MuscleListSection("levator-scapulae"),
 )
 
 val muscleSectionByMuscle: Map<String, String> =

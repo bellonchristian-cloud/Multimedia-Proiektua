@@ -29,16 +29,20 @@ object RecoveryEngine {
     const val RECOVERED_THRESHOLD = 99.5
 
     private val LARGE_MUSCLES = setOf("chest", "upper-back", "quadriceps", "hamstring", "gluteal", "lower-back")
-    private val SMALL_MUSCLES = setOf("calves", "tibialis", "neck", "adductors")
+    private val SMALL_MUSCLES = setOf(
+        "calves", "gastrocnemius", "soleus", "tibialis", "neck", "levator-scapulae",
+        "adductors", "gracilis",
+    )
 
     /** Subgrupos que heredan visualmente la recuperación del músculo padre si no tienen fatiga propia. */
     /** Miembros que forman cada grupo muscular mostrado en el mapa. */
     private val GROUP_MEMBERS = mapOf(
-        "chest" to listOf("upper-chest", "lower-chest"),
-        "abs" to listOf("upper-abs", "lower-abs"),
+        "chest" to listOf("upper-chest", "lower-chest", "pectoralis-minor"),
+        "abs" to listOf("upper-abs", "lower-abs", "transverse-abdominis"),
         "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
         "deltoids" to listOf("lateral-deltoid", "front-deltoid", "rear-deltoid"),
-        "trapezius" to listOf("upper-trapezius", "lower-trapezius"),
+        "trapezius" to listOf("upper-trapezius", "middle-trapezius", "lower-trapezius"),
+        "calves" to listOf("gastrocnemius", "soleus"),
         "biceps" to listOf(
             "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
         ),
@@ -59,17 +63,22 @@ object RecoveryEngine {
     private val SUBGROUP_PARENT = mapOf(
         "upper-chest" to "chest",
         "lower-chest" to "chest",
+        "pectoralis-minor" to "chest",
         "central-quad" to "quadriceps",
         "inner-quad" to "quadriceps",
         "outer-quad" to "quadriceps",
         "hip-flexors" to "quadriceps",
         "upper-abs" to "abs",
         "lower-abs" to "abs",
+        "transverse-abdominis" to "abs",
         "front-deltoid" to "deltoids",
         "rear-deltoid" to "deltoids",
         "lateral-deltoid" to "deltoids",
         "upper-trapezius" to "trapezius",
+        "middle-trapezius" to "trapezius",
         "lower-trapezius" to "trapezius",
+        "gastrocnemius" to "calves",
+        "soleus" to "calves",
         "serratus" to "obliques",
         "adductors" to "hamstring",
         "biceps-long-head" to "biceps",

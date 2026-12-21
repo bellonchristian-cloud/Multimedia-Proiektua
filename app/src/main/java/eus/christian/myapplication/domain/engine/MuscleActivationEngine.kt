@@ -40,7 +40,8 @@ object MuscleActivationEngine {
         "abs" to listOf("upper-abs", "lower-abs"),
         "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
         "deltoids" to listOf("front-deltoid", "lateral-deltoid", "rear-deltoid"),
-        "trapezius" to listOf("upper-trapezius", "lower-trapezius"),
+        "trapezius" to listOf("upper-trapezius", "middle-trapezius", "lower-trapezius"),
+        "calves" to listOf("gastrocnemius", "soleus"),
         "biceps" to listOf(
             "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
         ),
@@ -142,6 +143,7 @@ object MuscleActivationEngine {
             "quadriceps" -> quadricepsDistribution(name)
             "abs" -> absDistribution(name)
             "trapezius" -> trapeziusDistribution(name)
+            "calves" -> calvesDistribution(name)
             "biceps" -> bicepsDistribution(name)
             "triceps" -> tricepsDistribution(name)
             "forearm" -> forearmDistribution(name)
@@ -233,15 +235,39 @@ object MuscleActivationEngine {
     }
 
     private fun trapeziusDistribution(name: String): Map<String, Double> {
-        val upperShare = when {
-            containsAny(name, "shrug") -> 0.80
-            containsAny(name, "row", "pulldown", "pull up", "pull-up", "lat") -> 0.40
-            containsAny(name, "overhead", "press", "raise") -> 0.60
-            else -> 0.50
+        val weights = when {
+            containsAny(name, "shrug") -> Triple(0.60, 0.30, 0.10)
+            containsAny(
+                name, "row", "rear delt", "reverse fly", "face pull", "pulldown",
+                "pull up", "pull-up", "lat ",
+            ) -> Triple(0.20, 0.45, 0.35)
+            containsAny(name, "overhead", "press", "raise") -> Triple(0.50, 0.30, 0.20)
+            else -> Triple(0.40, 0.35, 0.25)
         }
         return mapOf(
-            "upper-trapezius" to upperShare,
-            "lower-trapezius" to 1.0 - upperShare,
+            "upper-trapezius" to weights.first,
+            "middle-trapezius" to weights.second,
+            "lower-trapezius" to weights.third,
+        )
+    }
+
+    /**
+     * Gemelos: el gastrocnemio (biarticular) domina en extensión de rodilla
+     * (de pie, saltos, carrera) y el sóleo en flexión de rodilla (sentado).
+     */
+    private fun calvesDistribution(name: String): Map<String, Double> {
+        val soleusShare = when {
+            containsAny(name, "seated", "sentad", "sentado") &&
+                containsAny(name, "calf", "calves") -> 0.65
+            containsAny(
+                name, "standing", "donkey", "leg press", "squat", "jump", "run",
+                "sprint", "walk", "step", "hike", "stair",
+            ) -> 0.35
+            else -> 0.45
+        }
+        return mapOf(
+            "gastrocnemius" to 1.0 - soleusShare,
+            "soleus" to soleusShare,
         )
     }
 

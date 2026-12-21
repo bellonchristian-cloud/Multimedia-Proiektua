@@ -60,6 +60,8 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
 /** Partes demasiado pequeñas o poco relevantes que no se muestran en el mapa, aunque siguen en la lista inferior. */
 private val HIDDEN_ON_MAP_SLUGS = setOf(
     "hip-flexors", "serratus", "gluteus-minimus", "multifidus", "psoas-major", "head", "hair",
+    "gracilis", "levator-scapulae", "pectoralis-minor", "sartorius", "tensor-fasciae-latae",
+    "transverse-abdominis",
 )
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
@@ -68,7 +70,8 @@ private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet", "knee
 /** Subgrupos que se derivan de los trazados anatómicos existentes, nunca de formas inventadas. */
 private val DERIVED_SUBGROUP_SLUGS = setOf(
     "upper-chest", "lower-chest", "inner-quad", "outer-quad", "upper-abs", "lower-abs",
-    "front-deltoid", "rear-deltoid", "upper-trapezius", "lower-trapezius",
+    "front-deltoid", "rear-deltoid", "upper-trapezius", "middle-trapezius", "lower-trapezius",
+    "gastrocnemius", "soleus",
 )
 
 private data class PathInfo(
@@ -528,7 +531,7 @@ private fun addDeltoidSide(
     if (inner == null && outer == null) pieces.add(piece("deltoids", "deltoids", info.path))
 }
 
-/** Trapecio: en el dorso se divide en superior/inferior con línea negra; en el frente solo se ve la parte superior. */
+/** Trapecio: en el dorso se divide en superior/medio/inferior con dos líneas negras; en el frente solo se ve la parte superior. */
 private fun addTrapeziusSide(
     paths: List<String>,
     centerX: Float,
@@ -542,20 +545,77 @@ private fun addTrapeziusSide(
             pieces.add(piece("upper-trapezius", "trapezius", info.path))
             return@forEach
         }
-        val split = horizontalSplit(
+        val first = horizontalSplit(
             bounds = info.bounds,
             centerX = centerX,
-            outerFraction = 0.42f,
-            innerFraction = 0.58f,
+            outerFraction = 0.40f,
+            innerFraction = 0.46f,
             bowFraction = 0.02f,
         )
-        val upper = intersectPath(info.androidPath, split.first)
-        val lower = intersectPath(info.androidPath, split.second)
+        val upper = intersectPath(info.androidPath, first.first)
+        val rest = intersectPath(info.androidPath, first.second)
+        if (upper == null && rest == null) {
+            pieces.add(piece("trapezius", "trapezius", info.path))
+            return@forEach
+        }
         if (upper != null) pieces.add(piece("upper-trapezius", "trapezius", upper))
+        if (rest == null) return@forEach
+        splitLines.add(SplitLine(first.cut, info.path))
+        val restInfo = pathInfoOf(rest)
+        if (restInfo == null) {
+            pieces.add(piece("lower-trapezius", "trapezius", rest))
+            return@forEach
+        }
+        val second = horizontalSplit(
+            bounds = restInfo.bounds,
+            centerX = centerX,
+            outerFraction = 0.50f,
+            innerFraction = 0.56f,
+            bowFraction = 0.02f,
+        )
+        val middle = intersectPath(restInfo.androidPath, second.first)
+        val lower = intersectPath(restInfo.androidPath, second.second)
+        if (middle != null) pieces.add(piece("middle-trapezius", "trapezius", middle))
         if (lower != null) pieces.add(piece("lower-trapezius", "trapezius", lower))
-        if (upper != null && lower != null) splitLines.add(SplitLine(split.cut, info.path))
-        if (upper == null && lower == null) pieces.add(piece("trapezius", "trapezius", info.path))
+        if (middle != null && lower != null) splitLines.add(SplitLine(second.cut, rest))
+        if (middle == null && lower == null) pieces.add(piece("trapezius", "trapezius", rest))
     }
+}
+
+/** Gemelos: las piezas superiores del trazado existente son gastrocnemio y las inferiores sóleo. */
+private fun addCalvesSide(
+    paths: List<String>,
+    centerX: Float,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val infos = paths.mapNotNull { parsePathInfo(it) }
+    if (infos.isEmpty()) return
+    if (infos.size >= 2) {
+        val sorted = infos.sortedBy { it.bounds.centerY() }
+        val gastrocnemiusCount = (sorted.size + 1) / 2
+        sorted.take(gastrocnemiusCount).forEach {
+            pieces.add(piece("gastrocnemius", "calves", it.path))
+        }
+        sorted.drop(gastrocnemiusCount).forEach {
+            pieces.add(piece("soleus", "calves", it.path))
+        }
+        return
+    }
+    val info = infos.first()
+    val split = horizontalSplit(
+        bounds = info.bounds,
+        centerX = centerX,
+        outerFraction = 0.48f,
+        innerFraction = 0.52f,
+        bowFraction = 0.02f,
+    )
+    val upper = intersectPath(info.androidPath, split.first)
+    val lower = intersectPath(info.androidPath, split.second)
+    if (upper != null) pieces.add(piece("gastrocnemius", "calves", upper))
+    if (lower != null) pieces.add(piece("soleus", "calves", lower))
+    if (upper != null && lower != null) splitLines.add(SplitLine(split.cut, info.path))
+    if (upper == null && lower == null) pieces.add(piece("calves", "calves", info.path))
 }
 
 /** Espalda alta: la pieza grande es el dorsal ancho; las superiores laterales se reparten entre redondo mayor y menor. */
@@ -629,6 +689,11 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
                 addPlain(part.common, "trapezius", pieces)
                 addTrapeziusSide(part.left, centerX, isBack, pieces, splitLines)
                 addTrapeziusSide(part.right, centerX, isBack, pieces, splitLines)
+            }
+            "calves" -> {
+                addPlain(part.common, "calves", pieces)
+                addCalvesSide(part.left, centerX, pieces, splitLines)
+                addCalvesSide(part.right, centerX, pieces, splitLines)
             }
             "biceps" -> {
                 addPlain(part.common, "biceps", pieces)

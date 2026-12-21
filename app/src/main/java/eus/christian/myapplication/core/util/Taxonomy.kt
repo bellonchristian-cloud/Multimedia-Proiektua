@@ -56,12 +56,15 @@ class Taxonomy @Inject constructor(
                 "tibialis", "trapezius", "triceps", "upper-back", "rotator-cuff", "serratus",
                 "rhomboids", "adductors", "neck", "hip-flexors", "upper-chest",
                 "lower-chest", "inner-quad", "outer-quad", "central-quad", "upper-abs", "lower-abs",
-                "front-deltoid", "rear-deltoid", "lateral-deltoid", "upper-trapezius", "lower-trapezius",
+                "front-deltoid", "rear-deltoid", "lateral-deltoid", "upper-trapezius",
+                "middle-trapezius", "lower-trapezius", "gastrocnemius", "soleus",
                 "semitendinosus", "semimembranosus", "biceps-femoris-long-head", "biceps-femoris-short-head",
                 "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis",
                 "triceps-long-head", "triceps-lateral-head", "triceps-medial-head",
                 "forearm-anterior", "forearm-posterior", "forearm-lateral",
                 "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
+                "gracilis", "sartorius", "tensor-fasciae-latae", "levator-scapulae",
+                "pectoralis-minor", "transverse-abdominis",
             )
         }
 

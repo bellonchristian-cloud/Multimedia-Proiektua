@@ -34,6 +34,9 @@ class CatalogReviewIntegrityTest {
         "quadratus-lumborum", "multifidus", "psoas-major",
         "biceps", "forearm", "gluteal", "hamstring", "lower-back", "rhomboids",
         "rotator-cuff", "triceps", "upper-back",
+        "gastrocnemius", "soleus", "middle-trapezius", "pectoralis-minor",
+        "transverse-abdominis", "gracilis", "sartorius", "tensor-fasciae-latae",
+        "levator-scapulae",
     )
     private val roleCoeffRange = mapOf(
         ExerciseRole.PRIMARY.name to 0.70..1.00,
@@ -54,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 26)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 27)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -220,7 +223,9 @@ class CatalogReviewIntegrityTest {
         val neckStretch = byId.getValue("1403").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, neckStretch.getValue("neck").role)
         val ankleCircles = byId.getValue("1368").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("calves").role)
+        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("gastrocnemius").role)
+        assertEquals(ExerciseRole.PRIMARY.name, ankleCircles.getValue("soleus").role)
+        assertFalse(ankleCircles.containsKey("calves"))
         assertFalse(ankleCircles.containsKey("ankles"))
         val kneeCircles = byId.getValue("0257").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, kneeCircles.getValue("calves").role)
@@ -231,13 +236,33 @@ class CatalogReviewIntegrityTest {
         val balanceBoard = byId.getValue("0020").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, balanceBoard.getValue("gluteus-medius").role)
         assertEquals(1.0, balanceBoard.getValue("gluteus-medius").coefficient, 0.0001)
+        assertEquals(ExerciseRole.SECONDARY.name, balanceBoard.getValue("gastrocnemius").role)
+        assertEquals(ExerciseRole.SECONDARY.name, balanceBoard.getValue("soleus").role)
+        assertFalse(balanceBoard.containsKey("calves"))
         assertFalse(balanceBoard.containsKey("ankles"))
         assertFalse(balanceBoard.containsKey("knees"))
         val sideBendObliques = byId.getValue("0407").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, sideBendObliques.getValue("obliques").role)
         val calfRaise = byId.getValue("1379").muscles.associateBy { it.muscleId }
-        assertEquals(ExerciseRole.PRIMARY.name, calfRaise.getValue("calves").role)
+        assertEquals(ExerciseRole.PRIMARY.name, calfRaise.getValue("soleus").role)
+        assertEquals(ExerciseRole.SECONDARY.name, calfRaise.getValue("gastrocnemius").role)
+        assertFalse(calfRaise.containsKey("calves"))
         assertFalse(calfRaise.containsKey("hamstring"))
+        // Unidades ampliadas del extendido: cada una tiene énfasis primario representativo.
+        val row = byId.getValue("0027").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, row.getValue("middle-trapezius").role)
+        val rollout = byId.getValue("0084").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, rollout.getValue("transverse-abdominis").role)
+        val scapulaPushUp = byId.getValue("3021").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, scapulaPushUp.getValue("pectoralis-minor").role)
+        val hipAdduction = byId.getValue("0168").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, hipAdduction.getValue("gracilis").role)
+        val hangingLegRaise = byId.getValue("0472").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, hangingLegRaise.getValue("sartorius").role)
+        val sideAbduction = byId.getValue("0710").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, sideAbduction.getValue("tensor-fasciae-latae").role)
+        val shrug = byId.getValue("0095").muscles.associateBy { it.muscleId }
+        assertEquals(ExerciseRole.PRIMARY.name, shrug.getValue("levator-scapulae").role)
         // Excepción inglesa completada al no existir instrucciones en el dataset.
         val londonBridge = byId.getValue("0609").translations.getValue("en")
         assertTrue(londonBridge.steps.isNotEmpty())
