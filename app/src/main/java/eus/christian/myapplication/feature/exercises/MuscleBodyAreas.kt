@@ -26,6 +26,7 @@ private val areaByMuscleGroup: Map<String, MuscleBodyArea> = mapOf(
     "serratus" to MuscleBodyArea.CHEST,
     // Espalda
     "upper-back" to MuscleBodyArea.BACK,
+    "infraspinatus" to MuscleBodyArea.BACK,
     "lower-back" to MuscleBodyArea.BACK,
     "trapezius" to MuscleBodyArea.BACK,
     "rhomboids" to MuscleBodyArea.BACK,

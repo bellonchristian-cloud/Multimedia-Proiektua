@@ -854,10 +854,12 @@ private fun addCalvesSide(
     if (upper == null && lower == null) pieces.add(piece("calves", "calves", info.path))
 }
 
-/** Espalda alta superficial: dorsal ancho y redondo mayor; redondo menor y manguito rotador son profundos y no se dibujan. */
+/** Espalda alta superficial: dorsal ancho, infraespinoso arriba y redondo mayor abajo; redondo menor y manguito rotador son profundos y no se dibujan. */
 private fun addUpperBackSide(
     paths: List<String>,
+    centerX: Float,
     pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }
     if (infos.isEmpty()) return
@@ -867,9 +869,30 @@ private fun addUpperBackSide(
     }
     val latissimus = infos.maxByOrNull { it.bounds.width() * it.bounds.height() }
     pieces.add(piece("latissimus-dorsi", "upper-back", latissimus!!.path))
-    infos.filter { it !== latissimus }.forEach { info ->
-        pieces.add(piece("teres-major", "upper-back", info.path))
+    val rest = infos.filter { it !== latissimus }
+    if (rest.size == 1) {
+        val info = rest.first()
+        val split = horizontalSplit(
+            bounds = info.bounds,
+            centerX = centerX,
+            outerFraction = 0.46f,
+            innerFraction = 0.54f,
+            bowFraction = 0.02f,
+        )
+        val upper = intersectPath(info.androidPath, split.first)
+        val lower = intersectPath(info.androidPath, split.second)
+        if (upper != null && lower != null) {
+            pieces.add(piece("infraspinatus", "upper-back", upper))
+            pieces.add(piece("teres-major", "upper-back", lower))
+            splitLines.add(SplitLine(split.cut, info.path))
+        } else {
+            pieces.add(piece("teres-major", "upper-back", info.path))
+        }
+        return
     }
+    val byY = rest.sortedBy { it.bounds.centerY() }
+    pieces.add(piece("infraspinatus", "upper-back", byY.first().path))
+    byY.drop(1).forEach { pieces.add(piece("teres-major", "upper-back", it.path)) }
 }
 
 /** Espalda baja superficial: columnas del erector; cuadrado lumbar, multífidos y psoas mayor son profundos y no se dibujan. */
@@ -965,8 +988,8 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
             }
             "upper-back" -> {
                 addPlain(part.common, "upper-back", pieces)
-                addUpperBackSide(part.left, pieces)
-                addUpperBackSide(part.right, pieces)
+                addUpperBackSide(part.left, centerX, pieces, splitLines)
+                addUpperBackSide(part.right, centerX, pieces, splitLines)
             }
             "lower-back" -> {
                 addPlain(part.common, "lower-back", pieces)

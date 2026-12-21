@@ -64,7 +64,7 @@ class Taxonomy @Inject constructor(
                 "forearm-anterior", "forearm-posterior", "forearm-lateral",
                 "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
                 "gracilis", "sartorius", "tensor-fasciae-latae", "levator-scapulae",
-                "pectoralis-minor", "transverse-abdominis",
+                "pectoralis-minor", "transverse-abdominis", "infraspinatus",
             )
         }
 

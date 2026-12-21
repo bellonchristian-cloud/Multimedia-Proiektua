@@ -133,6 +133,7 @@ class CatalogSeederTest {
         assertTrue("biceps-long-head" in allMuscleIds)
         assertTrue("gluteus-minimus" in allMuscleIds)
         assertTrue("latissimus-dorsi" in allMuscleIds)
+        assertTrue("infraspinatus" in allMuscleIds)
         assertTrue("rhomboid-minor" in allMuscleIds)
         assertTrue("psoas-major" in allMuscleIds)
         assertTrue("gastrocnemius" in allMuscleIds)
@@ -191,12 +192,12 @@ class CatalogSeederTest {
         preferences.setCatalogVersion(0)
         val reseeded = seeder.ensureSeeded()
         assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
-        assertEquals(29, (reseeded as CatalogSeedResult.Ready).catalogVersion)
+        assertEquals(30, (reseeded as CatalogSeedResult.Ready).catalogVersion)
         assertEquals("plan-1", planDao.getPlan("plan-1")?.id)
         assertEquals("session-1", planDao.getSession("session-1")?.id)
         assertEquals("pe-1", planDao.getExercise("pe-1")?.id)
         assertEquals("0025", planDao.getExercise("pe-1")?.exerciseId)
-        assertEquals(29, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertEquals(30, database.exerciseDao().getById("0025")?.catalogVersion)
         assertTrue(database.exerciseDao().getMuscles("0025").any { it.muscleId == "lower-chest" })
     }
 
@@ -204,15 +205,15 @@ class CatalogSeederTest {
     fun catalogReseedRunsWhenDatabaseVersionIsStaleEvenIfPreferenceMatches() = runBlocking {
         val seeder = CatalogSeeder(context, database, preferences)
         assertTrue(seeder.ensureSeeded() is CatalogSeedResult.Ready)
-        assertEquals(29, preferences.catalogVersion.first())
+        assertEquals(30, preferences.catalogVersion.first())
 
         database.openHelper.writableDatabase.execSQL("UPDATE exercises SET catalogVersion = 26")
         assertEquals(26, database.exerciseDao().getStoredCatalogVersion())
 
         val reseeded = seeder.ensureSeeded()
         assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
-        assertEquals(29, database.exerciseDao().getStoredCatalogVersion())
-        assertEquals(29, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertEquals(30, database.exerciseDao().getStoredCatalogVersion())
+        assertEquals(30, database.exerciseDao().getById("0025")?.catalogVersion)
     }
 
     @Test

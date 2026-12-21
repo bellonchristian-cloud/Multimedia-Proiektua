@@ -30,7 +30,7 @@ class CatalogReviewIntegrityTest {
         "biceps-long-head", "biceps-short-head", "brachialis", "coracobrachialis", "triceps-long-head",
         "triceps-lateral-head", "triceps-medial-head", "forearm-anterior", "forearm-posterior",
         "forearm-lateral", "gluteus-maximus", "gluteus-medius", "gluteus-minimus", "latissimus-dorsi",
-        "teres-major", "teres-minor", "rhomboid-major", "rhomboid-minor", "erector-spinae",
+        "teres-major", "teres-minor", "infraspinatus", "rhomboid-major", "rhomboid-minor", "erector-spinae",
         "quadratus-lumborum", "multifidus", "psoas-major",
         "biceps", "forearm", "gluteal", "hamstring", "lower-back", "rhomboids",
         "rotator-cuff", "triceps", "upper-back",
@@ -57,7 +57,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(29, catalog.exercises.count { it.isCardio })
         assertEquals(60, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 29)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 30)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -246,6 +246,7 @@ class CatalogReviewIntegrityTest {
         assertEquals(ExerciseRole.SECONDARY.name, sideBend.getValue("erector-spinae").role)
         val externalRotation = byId.getValue("0863").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("teres-minor").role)
+        assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("infraspinatus").role)
         assertEquals(ExerciseRole.PRIMARY.name, externalRotation.getValue("rotator-cuff").role)
         val reverseFly = byId.getValue("0993").muscles.associateBy { it.muscleId }
         assertEquals(ExerciseRole.PRIMARY.name, reverseFly.getValue("rear-deltoid").role)

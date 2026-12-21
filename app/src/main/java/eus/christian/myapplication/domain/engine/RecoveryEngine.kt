@@ -53,7 +53,7 @@ object RecoveryEngine {
             "biceps-femoris-long-head", "biceps-femoris-short-head",
         ),
         "gluteal" to listOf("gluteus-maximus", "gluteus-medius", "gluteus-minimus"),
-        "upper-back" to listOf("latissimus-dorsi", "teres-major", "teres-minor"),
+        "upper-back" to listOf("latissimus-dorsi", "teres-major", "teres-minor", "infraspinatus"),
         "rhomboids" to listOf("rhomboid-major", "rhomboid-minor"),
         "lower-back" to listOf(
             "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
@@ -101,6 +101,7 @@ object RecoveryEngine {
         "latissimus-dorsi" to "upper-back",
         "teres-major" to "upper-back",
         "teres-minor" to "upper-back",
+        "infraspinatus" to "upper-back",
         "rhomboid-major" to "rhomboids",
         "rhomboid-minor" to "rhomboids",
         "erector-spinae" to "lower-back",

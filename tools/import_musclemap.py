@@ -46,7 +46,7 @@ SUB_GROUP_MUSCLES = [
     # Glúteo
     "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
     # Espalda alta y romboides
-    "latissimus-dorsi", "teres-major", "teres-minor",
+    "latissimus-dorsi", "teres-major", "teres-minor", "infraspinatus",
     "rhomboid-major", "rhomboid-minor",
     # Espalda baja y profundos del core
     "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
@@ -103,7 +103,7 @@ MUSCLE_NAMES_ES = {
     "gluteus-maximus": "Glúteo mayor", "gluteus-medius": "Glúteo medio",
     "gluteus-minimus": "Glúteo menor",
     "latissimus-dorsi": "Dorsal ancho", "teres-major": "Redondo mayor",
-    "teres-minor": "Redondo menor", "rhomboid-major": "Romboides mayor",
+    "teres-minor": "Redondo menor", "infraspinatus": "Infraespinoso", "rhomboid-major": "Romboides mayor",
     "rhomboid-minor": "Romboides menor", "erector-spinae": "Erector de la columna",
     "quadratus-lumborum": "Cuadrado lumbar", "multifidus": "Multífidos",
     "psoas-major": "Psoas mayor",
@@ -146,7 +146,7 @@ MUSCLE_NAMES_EU = {
     "gluteus-maximus": "Gluteo nagusia", "gluteus-medius": "Gluteo ertaina",
     "gluteus-minimus": "Gluteo txikia",
     "latissimus-dorsi": "Dortsal handia", "teres-major": "Teres nagusia",
-    "teres-minor": "Teres txikia", "rhomboid-major": "Erronboide nagusia",
+    "teres-minor": "Teres txikia", "infraspinatus": "Infraespinosoa", "rhomboid-major": "Erronboide nagusia",
     "rhomboid-minor": "Erronboide txikia", "erector-spinae": "Bizkarrezur-erektoresak",
     "quadratus-lumborum": "Gerri-kuadratua", "multifidus": "Multifidoak",
     "psoas-major": "Psoas nagusia",
@@ -188,7 +188,7 @@ MUSCLE_NAMES_EN = {
     "gluteus-maximus": "Gluteus maximus", "gluteus-medius": "Gluteus medius",
     "gluteus-minimus": "Gluteus minimus",
     "latissimus-dorsi": "Latissimus dorsi", "teres-major": "Teres major",
-    "teres-minor": "Teres minor", "rhomboid-major": "Rhomboid major",
+    "teres-minor": "Teres minor", "infraspinatus": "Infraspinatus", "rhomboid-major": "Rhomboid major",
     "rhomboid-minor": "Rhomboid minor", "erector-spinae": "Erector spinae",
     "quadratus-lumborum": "Quadratus lumborum", "multifidus": "Multifidus",
     "psoas-major": "Psoas major",

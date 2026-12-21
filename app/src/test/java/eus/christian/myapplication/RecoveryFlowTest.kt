@@ -64,7 +64,7 @@ class RecoveryFlowTest {
     @Test
     fun overviewReturnsAllMusclesAndEligibleList() = runBlocking {
         val overview = repository.getOverview(now, today)
-        assertEquals(68, overview.muscles.size)
+        assertEquals(69, overview.muscles.size)
         assertTrue(overview.muscles.values.all { it.recoveryPercent == 100.0 })
         assertFalse("feet" in overview.muscles)
         assertFalse("knees" in overview.muscles)
@@ -76,7 +76,7 @@ class RecoveryFlowTest {
                 "brachialis", "coracobrachialis", "triceps-long-head", "triceps-lateral-head",
                 "triceps-medial-head", "forearm-anterior", "forearm-posterior", "forearm-lateral",
                 "gluteus-maximus", "gluteus-medius", "gluteus-minimus",
-                "latissimus-dorsi", "teres-major", "teres-minor",
+                "latissimus-dorsi", "teres-major", "teres-minor", "infraspinatus",
                 "rhomboid-major", "rhomboid-minor",
                 "erector-spinae", "quadratus-lumborum", "multifidus", "psoas-major",
                 "gastrocnemius", "soleus", "middle-trapezius", "pectoralis-minor",
@@ -91,7 +91,7 @@ class RecoveryFlowTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         val taxonomy = Taxonomy(context)
         val ids = taxonomy.allMuscleIds
-        assertEquals(68, ids.size)
+        assertEquals(69, ids.size)
         assertEquals(ids.size, ids.toSet().size)
         assertFalse("feet" in ids)
         assertFalse("knees" in ids)
