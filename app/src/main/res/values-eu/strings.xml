@@ -70,6 +70,8 @@
     <string name="library_filter_muscle_emphasis">Muskulu-zatiko azpimarra</string>
     <string name="library_emphasis_sorted_hint">%1$s-ren estimuluaren arabera ordenatuta, handienetik txikienera</string>
     <string name="library_emphasis_strength">%1$s · estimuluaren %2$d%%</string>
+    <string name="library_emphasis_role_strength">%1$s · %2$s · estimuluaren %3$d%%</string>
+    <string name="library_emphasis_fallback_hint">%1$s nagusi ez den ariketarik ez dago: bigarren mailako edo egonkortzaile gisa dutenak erakusten dira, estimuluaren arabera handienetik txikienera ordenatuta</string>
     <string name="library_filter_all">Guztiak</string>
     <string name="library_filter_type">Mota</string>
     <string name="exercise_stretch_no_stimulus">Luzaketek ez dute muskulu-estimulurik ez nekezik sortzen.</string>

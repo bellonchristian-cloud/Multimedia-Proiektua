@@ -54,6 +54,7 @@ import eus.christian.myapplication.core.designsystem.components.SectionLabel
 import eus.christian.myapplication.core.designsystem.theme.LocalExtendedColors
 import eus.christian.myapplication.core.util.ExerciseNameFormatter
 import eus.christian.myapplication.core.util.contentLanguage
+import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.domain.model.ExerciseType
 import eus.christian.myapplication.feature.common.BackHeader
 import eus.christian.myapplication.core.designsystem.feedback.feedbackClick
@@ -179,10 +180,16 @@ fun LibraryScreen(
             )
             val emphasisFilter = state.muscleEmphasisFilter
             if (emphasisFilter != null) {
+                val emphasisFallbackActive = state.rows.isNotEmpty() &&
+                    state.rows.none { (it.primaryMuscleStimuli[emphasisFilter] ?: 0.0) > 0.0 }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(
-                        R.string.library_emphasis_sorted_hint,
+                        if (emphasisFallbackActive) {
+                            R.string.library_emphasis_fallback_hint
+                        } else {
+                            R.string.library_emphasis_sorted_hint
+                        },
                         state.muscleEmphasisLabels[emphasisFilter] ?: emphasisFilter,
                     ),
                     style = MaterialTheme.typography.labelSmall,
@@ -286,7 +293,12 @@ fun LibraryScreen(
                                 }
                             }
                             if (emphasisFilterActive != null) {
-                                val stimulus = item.primaryMuscleStimuli[emphasisFilterActive] ?: 0.0
+                                val primaryStimulus = item.primaryMuscleStimuli[emphasisFilterActive] ?: 0.0
+                                val stimulus = if (primaryStimulus > 0.0) {
+                                    primaryStimulus
+                                } else {
+                                    item.allMuscleStimuli[emphasisFilterActive] ?: 0.0
+                                }
                                 val percent = if (stimulus > 0.0) {
                                     ((stimulus / item.maxMuscleStimulus) * 100.0)
                                         .roundToInt()
@@ -297,17 +309,35 @@ fun LibraryScreen(
                                 val fraction = percent / 100f
                                 val muscleLabel = state.muscleEmphasisLabels[emphasisFilterActive]
                                     ?: emphasisFilterActive
+                                val fallbackRoleLabel = if (primaryStimulus <= 0.0) {
+                                    when (item.muscleRoles[emphasisFilterActive]) {
+                                        ExerciseRole.SECONDARY -> stringResource(R.string.exercise_role_secondary)
+                                        ExerciseRole.STABILIZER -> stringResource(R.string.exercise_role_stabilizer)
+                                        else -> null
+                                    }
+                                } else {
+                                    null
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = stringResource(
-                                            R.string.library_emphasis_strength,
-                                            muscleLabel,
-                                            percent,
-                                        ),
+                                        text = if (fallbackRoleLabel != null) {
+                                            stringResource(
+                                                R.string.library_emphasis_role_strength,
+                                                muscleLabel,
+                                                fallbackRoleLabel,
+                                                percent,
+                                            )
+                                        } else {
+                                            stringResource(
+                                                R.string.library_emphasis_strength,
+                                                muscleLabel,
+                                                percent,
+                                            )
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent,
                                     )

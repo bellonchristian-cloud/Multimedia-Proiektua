@@ -34,6 +34,8 @@ class LibraryEmphasisTest {
         stimuli: Map<String, Double>,
         equipment: String = "dumbbell",
         groups: Set<String> = setOf("chest"),
+        allStimuli: Map<String, Double> = stimuli,
+        roles: Map<String, ExerciseRole> = stimuli.keys.associateWith { ExerciseRole.PRIMARY },
     ): ExerciseRowUi {
         val entity = exercise(id, id, equipment)
         return ExerciseRowUi(
@@ -41,6 +43,8 @@ class LibraryEmphasisTest {
             categoryLabel = "Pecho",
             equipmentLabel = equipment,
             primaryMuscleStimuli = stimuli,
+            allMuscleStimuli = allStimuli,
+            muscleRoles = roles,
             muscleGroupIds = groups,
             normalizedSearchText = id,
         )
@@ -123,6 +127,66 @@ class LibraryEmphasisTest {
             terms = emptyList(),
         )
         assertEquals(listOf("cardio"), cardio.map { it.row.exercise.id })
+    }
+
+    @Test
+    fun emphasisFallsBackToSecondaryAndStabilizerWhenNoPrimaryExists() {
+        val rows = listOf(
+            row(
+                "secondaryLow",
+                emptyMap(),
+                allStimuli = mapOf("serratus" to 0.25, "upper-chest" to 1.0),
+                roles = mapOf("serratus" to ExerciseRole.SECONDARY, "upper-chest" to ExerciseRole.PRIMARY),
+            ),
+            row(
+                "stabilizer",
+                emptyMap(),
+                allStimuli = mapOf("serratus" to 0.10, "upper-chest" to 0.72),
+                roles = mapOf("serratus" to ExerciseRole.STABILIZER, "upper-chest" to ExerciseRole.PRIMARY),
+            ),
+            row(
+                "secondaryHigh",
+                emptyMap(),
+                allStimuli = mapOf("serratus" to 0.45, "upper-chest" to 0.9),
+                roles = mapOf("serratus" to ExerciseRole.SECONDARY, "upper-chest" to ExerciseRole.PRIMARY),
+            ),
+            row(
+                "unrelated",
+                emptyMap(),
+                allStimuli = mapOf("biceps" to 1.0),
+                roles = mapOf("biceps" to ExerciseRole.PRIMARY),
+            ),
+        )
+        val fallback = filterLibraryRows(
+            rows = rows,
+            type = ExerciseType.STRENGTH,
+            groupFilter = null,
+            equipmentFilter = null,
+            emphasisFilter = "serratus",
+            terms = emptyList(),
+        )
+        assertEquals(
+            listOf("secondaryHigh", "secondaryLow", "stabilizer"),
+            fallback.map { it.row.exercise.id },
+        )
+        assertEquals(ExerciseRole.SECONDARY, fallback[0].muscleRoles["serratus"])
+        assertEquals(ExerciseRole.STABILIZER, fallback[2].muscleRoles["serratus"])
+
+        val withPrimary = rows + row(
+            "primary",
+            mapOf("serratus" to 0.5),
+            allStimuli = mapOf("serratus" to 0.5),
+            roles = mapOf("serratus" to ExerciseRole.PRIMARY),
+        )
+        val primaryOnly = filterLibraryRows(
+            rows = withPrimary,
+            type = ExerciseType.STRENGTH,
+            groupFilter = null,
+            equipmentFilter = null,
+            emphasisFilter = "serratus",
+            terms = emptyList(),
+        )
+        assertEquals(listOf("primary"), primaryOnly.map { it.row.exercise.id })
     }
 
     @Test

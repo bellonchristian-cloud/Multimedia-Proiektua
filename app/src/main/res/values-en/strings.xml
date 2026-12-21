@@ -70,6 +70,8 @@
     <string name="library_filter_muscle_emphasis">Muscle-part emphasis</string>
     <string name="library_emphasis_sorted_hint">Sorted from highest to lowest stimulus in %1$s</string>
     <string name="library_emphasis_strength">%1$s · %2$d%% stimulus</string>
+    <string name="library_emphasis_role_strength">%1$s · %2$s · %3$d%% stimulus</string>
+    <string name="library_emphasis_fallback_hint">No primary exercises for %1$s: showing exercises that include it as secondary or stabilizer, sorted from highest to lowest stimulus</string>
     <string name="library_filter_all">All</string>
     <string name="library_filter_type">Type</string>
     <string name="exercise_stretch_no_stimulus">Stretches do not generate muscle stimulus or fatigue.</string>

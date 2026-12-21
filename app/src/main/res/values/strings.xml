@@ -70,6 +70,8 @@
     <string name="library_filter_muscle_emphasis">Énfasis en parte muscular</string>
     <string name="library_emphasis_sorted_hint">Ordenado de mayor a menor estímulo en %1$s</string>
     <string name="library_emphasis_strength">%1$s · %2$d%% de estímulo</string>
+    <string name="library_emphasis_role_strength">%1$s · %2$s · %3$d%% de estímulo</string>
+    <string name="library_emphasis_fallback_hint">Sin ejercicios principales en %1$s: se muestran los que lo contienen como secundario o estabilizador, ordenados de mayor a menor estímulo</string>
     <string name="library_filter_all">Todos</string>
     <string name="library_filter_type">Tipo</string>
     <string name="exercise_stretch_no_stimulus">Los estiramientos no generan estímulo muscular ni fatiga.</string>

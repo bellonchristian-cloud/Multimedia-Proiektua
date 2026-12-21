@@ -39,6 +39,8 @@ data class ExerciseRowUi(
     val normalizedSearchText: String = "",
     val muscleGroupIds: Set<String> = emptySet(),
     val primaryMuscleStimuli: Map<String, Double> = emptyMap(),
+    val allMuscleStimuli: Map<String, Double> = emptyMap(),
+    val muscleRoles: Map<String, ExerciseRole> = emptyMap(),
     val maxMuscleStimulus: Double = 1.0,
 )
 
@@ -137,10 +139,10 @@ class LibraryViewModel @Inject constructor(
                                 val primaryMuscleId = muscles
                                     .filter { it.role == ExerciseRole.PRIMARY }
                                     .minByOrNull { it.muscleId }?.muscleId
-                                val stimulusBreakdown = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
+                                val stimulusData = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
                                     null
                                 } else {
-                                    exerciseStimulusBreakdown(row.exercise, muscles)
+                                    exerciseStimulusData(row.exercise, muscles)
                                 }
                                 ExerciseRowUi(
                                     row = row,
@@ -151,8 +153,10 @@ class LibraryViewModel @Inject constructor(
                                     searchText = searchText,
                                     normalizedSearchText = TextNormalizer.normalize(searchText),
                                     muscleGroupIds = muscles.mapNotNull { muscleSectionByMuscle[it.muscleId] }.toSet(),
-                                    primaryMuscleStimuli = stimulusBreakdown?.first.orEmpty(),
-                                    maxMuscleStimulus = stimulusBreakdown?.second ?: 1.0,
+                                    primaryMuscleStimuli = stimulusData?.primaryStimuli.orEmpty(),
+                                    allMuscleStimuli = stimulusData?.allStimuli.orEmpty(),
+                                    muscleRoles = stimulusData?.roles.orEmpty(),
+                                    maxMuscleStimulus = stimulusData?.maxStimulus ?: 1.0,
                                 )
                             }
                         }
@@ -287,18 +291,24 @@ class LibraryViewModel @Inject constructor(
     }
 }
 
+internal data class ExerciseStimulusData(
+    val primaryStimuli: Map<String, Double>,
+    val allStimuli: Map<String, Double>,
+    val roles: Map<String, ExerciseRole>,
+    val maxStimulus: Double,
+)
+
 /**
- * Partes que el ejercicio trabaja como PRIMARY, cada una con su estímulo efectivo,
- * y estímulo máximo del ejercicio (mismo cálculo que la ficha para que el porcentaje
- * relativo coincida en ambos sitios).
- * No se limita a la parte dominante del grupo: así el filtro de énfasis encuentra
- * todos los ejercicios donde el músculo es principal y puede ordenarlos por estímulo.
+ * Estímulos por parte del ejercicio (PRIMARY y resto de roles) y estímulo máximo,
+ * con el mismo cálculo que la ficha para que el porcentaje relativo coincida.
  */
-internal fun exerciseStimulusBreakdown(
+internal fun exerciseStimulusData(
     exercise: ExerciseEntity,
     muscles: List<ExerciseMuscleEntity>,
-): Pair<Map<String, Double>, Double> {
-    if (muscles.isEmpty()) return emptyMap<String, Double>() to 1.0
+): ExerciseStimulusData {
+    if (muscles.isEmpty()) {
+        return ExerciseStimulusData(emptyMap(), emptyMap(), emptyMap(), 1.0)
+    }
     val activationParts = MuscleActivationEngine.displayParts(
         ExerciseActivationContext(
             nameOriginal = exercise.nameOriginal,
@@ -310,20 +320,44 @@ internal fun exerciseStimulusBreakdown(
         ),
         muscles,
     )
-    val result = LinkedHashMap<String, Double>()
-    activationParts
-        .filter { it.role == ExerciseRole.PRIMARY }
-        .forEach { part ->
-            result[part.muscleId] = (result[part.muscleId] ?: 0.0) + part.stimulus
+    val primary = LinkedHashMap<String, Double>()
+    val all = LinkedHashMap<String, Double>()
+    val roles = LinkedHashMap<String, ExerciseRole>()
+    activationParts.forEach { part ->
+        all[part.muscleId] = (all[part.muscleId] ?: 0.0) + part.stimulus
+        roles[part.muscleId] = part.role
+        if (part.role == ExerciseRole.PRIMARY) {
+            primary[part.muscleId] = (primary[part.muscleId] ?: 0.0) + part.stimulus
         }
+    }
     val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
-    return result to maxStimulus
+    return ExerciseStimulusData(
+        primaryStimuli = primary,
+        allStimuli = all,
+        roles = roles,
+        maxStimulus = maxStimulus,
+    )
+}
+
+/**
+ * Partes que el ejercicio trabaja como PRIMARY, cada una con su estímulo efectivo,
+ * y estímulo máximo del ejercicio (mismo cálculo que la ficha para que el porcentaje
+ * relativo coincida en ambos sitios).
+ * No se limita a la parte dominante del grupo: así el filtro de énfasis encuentra
+ * todos los ejercicios donde el músculo es principal y puede ordenarlos por estímulo.
+ */
+internal fun exerciseStimulusBreakdown(
+    exercise: ExerciseEntity,
+    muscles: List<ExerciseMuscleEntity>,
+): Pair<Map<String, Double>, Double> {
+    val data = exerciseStimulusData(exercise, muscles)
+    return data.primaryStimuli to data.maxStimulus
 }
 
 internal fun primaryMuscleStimuli(
     exercise: ExerciseEntity,
     muscles: List<ExerciseMuscleEntity>,
-): Map<String, Double> = exerciseStimulusBreakdown(exercise, muscles).first
+): Map<String, Double> = exerciseStimulusData(exercise, muscles).primaryStimuli
 
 internal fun filterLibraryRows(
     rows: List<ExerciseRowUi>,
@@ -341,14 +375,20 @@ internal fun filterLibraryRows(
         exercise.exerciseType == type &&
             (equipmentFilter == null || exercise.equipment == equipmentFilter) &&
             (!groupAllowed || groupFilter == null || groupFilter in row.muscleGroupIds) &&
-            (emphasisId == null || (row.primaryMuscleStimuli[emphasisId] ?: 0.0) > 0.0) &&
             terms.all { term -> row.normalizedSearchText.contains(term) }
     }
-    return if (emphasisId == null) {
-        filtered
-    } else {
-        filtered.sortedWith(
+    if (emphasisId == null) return filtered
+    val primaryMatches = filtered.filter { (it.primaryMuscleStimuli[emphasisId] ?: 0.0) > 0.0 }
+    if (primaryMatches.isNotEmpty()) {
+        return primaryMatches.sortedWith(
             compareByDescending<ExerciseRowUi> { it.primaryMuscleStimuli[emphasisId] ?: 0.0 },
         )
     }
+    // Si no hay ejercicios donde el músculo sea PRIMARY, se muestran todos los que lo
+    // contienen como SECONDARY o STABILIZER, ordenados por su estímulo descendente.
+    return filtered
+        .filter { (it.allMuscleStimuli[emphasisId] ?: 0.0) > 0.0 }
+        .sortedWith(
+            compareByDescending<ExerciseRowUi> { it.allMuscleStimuli[emphasisId] ?: 0.0 },
+        )
 }
