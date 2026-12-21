@@ -601,14 +601,15 @@ private fun addAdductorsSide(
     }
 }
 
-/** Costillas: las 3 superiores del oblicuo se asignan solo al serrato; el resto queda como oblicuo. */
+/** Costillas: la pieza más alta queda para el oblicuo, las 3 siguientes son solo del serrato y el resto del oblicuo. */
 private fun addObliquesSide(
     paths: List<String>,
     pieces: MutableList<MusclePiece>,
 ) {
     val infos = paths.mapNotNull { parsePathInfo(it) }.sortedBy { it.bounds.top }
+    val serratusRange = 1..minOf(3, infos.lastIndex)
     infos.forEachIndexed { index, info ->
-        val slug = if (index < 3) "serratus" else "obliques"
+        val slug = if (index in serratusRange) "serratus" else "obliques"
         pieces.add(piece(slug, slug, info.path))
     }
 }
