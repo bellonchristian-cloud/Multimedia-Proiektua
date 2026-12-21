@@ -6,8 +6,10 @@ import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
 import eus.christian.myapplication.domain.model.ExerciseRole
 import eus.christian.myapplication.domain.model.ExerciseType
 import eus.christian.myapplication.feature.exercises.ExerciseRowUi
+import eus.christian.myapplication.feature.exercises.exerciseStimulusBreakdown
 import eus.christian.myapplication.feature.exercises.filterLibraryRows
 import eus.christian.myapplication.feature.exercises.primaryMuscleStimuli
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -121,5 +123,21 @@ class LibraryEmphasisTest {
             terms = emptyList(),
         )
         assertEquals(listOf("cardio"), cardio.map { it.row.exercise.id })
+    }
+
+    @Test
+    fun emphasisPercentageMatchesExerciseDetailRelativePercentage() {
+        val reverseGripPress = exercise("0048", "barbell incline reverse-grip press", "barbell")
+        val muscles = listOf(
+            ExerciseMuscleEntity("0048", "upper-chest", ExerciseRole.PRIMARY, 1.0),
+            ExerciseMuscleEntity("0048", "front-deltoid", ExerciseRole.SECONDARY, 0.5),
+            ExerciseMuscleEntity("0048", "triceps-lateral-head", ExerciseRole.SECONDARY, 0.45),
+            ExerciseMuscleEntity("0048", "triceps-long-head", ExerciseRole.SECONDARY, 0.55),
+            ExerciseMuscleEntity("0048", "triceps-medial-head", ExerciseRole.STABILIZER, 0.2),
+        )
+        val (stimuli, maxStimulus) = exerciseStimulusBreakdown(reverseGripPress, muscles)
+        val lowerChest = stimuli.getValue("lower-chest")
+        val percent = ((lowerChest / maxStimulus) * 100.0).roundToInt()
+        assertEquals(39, percent)
     }
 }

@@ -39,6 +39,7 @@ data class ExerciseRowUi(
     val normalizedSearchText: String = "",
     val muscleGroupIds: Set<String> = emptySet(),
     val primaryMuscleStimuli: Map<String, Double> = emptyMap(),
+    val maxMuscleStimulus: Double = 1.0,
 )
 
 data class LibraryUiState(
@@ -136,6 +137,11 @@ class LibraryViewModel @Inject constructor(
                                 val primaryMuscleId = muscles
                                     .filter { it.role == ExerciseRole.PRIMARY }
                                     .minByOrNull { it.muscleId }?.muscleId
+                                val stimulusBreakdown = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
+                                    null
+                                } else {
+                                    exerciseStimulusBreakdown(row.exercise, muscles)
+                                }
                                 ExerciseRowUi(
                                     row = row,
                                     categoryLabel = taxonomy.categoryLabel(row.exercise.category, lang),
@@ -145,11 +151,8 @@ class LibraryViewModel @Inject constructor(
                                     searchText = searchText,
                                     normalizedSearchText = TextNormalizer.normalize(searchText),
                                     muscleGroupIds = muscles.mapNotNull { muscleSectionByMuscle[it.muscleId] }.toSet(),
-                                    primaryMuscleStimuli = if (row.exercise.exerciseType != ExerciseType.STRENGTH) {
-                                        emptyMap()
-                                    } else {
-                                        primaryMuscleStimuli(row.exercise, muscles)
-                                    },
+                                    primaryMuscleStimuli = stimulusBreakdown?.first.orEmpty(),
+                                    maxMuscleStimulus = stimulusBreakdown?.second ?: 1.0,
                                 )
                             }
                         }
@@ -285,16 +288,18 @@ class LibraryViewModel @Inject constructor(
 }
 
 /**
- * Partes que el ejercicio trabaja como PRIMARY, cada una con su estímulo efectivo.
+ * Partes que el ejercicio trabaja como PRIMARY, cada una con su estímulo efectivo,
+ * y estímulo máximo del ejercicio (mismo cálculo que la ficha para que el porcentaje
+ * relativo coincida en ambos sitios).
  * No se limita a la parte dominante del grupo: así el filtro de énfasis encuentra
  * todos los ejercicios donde el músculo es principal y puede ordenarlos por estímulo.
  */
-internal fun primaryMuscleStimuli(
+internal fun exerciseStimulusBreakdown(
     exercise: ExerciseEntity,
     muscles: List<ExerciseMuscleEntity>,
-): Map<String, Double> {
-    if (muscles.isEmpty()) return emptyMap()
-    val activationParts = MuscleActivationEngine.parts(
+): Pair<Map<String, Double>, Double> {
+    if (muscles.isEmpty()) return emptyMap<String, Double>() to 1.0
+    val activationParts = MuscleActivationEngine.displayParts(
         ExerciseActivationContext(
             nameOriginal = exercise.nameOriginal,
             target = exercise.target,
@@ -311,8 +316,14 @@ internal fun primaryMuscleStimuli(
         .forEach { part ->
             result[part.muscleId] = (result[part.muscleId] ?: 0.0) + part.stimulus
         }
-    return result
+    val maxStimulus = activationParts.maxOfOrNull { it.stimulus }?.takeIf { it > 0.0 } ?: 1.0
+    return result to maxStimulus
 }
+
+internal fun primaryMuscleStimuli(
+    exercise: ExerciseEntity,
+    muscles: List<ExerciseMuscleEntity>,
+): Map<String, Double> = exerciseStimulusBreakdown(exercise, muscles).first
 
 internal fun filterLibraryRows(
     rows: List<ExerciseRowUi>,

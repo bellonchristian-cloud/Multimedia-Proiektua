@@ -194,11 +194,6 @@ fun LibraryScreen(
         val emphasisFilterActive = state.muscleEmphasisFilter?.takeIf {
             state.exerciseType == ExerciseType.STRENGTH
         }
-        val emphasisMaxStimulus = remember(state.rows, emphasisFilterActive) {
-            emphasisFilterActive?.let { id ->
-                state.rows.maxOfOrNull { it.primaryMuscleStimuli[id] ?: 0.0 } ?: 0.0
-            } ?: 0.0
-        }
 
         when {
             state.loading && state.rows.isEmpty() -> Box(
@@ -292,12 +287,14 @@ fun LibraryScreen(
                             }
                             if (emphasisFilterActive != null) {
                                 val stimulus = item.primaryMuscleStimuli[emphasisFilterActive] ?: 0.0
-                                val fraction = if (emphasisMaxStimulus > 0.0) {
-                                    (stimulus / emphasisMaxStimulus).coerceIn(0.0, 1.0).toFloat()
+                                val percent = if (stimulus > 0.0) {
+                                    ((stimulus / item.maxMuscleStimulus) * 100.0)
+                                        .roundToInt()
+                                        .coerceIn(1, 100)
                                 } else {
-                                    0f
+                                    0
                                 }
-                                val percent = (fraction * 100f).roundToInt()
+                                val fraction = percent / 100f
                                 val muscleLabel = state.muscleEmphasisLabels[emphasisFilterActive]
                                     ?: emphasisFilterActive
                                 Spacer(Modifier.height(8.dp))
