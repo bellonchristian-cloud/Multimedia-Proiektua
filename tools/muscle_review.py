@@ -1,7 +1,7 @@
 """Carga, valida y aplica la revisión anatómica curada de músculos del catálogo.
 
 `tools/exercise_muscle_review.json` contiene la revisión individual de los
-1.676 ejercicios (primarios, sinergistas y estabilizadores) con coeficientes
+1.654 ejercicios (primarios, sinergistas y estabilizadores) con coeficientes
 graduados por músculo/parte dentro de rangos por rol (múltiplos de 0,05):
 PRIMARY 0,70–1,00 (al menos uno a 1,00 si hay primarios), SECONDARY 0,30–0,65
 y STABILIZER 0,10–0,30. Los importadores y `tools/apply_muscle_review.py` la

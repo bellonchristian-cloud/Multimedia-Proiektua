@@ -7,6 +7,7 @@ import eus.christian.myapplication.core.database.AppDatabase
 import eus.christian.myapplication.core.database.CatalogSeedResult
 import eus.christian.myapplication.core.database.CatalogSeeder
 import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
+import eus.christian.myapplication.core.database.entity.ExerciseEntity
 import eus.christian.myapplication.core.database.entity.PlanEntity
 import eus.christian.myapplication.core.database.entity.PlanExerciseEntity
 import eus.christian.myapplication.core.database.entity.PlanSessionEntity
@@ -56,10 +57,10 @@ class CatalogSeederTest {
 
         assertTrue("Seed failed: $result", result is CatalogSeedResult.Ready)
         val ready = result as CatalogSeedResult.Ready
-        assertEquals(1676, ready.exerciseCount)
-        assertEquals(1676, database.exerciseDao().count())
-        assertTrue(ready.translationCount >= 1676)
-        assertTrue(ready.muscleMappingCount >= 1676)
+        assertEquals(1654, ready.exerciseCount)
+        assertEquals(1654, database.exerciseDao().count())
+        assertTrue(ready.translationCount >= 1654)
+        assertTrue(ready.muscleMappingCount >= 1654)
 
         val stretch = database.exerciseDao().getById("1512")
         assertEquals(true, stretch?.isStretch)
@@ -75,7 +76,7 @@ class CatalogSeederTest {
         // Segunda llamada: idempotente, no vuelve a sembrar.
         val second = seeder.ensureSeeded()
         assertTrue(second is CatalogSeedResult.Ready)
-        assertEquals(1676, (second as CatalogSeedResult.Ready).exerciseCount)
+        assertEquals(1654, (second as CatalogSeedResult.Ready).exerciseCount)
 
         // Roles revisados: press de banca con pecho inferior/superior como primarios
         // y deltoides/tríceps como sinergistas; los presses cerrados enfatizan tríceps.
@@ -189,16 +190,32 @@ class CatalogSeederTest {
             ),
         )
 
+        // Simula una actualización desde v33 con una fila retirada sin imágenes.
+        database.exerciseDao().upsertAll(
+            listOf(
+                ExerciseEntity(
+                    id = "5337",
+                    nameOriginal = "kettlebell halo",
+                    category = "shoulders",
+                    bodyPart = "shoulders",
+                    equipment = "kettlebell",
+                    target = "delts",
+                    catalogVersion = 33,
+                ),
+            ),
+        )
+
         // Simula una actualización de la app: la preferencia guardada aún tiene la versión vieja.
         preferences.setCatalogVersion(0)
         val reseeded = seeder.ensureSeeded()
         assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
-        assertEquals(33, (reseeded as CatalogSeedResult.Ready).catalogVersion)
+        assertEquals(34, (reseeded as CatalogSeedResult.Ready).catalogVersion)
         assertEquals("plan-1", planDao.getPlan("plan-1")?.id)
         assertEquals("session-1", planDao.getSession("session-1")?.id)
         assertEquals("pe-1", planDao.getExercise("pe-1")?.id)
         assertEquals("0025", planDao.getExercise("pe-1")?.exerciseId)
-        assertEquals(33, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertEquals(34, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertTrue(database.exerciseDao().getById("5337") == null)
         assertTrue(database.exerciseDao().getMuscles("0025").any { it.muscleId == "lower-chest" })
     }
 
@@ -206,15 +223,15 @@ class CatalogSeederTest {
     fun catalogReseedRunsWhenDatabaseVersionIsStaleEvenIfPreferenceMatches() = runBlocking {
         val seeder = CatalogSeeder(context, database, preferences)
         assertTrue(seeder.ensureSeeded() is CatalogSeedResult.Ready)
-        assertEquals(33, preferences.catalogVersion.first())
+        assertEquals(34, preferences.catalogVersion.first())
 
         database.openHelper.writableDatabase.execSQL("UPDATE exercises SET catalogVersion = 26")
         assertEquals(26, database.exerciseDao().getStoredCatalogVersion())
 
         val reseeded = seeder.ensureSeeded()
         assertTrue("Reseed failed: $reseeded", reseeded is CatalogSeedResult.Ready)
-        assertEquals(33, database.exerciseDao().getStoredCatalogVersion())
-        assertEquals(33, database.exerciseDao().getById("0025")?.catalogVersion)
+        assertEquals(34, database.exerciseDao().getStoredCatalogVersion())
+        assertEquals(34, database.exerciseDao().getById("0025")?.catalogVersion)
     }
 
     @Test

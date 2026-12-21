@@ -207,11 +207,11 @@
     <string name="licenses_app_title">Aplikazioa</string>
     <string name="licenses_app_body">Kodea GNU General Public License v3.0 (GPL-3.0) lizentziaren pean. Testu osoa proiektuaren biltegiak duen LICENSE fitxategian dago.</string>
     <string name="licenses_dataset_title">Exercises Dataset</string>
-    <string name="licenses_dataset_body">hasaneyldrm/exercises-dataset datuak eta egitura, MIT lizentzia. Katalogoa 1.676 ariketa osatzen dute: 1.324 dataset honetakoak eta 352 gehigarri free-exercise-db-tik, izen, argibide eta metadatuekin.</string>
+    <string name="licenses_dataset_body">hasaneyldrm/exercises-dataset datuak eta egitura, MIT lizentzia. Katalogoa 1.654 ariketa osatzen dute: 1.324 dataset honetakoak eta 330 gehigarri free-exercise-db-tik, izen, argibide eta metadatuekin.</string>
     <string name="licenses_gymvisual_title">Ariketen animazioak · ExerciseGymGifsDB</string>
     <string name="licenses_gymvisual_body">360×360 GIFak ExerciseGymGifsDB-tik (JahelCuadrado, GitHub) lortuta, beraren oharrarekin; eskubideak jatorrizko egileenak dira, besteak beste © Gym visual — https://gymvisual.com/ dagokionean. Bertan empaquetatuta aplikazioan.</string>
     <string name="licenses_freedb_title">free-exercise-db</string>
-    <string name="licenses_freedb_body">Datuak, argibideak eta 352 ariketa gehigarri free-exercise-db (yuhonas, GitHub) biltegitik, Unlicense lizentziaren pean. Lotutako irudiak upstream proiektu batetik datoz eta haien titulartasuna ez dago argi biltegiak berak dioenez; free-exercise-db-ri egotzita sartzen dira eta banaketa publikoa egin aurretik berrikusi behar dira.</string>
+    <string name="licenses_freedb_body">Datuak, argibideak eta 330 ariketa gehigarri free-exercise-db (yuhonas, GitHub) biltegitik, Unlicense lizentziaren pean. Lotutako irudiak upstream proiektu batetik datoz eta haien titulartasuna ez dago argi biltegiak berak dioenez; free-exercise-db-ri egotzita sartzen dira eta banaketa publikoa egin aurretik berrikusi behar dira.</string>
     <string name="licenses_musclemap_title">Muskulu-mapa</string>
     <string name="licenses_musclemap_body">MuscleMapJS-eko trazatu-datuak eta muskulu-taxonomia (MIT, © 2026 Abdofallah), MuscleMap SwiftUI SDK-tik eratorria (MIT, © Melih Çolpan). Bertan empaquetatuta aplikazioan.</string>
     <string name="licenses_gymmane_title">Inportazioa · GymMane</string>

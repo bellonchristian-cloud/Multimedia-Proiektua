@@ -5,7 +5,7 @@ Uso:
     python3 tools/apply_muscle_review.py
     python3 tools/apply_muscle_review.py --dry-run
 
-Fuente: tools/exercise_muscle_review.json (1.676 ejercicios revisados).
+Fuente: tools/exercise_muscle_review.json (1.654 ejercicios revisados).
 """
 from __future__ import annotations
 

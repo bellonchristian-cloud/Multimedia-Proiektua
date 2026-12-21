@@ -15636,30 +15636,12 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5209": {
-  "instructions": "Beharrezkoa izanez gero, flotazio-uhal bat erabiliz, zutik zutik ur sakonetan oinak hondoa ukitu ez dezaten. Altxatu belaunak eta mugitu besoak korrika ariko bagina bezala, lurrarekin benetako harremanik gabe. Mantendu jarrera tentea eta kadentzia egonkorra, uraren erresistentzia erabiliz kolpea baino. Horrek aqua jogging eragin txikiko aukera ezaguna bihurtzen du lesioen errehabilitaziorako eta entrenamendu gurutzatua egiteko. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu uretan esfortzu moderatuan 30 minutuz, giltzaduretan estres gutxiagorekin lurretik korrika egitea baino.",
-  "steps": [
-   "Beharrezkoa izanez gero, flotazio-uhal bat erabiliz, zutik zutik ur sakonetan oinak hondoa ukitu ez dezaten. Altxatu belaunak eta mugitu besoak korrika ariko bagina bezala, lurrarekin benetako harremanik gabe.",
-   "Mantendu jarrera tentea eta kadentzia egonkorra, uraren erresistentzia erabiliz kolpea baino. Horrek aqua jogging eragin txikiko aukera ezaguna bihurtzen du lesioen errehabilitaziorako eta entrenamendu gurutzatua egiteko.",
-   "150 kiloko pertsona batek 300 kaloria inguru erreko ditu uretan esfortzu moderatuan 30 minutuz, giltzaduretan estres gutxiagorekin lurretik korrika egitea baino."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5210": {
   "instructions": "Zutitu eta luzatu besoak alboetara. Besoak zoruarekiko paralelo izan behar dira eta perpendikularra (90 graduko angelua) enborrararekiko. Hau izango da zure hasierako posizioa. Poliki-poliki, hasi oin 1 inguruko diametroko zirkuluak egiten, beso bakoitza luzatuta. Arnastu normaltasunez mugimendua egiten duzun bitartean. Jarraitu luzatutako besoen mugimendu zirkularra hamar segundo inguruz. Ondoren, alderantzikatu mugimendua, kontrako noranzkoan joanez.",
   "steps": [
    "Zutitu eta luzatu besoak alboetara. Besoak zoruarekiko paralelo izan behar dira eta perpendikularra (90 graduko angelua) enborrararekiko. Hau izango da zure hasierako posizioa.",
    "Poliki-poliki, hasi oin 1 inguruko diametroko zirkuluak egiten, beso bakoitza luzatuta. Arnastu normaltasunez mugimendua egiten duzun bitartean.",
    "Jarraitu luzatutako besoen mugimendu zirkularra hamar segundo inguruz. Ondoren, alderantzikatu mugimendua, kontrako noranzkoan joanez."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5211": {
-  "instructions": "Sartu motorrik gabeko zinta kurbatura eta hasi urrats labur eta arinekin, zinta zure oinak bultzatuta bakarrik mugitzen baita. Mugitu oinak aldakaren azpian gerrikoa nahi duzun abiadurara bizkortzeko, enborra tente mantenduz eta gehiegizko urratsak saihestuz. Gerrikoak motorrik ez duenez, erasoko korrikalari batek zinta estandarrak baino esfortzu muskular handiagoa eskatzen du hautematen den erritmo berean, eta eraginkorra da tarteko entrenamendurako.",
-  "steps": [
-   "Sartu motorrik gabeko zinta kurbatura eta hasi urrats labur eta arinekin, zinta zure oinak bultzatuta bakarrik mugitzen baita.",
-   "Mugitu oinak aldakaren azpian gerrikoa nahi duzun abiadurara bizkortzeko, enborra tente mantenduz eta gehiegizko urratsak saihestuz.",
-   "Gerrikoak motorrik ez duenez, erasoko korrikalari batek zinta estandarrak baino esfortzu muskular handiagoa eskatzen du hautematen den erritmo berean, eta eraginkorra da tarteko entrenamendurako."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -15964,15 +15946,6 @@
   "steps": [
    "Etzan zaitez alboan, goiko besoa aparrezko arrabolaren kontra jarrita. Goiko besoa zure gorputzarekin gutxi gorabehera lerroan egon behar du, bizepsaren kanpoaldea aparreko arrabolaren kontra sakatuta.",
    "Altxatu aldakak lurretik, zure pisua besoan eta oinetan eutsiz. Eutsi 10 eta 30 segundoz eta gero alde batetik bestera aldatu."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5243": {
-  "instructions": "Zutik altxatu oinak aldaka-zabalera aldenduta. Korritu lekuan orpoak atzera botatzen dituzun bitartean, urrats bakoitzean gluteoetara ukitzeko edo hurbiltzeko. Mantendu belaunak lurrerantz zuzenduta, aurrera bultzatu beharrean, eta mugitu besoak modu naturalean kadentzia azkarra mantenduz. Ipurdiko ostikoak beroketa eta ariketa kardiobaskular arruntak dira, bidalketa flexioa azpimarratzen dutenak. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu ipurdiko ostikoak eginez 30 minutuz.",
-  "steps": [
-   "Zutik altxatu oinak aldaka-zabalera aldenduta. Korritu lekuan orpoak atzera botatzen dituzun bitartean, urrats bakoitzean gluteoetara ukitzeko edo hurbiltzeko.",
-   "Mantendu belaunak lurrerantz zuzenduta, aurrera bultzatu beharrean, eta mugitu besoak modu naturalean kadentzia azkarra mantenduz.",
-   "Ipurdiko ostikoak beroketa eta ariketa kardiobaskular arruntak dira, bidalketa flexioa azpimarratzen dutenak. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu ipurdiko ostikoak eginez 30 minutuz."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -16421,15 +16394,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5290": {
-  "instructions": "Eseri fan bizikletan eta egokitu eserlekua, belaunak apur bat tolestu daitezen pedala guztiz luzatzen duzun bitartean. Hartu irmo mugitzen diren heldulekuei. Bultzatu eta tira heldulekuak besoekin hankekin pedaleatzen duzun bitartean, haizagailuen palak bultzatuz airearen erresistentzia sortzeko. Zenbat eta gogorrago eta azkarrago lan egin, orduan eta erresistentzia handiagoa emango du haizagailuak. Esfortzuarekin erresistentzia handitzen denez, zaleen bizikletak oso ezagunak dira intentsitate handiko tarteko entrenamenduetarako. 150 kiloko pertsona batek 400 kaloria baino gehiago erre ditzake etengabeko esfortzuan 30 minututan, tarteekin gehiago.",
-  "steps": [
-   "Eseri fan bizikletan eta egokitu eserlekua, belaunak apur bat tolestu daitezen pedala guztiz luzatzen duzun bitartean. Hartu irmo mugitzen diren heldulekuei.",
-   "Bultzatu eta tira heldulekuak besoekin hankekin pedaleatzen duzun bitartean, haizagailuen palak bultzatuz airearen erresistentzia sortzeko. Zenbat eta gogorrago eta azkarrago lan egin, orduan eta erresistentzia handiagoa emango du haizagailuak.",
-   "Esfortzuarekin erresistentzia handitzen denez, zaleen bizikletak oso ezagunak dira intentsitate handiko tarteko entrenamenduetarako. 150 kiloko pertsona batek 400 kaloria baino gehiago erre ditzake etengabeko esfortzuan 30 minututan, tarteekin gehiago."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5291": {
   "instructions": "Hasi posizio erlaxatuan hanka bat apur bat aurreratuta. Hau izango da zure hasierako posizioa. Jauzi urrats-jauzi eredua eginez eskuin-eskuin-urratsetik ezker-ezker-urratsera, eta abar, atzera eta aurrera txandakatuz. Egin jauzi azkarrak lurrarekin harreman estua mantenduz eta murriztu airean denbora, ahalik eta azkarren mugituz.",
   "steps": [
@@ -16666,33 +16630,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5316": {
-  "instructions": "Zutik altxatu oinak aldaka-zabalera aldenduta. Exekutatu lekuan, belaun bat zure bularrera ahalik eta altuena eramanez kontrako besoa mugitzen duzun bitartean. Txandakatu hankak azkar, aldi bakoitzean zure oinen gainean lurreratu eta uneoro enborra tente eta muina sartuta mantenduz. Belaun altuak bihotz-taupadak azkar igotzen ditu eta korrika egiteko mekanika indartzen du. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu belaunak 30 minutuz.",
-  "steps": [
-   "Zutik altxatu oinak aldaka-zabalera aldenduta. Exekutatu lekuan, belaun bat zure bularrera ahalik eta altuena eramanez kontrako besoa mugitzen duzun bitartean.",
-   "Txandakatu hankak azkar, aldi bakoitzean zure oinen gainean lurreratu eta uneoro enborra tente eta muina sartuta mantenduz.",
-   "Belaun altuak bihotz-taupadak azkar igotzen ditu eta korrika egiteko mekanika indartzen du. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu belaunak 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5317": {
-  "instructions": "Laguntzako oinetakoak jantzita, ibil zaitez lur naturaletan, hala nola bideetan, muinoetan edo lur irregularretan, eta, nahi izanez gero, trekking-bastoiak erabiliz egonkortasuna eta gorputzaren goiko ariketak egiteko. Eman pauso laburragoak eta kontrolatuagoak aldapetan eta jaitsieretan, belaunak tolestuz beheranzko eragina xurgatzeko. Erritmatu zeure burua distantzia osoa eta aurreikusitako kota-irabazirako. Mendi ibilaldiak ariketa kardiobaskularrak eta oreka eta egonkortze lanarekin uztartzen ditu lur irregularretan. 150 kiloko pertsona batek 300 kaloria baino gehiago erre ditzake 30 minutuz oinez, eta gehiago motxila kargatuta.",
-  "steps": [
-   "Laguntzako oinetakoak jantzita, ibil zaitez lur naturaletan, hala nola bideetan, muinoetan edo lur irregularretan, eta, nahi izanez gero, trekking-bastoiak erabiliz egonkortasuna eta gorputzaren goiko ariketak egiteko.",
-   "Eman pauso laburragoak eta kontrolatuagoak aldapetan eta jaitsieretan, belaunak tolestuz beheranzko eragina xurgatzeko. Erritmatu zeure burua distantzia osoa eta aurreikusitako kota-irabazirako.",
-   "Mendi ibilaldiak ariketa kardiobaskularrak eta oreka eta egonkortze lanarekin uztartzen ditu lur irregularretan. 150 kiloko pertsona batek 300 kaloria baino gehiago erre ditzake 30 minutuz oinez, eta gehiago motxila kargatuta."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5318": {
-  "instructions": "Bilatu nahiko aldapatsu bat, 50 eta 100 metro ingurukoa. Oinarritik hasi eta esfortzu handienarekin korrika egin, belaunak altxatuz eta besoak mugituz. Makurtu apur bat muinorantz eta laburtu urratsa esprint lauarekin alderatuta. Itzuli hasierara guztiz berreskuratzeko errepikatu aurretik. Inklinazioak artikulazioen eragina murrizten du, gluteien eta hamstrings-en eskaria areagotzen duen bitartean. Hill sprintak potentzia eta fitness kardiobaskularra garatzeko modu eraginkorra dira.",
-  "steps": [
-   "Bilatu nahiko aldapatsu bat, 50 eta 100 metro ingurukoa. Oinarritik hasi eta esfortzu handienarekin korrika egin, belaunak altxatuz eta besoak mugituz.",
-   "Makurtu apur bat muinorantz eta laburtu urratsa esprint lauarekin alderatuta. Itzuli hasierara guztiz berreskuratzeko errepikatu aurretik.",
-   "Inklinazioak artikulazioen eragina murrizten du, gluteien eta hamstrings-en eskaria areagotzen duen bitartean. Hill sprintak potentzia eta fitness kardiobaskularra garatzeko modu eraginkorra dira."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5319": {
   "instructions": "Jarri eskuak eta belaunak lurrean. Jarrera ona mantenduz, altxa tolestuta dagoen belaun bat lurretik. Hau izango da zure hasierako posizioa. Belauna tolestuta mantenduz, biratu femurra arku batean, belaunarekin zirkulu handi bat osatu nahian. Egin hau poliki-poliki hainbat errepikapen eta errepikatu beste aldean.",
   "steps": [
@@ -16840,15 +16777,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5334": {
-  "instructions": "Zutu zaitez oinak batera eta besoak alboetan. Saltatu oinak alboetara, aldi berean, besoak buruaren gainetik altxatuz. Jauzi berriro oinak elkartzeko eta besoak alboetara jaisteko, oinetako pilotak leun lurreratuz. Errepikatu erritmo egonkor eta erritmikoan. Bihotz-taupadak igotzeko ekipamendurik gabeko modu sinple bat dira. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu 30 minutuz etengabe jauzika eginez.",
-  "steps": [
-   "Zutu zaitez oinak batera eta besoak alboetan. Saltatu oinak alboetara, aldi berean, besoak buruaren gainetik altxatuz.",
-   "Jauzi berriro oinak elkartzeko eta besoak alboetara jaisteko, oinetako pilotak leun lurreratuz. Errepikatu erritmo egonkor eta erritmikoan.",
-   "Bihotz-taupadak igotzeko ekipamendurik gabeko modu sinple bat dira. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu 30 minutuz etengabe jauzika eginez."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5335": {
   "instructions": "Upelak kargatzeko, jarri nahi duzun zenbakia kargatzeko plataformatik distantziara, normalean 30 eta 50 oin artean. Hasi lehen bidoiaren hurbileko heldulekua hartuz, albo batera okertuz bidoiaren beheko ertza kontrakoa hartzeko. Altxatu kapela bularreraino. Zenbat eta gorago jarri barrika, orduan eta azkarrago joan zaitezke plataformara. Oro har, ez da onartzen sorbalda eramatea. Ziurtatu upelari irmo eusten duzula. Mugitu ahalik eta azkarren plataformara eta eraman ezazu, aldaketan, belaunetan eta orkatiletan zehar luzatuz, ahalik eta altuena heltzeko. Itzuli hasierako posiziora hurrengo upela berreskuratzeko eta errepikatu ekitaldia amaitu arte.",
   "steps": [
@@ -16868,46 +16796,12 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5337": {
-  "instructions": "Zutik altxatu oinak aldaka-zabalera aldenduta. Eutsi kettlebell bat goitik behera adarretatik, txirrina eskuen gainean eta bularraren ondoan. Uzkurtu abdominalak eta estutu gluteoak, zure saihets-kaxa baxuan egon dadin. Hau da zure hasierako posizioa. Ukondoak zure burutik hurbil mantenduz, mugitu kettlebell belarri batetik pasa eta buruaren atzetik. Jarrai ezazu zirkulua kontrako belarritik pasata eta itzuli hasierako posiziora bularraren aurrean, txirrina gorputzetik gertu pasatzen utziz uneoro. Osatu agindutako zirkulu kopurua norabide batean eta, ondoren, errepikatu zenbaki bera kontrako noranzkoan. Mugitu poliki-poliki eta mantendu burua, aldakak eta bizkarraldea geldirik. Beheko bizkarreko arkuak edo kanpaia burutik urruntzen bada, erabili pisu arinagoa.",
-  "steps": [
-   "Zutik altxatu oinak aldaka-zabalera aldenduta. Eutsi kettlebell bat goitik behera adarretatik, txirrina eskuen gainean eta bularraren ondoan. Uzkurtu abdominalak eta estutu gluteoak, zure saihets-kaxa baxuan egon dadin. Hau da zure hasierako posizioa.",
-   "Ukondoak zure burutik hurbil mantenduz, mugitu kettlebell belarri batetik pasa eta buruaren atzetik.",
-   "Jarrai ezazu zirkulua kontrako belarritik pasata eta itzuli hasierako posiziora bularraren aurrean, txirrina gorputzetik gertu pasatzen utziz uneoro.",
-   "Osatu agindutako zirkulu kopurua norabide batean eta, ondoren, errepikatu zenbaki bera kontrako noranzkoan.",
-   "Mugitu poliki-poliki eta mantendu burua, aldakak eta bizkarraldea geldirik. Beheko bizkarreko arkuak edo kanpaia burutik urruntzen bada, erabili pisu arinagoa."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5338": {
-  "instructions": "Zutik altxatu oinak aldaka-zabalera aldenduta. Eutsi kettlebell bat goitik behera adarretatik, txirrina eskuen gainean eta bularraren ondoan. Uzkurtu abdominalak eta estutu gluteoak, zure saihets-kaxa baxuan egon dadin. Hau da zure hasierako posizioa. Ukondoak zure burutik hurbil mantenduz, mugitu kettlebell belarri baten ondotik eta inguruan zure buruaren atzean egon arte. Pausa hemen. Posizio honetatik, luzatu ukondoak kettlebell-a goitik eta gainean sakatuz, besoak zuzen egon arte, goiko besoak buruaren ondoan mantenduz. Tolestu ukondoak kettlebell-a pausa-posiziora jaisteko, kontrolpean. Jarraitu zirkulua kontrako belarriaren ondotik eta itzuli hasierako posiziora bularraren aurrean errepikapen bat osatzeko. Txandakatu zirkuluaren norabidea errepikapen bakoitzean. Mantendu burua, aldakak eta bizkarraldea geldirik ariketa osoan zehar; Zure bizkarreko beheko arkuak edo ezin baduzu goiko posiziora iritsi atzera makurtu gabe, erabili pisu arinagoa edo egin haloa eta luzapena ariketa bereizi gisa.",
-  "steps": [
-   "Zutik altxatu oinak aldaka-zabalera aldenduta. Eutsi kettlebell bat goitik behera adarretatik, txirrina eskuen gainean eta bularraren ondoan. Uzkurtu abdominalak eta estutu gluteoak, zure saihets-kaxa baxuan egon dadin. Hau da zure hasierako posizioa.",
-   "Ukondoak zure burutik hurbil mantenduz, mugitu kettlebell belarri baten ondotik eta inguruan zure buruaren atzean egon arte. Pausa hemen.",
-   "Posizio honetatik, luzatu ukondoak kettlebell-a goitik eta gainean sakatuz, besoak zuzen egon arte, goiko besoak buruaren ondoan mantenduz.",
-   "Tolestu ukondoak kettlebell-a pausa-posiziora jaisteko, kontrolpean.",
-   "Jarraitu zirkulua kontrako belarriaren ondotik eta itzuli hasierako posiziora bularraren aurrean errepikapen bat osatzeko.",
-   "Txandakatu zirkuluaren norabidea errepikapen bakoitzean. Mantendu burua, aldakak eta bizkarraldea geldirik ariketa osoan zehar; Zure bizkarreko beheko arkuak edo ezin baduzu goiko posiziora iritsi atzera makurtu gabe, erabili pisu arinagoa edo egin haloa eta luzapena ariketa bereizi gisa."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5339": {
   "instructions": "Heldu kettlebell bat heldulekutik esku batekin. Zutik hanka batean, kettlebell-a eusten duzun alde berean. Belauna apur bat tolestuta mantenduz, egin hanka zurruneko deadlift bat aldaka makurtuz eta zure hanka librea atzean luzatuz oreka lortzeko. Jarrai kettlebell jaisten lurrarekiko paralelo izan arte eta, gero, posizio zutik itzuli.",
   "steps": [
    "Heldu kettlebell bat heldulekutik esku batekin. Zutik hanka batean, kettlebell-a eusten duzun alde berean.",
    "Belauna apur bat tolestuta mantenduz, egin hanka zurruneko deadlift bat aldaka makurtuz eta zure hanka librea atzean luzatuz oreka lortzeko.",
    "Jarrai kettlebell jaisten lurrarekiko paralelo izan arte eta, gero, posizio zutik itzuli."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5340": {
-  "instructions": "Zutitu oinak aldaka-zabalera alde batera utzita eta eutsi kettlebell bat adarretatik bi eskuekin. Sakatu zure gainean besoak luzatu arte, txirrina eskuen atzean zintzilik dagoela. Hartu abdominalak eta mantendu goiko besoak bertikalean eta burutik hurbil. Hau da zure hasierako posizioa. Tolestu ukondoak kettlebell zure buruaren atzean jaisteko, sorbalden mugikortasunak ahalbidetzen duen arte ukondoak kanpora irten gabe. Luzatu ukondoak kettlebell hasierako posiziora itzultzeko, goiko besoak geldi mantenduz uneoro. Mantendu zure saihets-kaxa behera eta saihestu bizkarrean arkuak luzatzen zaren bitartean.",
-  "steps": [
-   "Zutitu oinak aldaka-zabalera alde batera utzita eta eutsi kettlebell bat adarretatik bi eskuekin. Sakatu zure gainean besoak luzatu arte, txirrina eskuen atzean zintzilik dagoela.",
-   "Hartu abdominalak eta mantendu goiko besoak bertikalean eta burutik hurbil. Hau da zure hasierako posizioa.",
-   "Tolestu ukondoak kettlebell zure buruaren atzean jaisteko, sorbalden mugikortasunak ahalbidetzen duen arte ukondoak kanpora irten gabe.",
-   "Luzatu ukondoak kettlebell hasierako posiziora itzultzeko, goiko besoak geldi mantenduz uneoro.",
-   "Mantendu zure saihets-kaxa behera eta saihestu bizkarrean arkuak luzatzen zaren bitartean."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -16935,15 +16829,6 @@
    "Etzan zaitez lurrean ahoz gora eta sakatu kettlebell bat goiko posizioan ukondoa luzatuz. Tolestu belauna kettlebell-aren alde berean.",
    "Kettlebell-a uneoro blokeatuta mantenduz, biratu kontrako aldera eta erabili funtzionatzen ez duen besoa aurrera egiten laguntzeko. Esku librearekin, bultzatu zure burua eserita posizio batera eta, ondoren, belaunerantz igo.",
    "Kettlebell-ari begira dagoen bitartean, zutitu poliki-poliki. Alderantzikatu mugimendua hasierako posiziora eta errepikatu."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5344": {
-  "instructions": "Eutsi taula bat zure aurrean bi eskuekin eta luzatu besoak uretan ahoz behera flotatzen duzun bitartean. Mantendu zure gorputza laua eta horizontala. Sakatu etengabe aldaketatik hankak nahiko zuzen eta orkatila solte, uretan zehar mugituz hanken indarra bakarrik erabiliz. Mantendu aurpegia uretan eta altxatu burua arnasa hartzeko soilik. Kickboard multzoek hankak isolatzen dituzte eta normalean giro kardiobaskularra eta lan teknikorako erabiltzen dira. 150 kiloko pertsona batek 250 kaloria inguru erreko ditu taula batekin ostikoka 30 minutuz.",
-  "steps": [
-   "Eutsi taula bat zure aurrean bi eskuekin eta luzatu besoak uretan ahoz behera flotatzen duzun bitartean. Mantendu zure gorputza laua eta horizontala.",
-   "Sakatu etengabe aldaketatik hankak nahiko zuzen eta orkatila solte, uretan zehar mugituz hanken indarra bakarrik erabiliz. Mantendu aurpegia uretan eta altxatu burua arnasa hartzeko soilik.",
-   "Kickboard multzoek hankak isolatzen dituzte eta normalean giro kardiobaskularra eta lan teknikorako erabiltzen dira. 150 kiloko pertsona batek 250 kaloria inguru erreko ditu taula batekin ostikoka 30 minutuz."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -17909,30 +17794,12 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5443": {
-  "instructions": "Arraun kaskoan, kayak edo piraguetan eserita, heldu pala edo pala bi eskuekin. Aurrera heldu besoak luzatuta eta belaunak tolestuta, gero hanketatik gidatu arrauna edo arrauna uretan zehar ateratzen duzun bitartean. Amaitu trazua apur bat atzera makurtuta eta eskuak gorputzera eramanez, gero, astiro-astiro, atzera egin mugimendua hurrengo trazua berriro hasteko. Arraun kirolek bizkarra, sorbaldak eta muina sendotzen dituzte, erresistentzia kardiobaskularraz gain. 150 kiloko pertsona batek 400 kaloria baino gehiago erreko ditu arraunean edo indartsu arraunean 30 minutuz.",
-  "steps": [
-   "Arraun kaskoan, kayak edo piraguetan eserita, heldu pala edo pala bi eskuekin. Aurrera heldu besoak luzatuta eta belaunak tolestuta, gero hanketatik gidatu arrauna edo arrauna uretan zehar ateratzen duzun bitartean.",
-   "Amaitu trazua apur bat atzera makurtuta eta eskuak gorputzera eramanez, gero, astiro-astiro, atzera egin mugimendua hurrengo trazua berriro hasteko.",
-   "Arraun kirolek bizkarra, sorbaldak eta muina sendotzen dituzte, erresistentzia kardiobaskularraz gain. 150 kiloko pertsona batek 400 kaloria baino gehiago erreko ditu arraunean edo indartsu arraunean 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5444": {
   "instructions": "Hasteko, eseri palan. Ziurtatu orpoak pedalen oinarriaren kontra eroso daudela eta uhalak seguru daudela. Hautatu erabili nahi duzun programa, hala badagokio. Eseri zuzen eta makurtu aurrerantz aldakan. Arrauna erabiltzean hiru mugimendu-fase daude. Lehenengo fasea arraunlarian aurrera egiten duzunean da. Belaunak tolestuta eta bularraren kontra daude. Gorputzaren goiko aldea apur bat aurrera makurtzen da jarrera ona mantenduz. Ondoren, sakatu pedalei eta luzatu hankak eskuak goiko sabeleko eremura eramaten dituzun bitartean eta sorbaldak atzera estutzen dituzun bitartean. Bizkarra estutu ez dadin, erabili batez ere hanka eta aldakako muskuluak. Errekuperazio-faseak besoak zuzentzea, belaunak okertzea eta gorputza berriro aurrera eramatea da, lehen fasera itzultzean.",
   "steps": [
    "Hasteko, eseri palan. Ziurtatu orpoak pedalen oinarriaren kontra eroso daudela eta uhalak seguru daudela. Hautatu erabili nahi duzun programa, hala badagokio. Eseri zuzen eta makurtu aurrerantz aldakan.",
    "Arrauna erabiltzean hiru mugimendu-fase daude. Lehenengo fasea arraunlarian aurrera egiten duzunean da. Belaunak tolestuta eta bularraren kontra daude. Gorputzaren goiko aldea apur bat aurrera makurtzen da jarrera ona mantenduz. Ondoren, sakatu pedalei eta luzatu hankak eskuak goiko sabeleko eremura eramaten dituzun bitartean eta sorbaldak atzera estutzen dituzun bitartean. Bizkarra estutu ez dadin, erabili batez ere hanka eta aldakako muskuluak.",
    "Errekuperazio-faseak besoak zuzentzea, belaunak okertzea eta gorputza berriro aurrera eramatea da, lehen fasera itzultzean."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5445": {
-  "instructions": "Kargatu motxila edo txaleko pisudun bat pisu maneiagarria duena, normalean zure gorputzaren pisuaren % 10 eta 30 artekoa, eta jarri eroso bizkarrean, mugimenduak gutxitzeko. Ibili erritmo bizian postura onarekin, karga erdiratuta eta muina indartuta mantenduz. Erabili trekking-bastoiak edo egokitu urratsa lur irregularretan edo malda batean. Rucking-ak erresistentzia gehitzen dio ibilaldi arruntari, hankak eta bizkarra sendotuz, kardiobaskularreko fitnessarekin batera. 30 kiloko motxila daraman 150 kiloko pertsona batek 400 kaloria baino gehiago erre ditzake 30 minutuz ariketa eginez.",
-  "steps": [
-   "Kargatu motxila edo txaleko pisudun bat pisu maneiagarria duena, normalean zure gorputzaren pisuaren % 10 eta 30 artekoa, eta jarri eroso bizkarrean, mugimenduak gutxitzeko.",
-   "Ibili erritmo bizian postura onarekin, karga erdiratuta eta muina indartuta mantenduz. Erabili trekking-bastoiak edo egokitu urratsa lur irregularretan edo malda batean.",
-   "Rucking-ak erresistentzia gehitzen dio ibilaldi arruntari, hankak eta bizkarra sendotuz, kardiobaskularreko fitnessarekin batera. 30 kiloko motxila daraman 150 kiloko pertsona batek 400 kaloria baino gehiago erre ditzake 30 minutuz ariketa eginez."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -18062,15 +17929,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5459": {
-  "instructions": "Jarri boxeo posizioan, eskuak aurpegia babestuz eta belaunak apur bat tolestuta. Bota kanpoko zulaketa konbinazioak, hala nola jabs, gurutzeak, uppercuts eta uppercuts. Sartu buru-mugimendua eta oin-jokoa konbinazioen artean, biratu eta urratsez urrats irudimenezko aurkari bati ihes egin eta distantzia itxiz bezala. Itzal boxeoak teknika deigarria, koordinazioa eta erresistentzia kardiobaskularra garatzen ditu inolako ekipamendurik gabe. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu itzalpeko boxeoan 30 minutuz.",
-  "steps": [
-   "Jarri boxeo posizioan, eskuak aurpegia babestuz eta belaunak apur bat tolestuta. Bota kanpoko zulaketa konbinazioak, hala nola jabs, gurutzeak, uppercuts eta uppercuts.",
-   "Sartu buru-mugimendua eta oin-jokoa konbinazioen artean, biratu eta urratsez urrats irudimenezko aurkari bati ihes egin eta distantzia itxiz bezala.",
-   "Itzal boxeoak teknika deigarria, koordinazioa eta erresistentzia kardiobaskularra garatzen ditu inolako ekipamendurik gabe. 150 kiloko pertsona batek 300 kaloria inguru erreko ditu itzalpeko boxeoan 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5460": {
   "instructions": "Konektatu helduleku bakar bat kable baxu batera. Pisu zuzena hautatu ondoren, pare bat oin atzera jarri jarrera zabal batekin. Besoa luzatu behar da eta sorbalda aurrera. Hau izango da zure hasierako posizioa. Egin mugimendua sorbalda atzera botaz eta ukondoa tolestuz. Tiratzen duzun bitartean, supinatu eskumuturra eta biratu ahurra gora zoazenean. Etenaldi labur baten ondoren, itzuli hasierako posiziora.",
   "steps": [
@@ -18100,15 +17958,6 @@
   "instructions": "Luzatu ezkerreko besoa gorputzean zehar eta mantendu zuzen.",
   "steps": [
    "Luzatu ezkerreko besoa gorputzean zehar eta mantendu zuzen."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5464": {
-  "instructions": "Jarri bi marka distantzia finko batera, normalean 10 eta 20 metrora. Markatzaile batetik hasita, korrika beste aldera, lurra edo marra ukitu eta berehala itzuli. Jarraitu agindutako mugimendu-kopuruan edo denbora-kopuruan, bira bakoitzean kontrolpean motelduz artikulazioetako tentsioa murrizteko. Anezka-lasterketek esprinta kirol askotan aurkitzen diren norabide aldaketaren eskakizunekin uztartzen dute. 150 kiloko pertsona batek 400 kaloria inguru erreko ditu 30 minutuz atzera-aurrera esprintak eginez.",
-  "steps": [
-   "Jarri bi marka distantzia finko batera, normalean 10 eta 20 metrora. Markatzaile batetik hasita, korrika beste aldera, lurra edo marra ukitu eta berehala itzuli.",
-   "Jarraitu agindutako mugimendu-kopuruan edo denbora-kopuruan, bira bakoitzean kontrolpean motelduz artikulazioetako tentsioa murrizteko.",
-   "Anezka-lasterketek esprinta kirol askotan aurkitzen diren norabide aldaketaren eskakizunekin uztartzen dute. 150 kiloko pertsona batek 400 kaloria inguru erreko ditu 30 minutuz atzera-aurrera esprintak eginez."
   ],
   "source": "MACHINE_ASSISTED"
  },
@@ -18557,15 +18406,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5510": {
-  "instructions": "Pista edo zuzen lau batean, posizio mailakatu batetik abiatu eta ahalik eta azkarren azeleratu aukeratutako distantzian, normalean 40 eta 400 metro artean. Altxatu belaunak, mugitu besoak oldarkorki eta mantendu aurrerantz makurtuta azelerazioan, abiadura handiko korrika egiteko jarrera tente batera igaro aurretik. Oinez edo korrika egin hasieraraino, errepikapen artean guztiz berreskuratzeko. Sprintek botere lehergarria sortzen dute eta denbora-eraginkortasun handieneko baldintzapen kardiobaskularra da.",
-  "steps": [
-   "Pista edo zuzen lau batean, posizio mailakatu batetik abiatu eta ahalik eta azkarren azeleratu aukeratutako distantzian, normalean 40 eta 400 metro artean.",
-   "Altxatu belaunak, mugitu besoak oldarkorki eta mantendu aurrerantz makurtuta azelerazioan, abiadura handiko korrika egiteko jarrera tente batera igaro aurretik.",
-   "Oinez edo korrika egin hasieraraino, errepikapen artean guztiz berreskuratzeko. Sprintek botere lehergarria sortzen dute eta denbora-eraginkortasun handieneko baldintzapen kardiobaskularra da."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5511": {
   "instructions": "Kateak konfiguratzeko, hasi gida-katea barra mahuken gainean biribilduz. Kate astuna mosketoi baten bidez finkatu behar da. Egokitu kate nagusiaren luzera, mugimenduaren goialdean lotura batzuk lurrean egon daitezen. Hasi barra azpian sartu eta sorbalden atzealdean jarriz. Estutu omoplatoak eta biratu ukondoak aurrera, barra sorbalden gainean okertu nahian. Kendu barra racktik, bizkarrean arku estu bat sortuz, eta itzuli posiziora. Jarri oinak zabal-zabalik bizkarra, gluteiak, aduktoreak eta hamstrings enfasi gehiago jartzeko. Jarrai burua aurrera begira. Bizkarra, sorbaldak eta muina tenkatuta, belaunak eta ipurdia bultzatu eta jaitsiera hasi. Eseri zure aldakekin ahalik eta gehien. Egokiena, zure izarrak lurretik perpendikularrak izan behar dira. Barra beheko posizioak enborraren okertu handiagoa eskatzen du barra orpoen gainean mantentzeko. Jarraitu paraleloa hautsi arte, hau da, belaunaren goialdearekin lerrokatuta dagoen aldaka-ren tolestura gisa definitzen dena. Zure pisua orpoetan mantenduz eta oinak eta belaunak kanpora bultzatuz, gidatu gorantz mugimendua buruarekin zuzentzen duzun bitartean. Gorantz jarraitu, burutik oinetara tentsioa mantenduz, hasierako posiziora itzuli arte.",
   "steps": [
@@ -18787,42 +18627,6 @@
   ],
   "source": "MACHINE_ASSISTED"
  },
- "5533": {
-  "instructions": "Flotatzaileak ahoz gora gorputza horizontalarekin eta belarriak uretan. Txandakatu besoak haize-errota etengabeko mugimenduan, beso bat ur azpian tiraka bestea uraren gainetik suspertzen den bitartean. Sakatu etengabe aldaketatik hankak nahiko zuzen, oreka eta propultsioa mantentzeko. Mantendu aldakak gainazaletik hurbil eta burua geldirik, ikusmen periferikoa erabiliz bidea jarraitzeko. Bizkarreko kolpeak bizkarra eta sorbaldak lantzen ditu, arnasbideak arnasa hartzeko. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu igerian bizkarrean erritmo moderatuan 30 minutuz.",
-  "steps": [
-   "Flotatzaileak ahoz gora gorputza horizontalarekin eta belarriak uretan. Txandakatu besoak haize-errota etengabeko mugimenduan, beso bat ur azpian tiraka bestea uraren gainetik suspertzen den bitartean.",
-   "Sakatu etengabe aldaketatik hankak nahiko zuzen, oreka eta propultsioa mantentzeko. Mantendu aldakak gainazaletik hurbil eta burua geldirik, ikusmen periferikoa erabiliz bidea jarraitzeko.",
-   "Bizkarreko kolpeak bizkarra eta sorbaldak lantzen ditu, arnasbideak arnasa hartzeko. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu igerian bizkarrean erritmo moderatuan 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5534": {
-  "instructions": "Hasi ahoz behera uretan besoak zure aurrean luzatuta. Mugitu bi besoak kanpora eta atzera mugimendu zirkular batean, aldi berean, belaunak bularrera altxatzen dituzun bitartean. Atera hankak eta elkartu zartada baten antzera, besoak berriro aurrera lerratzen diren bitartean, gero arnasa hartu burua uraren gainetik altxatzen den bitartean besoan tiratzean. Irristatu laburki zikloa errepikatu aurretik. Bular estiloa estilo librea baino trazu motelagoa baina gutxiago gogorra da. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu igerian bular estiloan erritmo moderatuan 30 minutuz.",
-  "steps": [
-   "Hasi ahoz behera uretan besoak zure aurrean luzatuta. Mugitu bi besoak kanpora eta atzera mugimendu zirkular batean, aldi berean, belaunak bularrera altxatzen dituzun bitartean.",
-   "Atera hankak eta elkartu zartada baten antzera, besoak berriro aurrera lerratzen diren bitartean, gero arnasa hartu burua uraren gainetik altxatzen den bitartean besoan tiratzean. Irristatu laburki zikloa errepikatu aurretik.",
-   "Bular estiloa estilo librea baino trazu motelagoa baina gutxiago gogorra da. 150 kiloko pertsona batek 350 kaloria inguru erreko ditu igerian bular estiloan erritmo moderatuan 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5535": {
-  "instructions": "Hasi ahoz behera bi besoak aurrera luzatuta. Mugitu bi besoak kanpora eta atzera elkarrekin tiraka-mugimendu aldi berean zure aldakak izurdeen itxurako uhinduran altxatzen eta erortzen diren bitartean. Jaurti bi hankak batera azote-itxurako mugimendu bakarrean, bi ostikada kronometratuz beso-ziklo bakoitzeko. Altxatu burua eta bularra arnasa hartzeko, besoak uraren gainean aurrera egiten diren bitartean. Butterfly igeriketa estilorik zorrotzena da eta goiko gorputzaren eta muina indar handia behar du. 150 kiloko pertsona batek 450 kaloria baino gehiago erreko ditu igerian tximeleta 30 minutuz.",
-  "steps": [
-   "Hasi ahoz behera bi besoak aurrera luzatuta. Mugitu bi besoak kanpora eta atzera elkarrekin tiraka-mugimendu aldi berean zure aldakak izurdeen itxurako uhinduran altxatzen eta erortzen diren bitartean.",
-   "Jaurti bi hankak batera azote-itxurako mugimendu bakarrean, bi ostikada kronometratuz beso-ziklo bakoitzeko. Altxatu burua eta bularra arnasa hartzeko, besoak uraren gainean aurrera egiten diren bitartean.",
-   "Butterfly igeriketa estilorik zorrotzena da eta goiko gorputzaren eta muina indar handia behar du. 150 kiloko pertsona batek 450 kaloria baino gehiago erreko ditu igerian tximeleta 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5536": {
-  "instructions": "Bultzatu horma edo ertzetik posizio horizontal batera, uretan ahoz behera. Luzatu beso bat aurrera bestea uretatik atzera egiten duen bitartean haize-errotaren mugimendu etengabean, kolpe bakoitzean enborra biratuz. Sakatu etengabe aldaketatik hankak nahiko zuzen eta burua albo batera biratu bizpahiru kolpetik behin arnasa hartzeko. Mantendu zure gorputza luze eta makurtu erresistentzia gutxitzeko. Freestyle igeriketa kolpe azkarrena eta eraginkorrena da. 150 kiloko pertsona batek 400 kaloria inguru erreko ditu igerian estilo librean erritmo moderatuan 30 minutuz.",
-  "steps": [
-   "Bultzatu horma edo ertzetik posizio horizontal batera, uretan ahoz behera. Luzatu beso bat aurrera bestea uretatik atzera egiten duen bitartean haize-errotaren mugimendu etengabean, kolpe bakoitzean enborra biratuz.",
-   "Sakatu etengabe aldaketatik hankak nahiko zuzen eta burua albo batera biratu bizpahiru kolpetik behin arnasa hartzeko. Mantendu zure gorputza luze eta makurtu erresistentzia gutxitzeko.",
-   "Freestyle igeriketa kolpe azkarrena eta eraginkorrena da. 150 kiloko pertsona batek 400 kaloria inguru erreko ditu igerian estilo librean erritmo moderatuan 30 minutuz."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
  "5537": {
   "instructions": "Hasi eserita zutik. Hasi hankak zure aurrean V forman luzatuz. Eskuak lurrean jarrita, makurtu aurrera ahal duzun neurrian. Eutsi 10 eta 20 segundoz.",
   "steps": [
@@ -18910,15 +18714,6 @@
    "Bilatu dumbbell hanken artean, aldakak tolestuz eta belaunak apur bat tolestuz.",
    "Mugimendua indarrez irauli, aldakak, belaunak eta orkatilak luzatuz, zure burua gorantz bultzatzeko, dumbbell gainean kulunkatuz.",
    "Lurreratzean, kolpea xurgatu hanken bidez eta hurbildu dumbbell zure enborrera hurrengo errepikapenaren aurretik."
-  ],
-  "source": "MACHINE_ASSISTED"
- },
- "5547": {
-  "instructions": "Aukeratu bide bat espaloian, errepidean edo bide batean. Ibili erritmo bizian jarrera tentearekin, besoak naturalki kulunkatuz eta urrats erosoak emanez. Mantendu erritmoa nahikoa azkar zure bihotz-taupadak igotzeko, elkarrizketa bat jarraitu ahal izateko. Aldatu lurra edo gehitu maldak intentsitatea handitzeko. 150 kiloko pertsona batek 150 kaloria inguru erreko ditu 30 minutuz kanpoan biziki ibiliz, eta lur desberdinek zinta batek baino erronka gehiago gehitzen du.",
-  "steps": [
-   "Aukeratu bide bat espaloian, errepidean edo bide batean. Ibili erritmo bizian jarrera tentearekin, besoak naturalki kulunkatuz eta urrats erosoak emanez.",
-   "Mantendu erritmoa nahikoa azkar zure bihotz-taupadak igotzeko, elkarrizketa bat jarraitu ahal izateko. Aldatu lurra edo gehitu maldak intentsitatea handitzeko.",
-   "150 kiloko pertsona batek 150 kaloria inguru erreko ditu 30 minutuz kanpoan biziki ibiliz, eta lur desberdinek zinta batek baino erronka gehiago gehitzen du."
   ],
   "source": "MACHINE_ASSISTED"
  },

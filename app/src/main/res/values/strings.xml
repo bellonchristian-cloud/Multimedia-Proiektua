@@ -207,11 +207,11 @@
     <string name="licenses_app_title">Aplicación</string>
     <string name="licenses_app_body">Código bajo GNU General Public License v3.0 (GPL-3.0). El texto completo se incluye en el repositorio del proyecto (LICENSE).</string>
     <string name="licenses_dataset_title">Exercises Dataset</string>
-    <string name="licenses_dataset_body">Datos y estructura de hasaneyldrm/exercises-dataset, licencia MIT. El catálogo empaquetado reúne 1.676 ejercicios: 1.324 de este dataset y 352 adicionales de free-exercise-db, con nombres, instrucciones y metadatos.</string>
+    <string name="licenses_dataset_body">Datos y estructura de hasaneyldrm/exercises-dataset, licencia MIT. El catálogo empaquetado reúne 1.654 ejercicios: 1.324 de este dataset y 330 adicionales de free-exercise-db, con nombres, instrucciones y metadatos.</string>
     <string name="licenses_gymvisual_title">Animaciones de ejercicios · ExerciseGymGifsDB</string>
     <string name="licenses_gymvisual_body">GIFs 360×360 obtenidos de ExerciseGymGifsDB (JahelCuadrado, GitHub) con su descargo de responsabilidad; los derechos pertenecen a sus autores originales, incluida la atribución a © Gym visual — https://gymvisual.com/ cuando corresponda. Se empaquetan localmente en la app.</string>
     <string name="licenses_freedb_title">free-exercise-db</string>
-    <string name="licenses_freedb_body">Datos, instrucciones y 352 ejercicios adicionales de free-exercise-db (yuhonas, GitHub), publicados bajo licencia Unlicense. Las imágenes asociadas proceden de un proyecto upstream y su titularidad no está clara según el propio repositorio; se incluyen con atribución a free-exercise-db y deben revisarse antes de su distribución pública.</string>
+    <string name="licenses_freedb_body">Datos, instrucciones y 330 ejercicios adicionales de free-exercise-db (yuhonas, GitHub), publicados bajo licencia Unlicense. Las imágenes asociadas proceden de un proyecto upstream y su titularidad no está clara según el propio repositorio; se incluyen con atribución a free-exercise-db y deben revisarse antes de su distribución pública.</string>
     <string name="licenses_musclemap_title">Mapa muscular</string>
     <string name="licenses_musclemap_body">Datos de trazados y taxonomía muscular portados de MuscleMapJS (MIT, © 2026 Abdofallah), derivado de MuscleMap SwiftUI SDK (MIT, © Melih Çolpan). Empaquetados localmente en la app.</string>
     <string name="licenses_gymmane_title">Importación · GymMane</string>

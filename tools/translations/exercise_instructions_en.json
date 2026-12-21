@@ -14534,30 +14534,12 @@
   ],
   "source": "DATASET"
  },
- "5209": {
-  "instructions": "Wearing a flotation belt if needed, position yourself upright in deep water so your feet do not touch the bottom. Drive your knees up and pump your arms as if running, without any actual ground contact. Maintain an upright posture and a steady cadence, using the water's resistance in place of impact. This makes aqua jogging a popular low-impact option for injury rehabilitation and cross-training. A 150 lb person will burn about 300 calories aqua jogging at a moderate effort for 30 minutes, with far less joint stress than running on land.",
-  "steps": [
-   "Wearing a flotation belt if needed, position yourself upright in deep water so your feet do not touch the bottom. Drive your knees up and pump your arms as if running, without any actual ground contact.",
-   "Maintain an upright posture and a steady cadence, using the water's resistance in place of impact. This makes aqua jogging a popular low-impact option for injury rehabilitation and cross-training.",
-   "A 150 lb person will burn about 300 calories aqua jogging at a moderate effort for 30 minutes, with far less joint stress than running on land."
-  ],
-  "source": "DATASET"
- },
  "5210": {
   "instructions": "Stand up and extend your arms straight out by the sides. The arms should be parallel to the floor and perpendicular (90-degree angle) to your torso. This will be your starting position. Slowly start to make circles of about 1 foot in diameter with each outstretched arm. Breathe normally as you perform the movement. Continue the circular motion of the outstretched arms for about ten seconds. Then reverse the movement, going the opposite direction.",
   "steps": [
    "Stand up and extend your arms straight out by the sides. The arms should be parallel to the floor and perpendicular (90-degree angle) to your torso. This will be your starting position.",
    "Slowly start to make circles of about 1 foot in diameter with each outstretched arm. Breathe normally as you perform the movement.",
    "Continue the circular motion of the outstretched arms for about ten seconds. Then reverse the movement, going the opposite direction."
-  ],
-  "source": "DATASET"
- },
- "5211": {
-  "instructions": "Step onto the curved, non-motorized treadmill belt and start with short, light steps, since the belt only moves when driven by your own foot strike. Drive your feet backward beneath your hips to accelerate the belt to the desired speed, keeping your torso upright and avoiding overstriding. Because the belt has no motor, an assault runner requires more muscular effort than a standard treadmill at the same perceived pace, making it effective for interval training.",
-  "steps": [
-   "Step onto the curved, non-motorized treadmill belt and start with short, light steps, since the belt only moves when driven by your own foot strike.",
-   "Drive your feet backward beneath your hips to accelerate the belt to the desired speed, keeping your torso upright and avoiding overstriding.",
-   "Because the belt has no motor, an assault runner requires more muscular effort than a standard treadmill at the same perceived pace, making it effective for interval training."
   ],
   "source": "DATASET"
  },
@@ -14862,15 +14844,6 @@
   "steps": [
    "Lie on your side, with your upper arm against the foam roller. The upper arm should be more or less aligned with your body, with the outside of the bicep pressed against the foam roller.",
    "Raise your hips off of the floor, supporting your weight on your arm and on your feet. Hold for 10-30 seconds, and then switch sides."
-  ],
-  "source": "DATASET"
- },
- "5243": {
-  "instructions": "Stand upright with your feet hip-width apart. Jog in place while kicking your heels back to touch or come close to your glutes on each stride. Keep your knees pointed toward the ground rather than driving them forward, and pump your arms naturally as you maintain a quick cadence. Butt kicks are a common warm-up and cardio drill that emphasize hamstring flexion. A 150 lb person will burn around 300 calories doing butt kicks for 30 minutes.",
-  "steps": [
-   "Stand upright with your feet hip-width apart. Jog in place while kicking your heels back to touch or come close to your glutes on each stride.",
-   "Keep your knees pointed toward the ground rather than driving them forward, and pump your arms naturally as you maintain a quick cadence.",
-   "Butt kicks are a common warm-up and cardio drill that emphasize hamstring flexion. A 150 lb person will burn around 300 calories doing butt kicks for 30 minutes."
   ],
   "source": "DATASET"
  },
@@ -15319,15 +15292,6 @@
   ],
   "source": "DATASET"
  },
- "5290": {
-  "instructions": "Sit on the fan bike and adjust the seat so your knees have a slight bend at full pedal extension. Grip the moving handles firmly. Push and pull the handles with your arms while pedaling with your legs at the same time, driving the fan blade to generate air resistance. The harder and faster you work, the more resistance the fan provides. Because resistance scales with effort, fan bikes are popular for high-intensity interval training. A 150 lb person can burn over 400 calories in 30 minutes of steady effort, more with intervals.",
-  "steps": [
-   "Sit on the fan bike and adjust the seat so your knees have a slight bend at full pedal extension. Grip the moving handles firmly.",
-   "Push and pull the handles with your arms while pedaling with your legs at the same time, driving the fan blade to generate air resistance. The harder and faster you work, the more resistance the fan provides.",
-   "Because resistance scales with effort, fan bikes are popular for high-intensity interval training. A 150 lb person can burn over 400 calories in 30 minutes of steady effort, more with intervals."
-  ],
-  "source": "DATASET"
- },
  "5291": {
   "instructions": "Start in a relaxed position with one leg slightly forward. This will be your starting position. Skip by executing a step-hop pattern of right-right-step to left-left-step, and so on, alternating back and forth. Perform fast skips by maintaining close contact with the ground and reduce air time, moving as quickly as possible.",
   "steps": [
@@ -15564,33 +15528,6 @@
   ],
   "source": "DATASET"
  },
- "5316": {
-  "instructions": "Stand upright with your feet hip-width apart. Run in place, driving one knee up toward your chest as high as possible while pumping the opposite arm. Quickly alternate legs, landing on the balls of your feet each time and keeping your torso upright and core engaged throughout. High knees raise the heart rate quickly and reinforce running mechanics. A 150 lb person will burn around 350 calories doing high knees for 30 minutes.",
-  "steps": [
-   "Stand upright with your feet hip-width apart. Run in place, driving one knee up toward your chest as high as possible while pumping the opposite arm.",
-   "Quickly alternate legs, landing on the balls of your feet each time and keeping your torso upright and core engaged throughout.",
-   "High knees raise the heart rate quickly and reinforce running mechanics. A 150 lb person will burn around 350 calories doing high knees for 30 minutes."
-  ],
-  "source": "DATASET"
- },
- "5317": {
-  "instructions": "Wearing supportive footwear, walk on natural terrain such as trails, hills, or uneven ground, using trekking poles if desired for stability and to engage the upper body. Take shorter, controlled steps on inclines and declines, bending your knees to absorb impact on the way down. Pace yourself for the total distance and elevation gain planned. Hiking combines cardiovascular exercise with balance and stabilizer work from uneven footing. A 150 lb person can burn over 300 calories hiking for 30 minutes, more with a loaded pack.",
-  "steps": [
-   "Wearing supportive footwear, walk on natural terrain such as trails, hills, or uneven ground, using trekking poles if desired for stability and to engage the upper body.",
-   "Take shorter, controlled steps on inclines and declines, bending your knees to absorb impact on the way down. Pace yourself for the total distance and elevation gain planned.",
-   "Hiking combines cardiovascular exercise with balance and stabilizer work from uneven footing. A 150 lb person can burn over 300 calories hiking for 30 minutes, more with a loaded pack."
-  ],
-  "source": "DATASET"
- },
- "5318": {
-  "instructions": "Find a hill with a moderate incline, around 50 to 100 meters long. Start at the base and sprint upward at maximum effort, driving your knees high and pumping your arms. Lean slightly into the hill and shorten your stride compared to flat sprinting. Walk back down to the start to recover fully before repeating. The incline reduces impact on the joints while increasing demand on the glutes and hamstrings. Hill sprints are an efficient way to build both power and cardiovascular capacity.",
-  "steps": [
-   "Find a hill with a moderate incline, around 50 to 100 meters long. Start at the base and sprint upward at maximum effort, driving your knees high and pumping your arms.",
-   "Lean slightly into the hill and shorten your stride compared to flat sprinting. Walk back down to the start to recover fully before repeating.",
-   "The incline reduces impact on the joints while increasing demand on the glutes and hamstrings. Hill sprints are an efficient way to build both power and cardiovascular capacity."
-  ],
-  "source": "DATASET"
- },
  "5319": {
   "instructions": "Position yourself on your hands and knees on the ground. Maintaining good posture, raise one bent knee off of the ground. This will be your starting position. Keeping the knee in a bent position, rotate the femur in an arc, attempting to make a big circle with your knee. Perform this slowly for a number of repetitions, and repeat on the other side.",
   "steps": [
@@ -15738,15 +15675,6 @@
   ],
   "source": "DATASET"
  },
- "5334": {
-  "instructions": "Stand upright with your feet together and arms at your sides. Jump your feet out to the sides while simultaneously raising your arms overhead. Jump again to bring your feet back together and your arms back down to your sides, landing softly on the balls of your feet. Repeat at a steady, rhythmic pace. Jumping jacks are a simple, equipment-free way to raise your heart rate. A 150 lb person will burn about 300 calories doing jumping jacks continuously for 30 minutes.",
-  "steps": [
-   "Stand upright with your feet together and arms at your sides. Jump your feet out to the sides while simultaneously raising your arms overhead.",
-   "Jump again to bring your feet back together and your arms back down to your sides, landing softly on the balls of your feet. Repeat at a steady, rhythmic pace.",
-   "Jumping jacks are a simple, equipment-free way to raise your heart rate. A 150 lb person will burn about 300 calories doing jumping jacks continuously for 30 minutes."
-  ],
-  "source": "DATASET"
- },
  "5335": {
   "instructions": "To load kegs, place the desired number a distance from the loading platform, typically 30-50 feet. Begin by grabbing the close handle of the first keg, tilting it onto its side to grab the opposite edge of the bottom of the keg. Lift the keg up to your chest. The higher you can place the keg, the faster you should be able to move to the platform. Shouldering is usually not allowed. Be sure to keep a firm hold on the keg. Move as quickly as possible to the platform, and load it, extending through your hips, knees, and ankles to get it as high as possible. Return to the starting position to retrieve the next keg, and repeat until the event is completed.",
   "steps": [
@@ -15766,46 +15694,12 @@
   ],
   "source": "DATASET"
  },
- "5337": {
-  "instructions": "Stand tall with your feet hip-width apart. Hold a kettlebell upside down by the horns, with the bell above your hands and close to your chest. Brace your abdominals and squeeze your glutes so your ribcage stays down. This is your starting position. Keeping your elbows close to your head, move the kettlebell up past one ear and around behind your head. Continue the circle past the opposite ear and back down to the starting position in front of your chest, letting the bell pass close to your body throughout. Complete the prescribed number of circles in one direction, then repeat the same number in the opposite direction. Move slowly and keep your head, hips and lower back still. If your lower back arches or the bell drifts far from your head, use a lighter weight.",
-  "steps": [
-   "Stand tall with your feet hip-width apart. Hold a kettlebell upside down by the horns, with the bell above your hands and close to your chest. Brace your abdominals and squeeze your glutes so your ribcage stays down. This is your starting position.",
-   "Keeping your elbows close to your head, move the kettlebell up past one ear and around behind your head.",
-   "Continue the circle past the opposite ear and back down to the starting position in front of your chest, letting the bell pass close to your body throughout.",
-   "Complete the prescribed number of circles in one direction, then repeat the same number in the opposite direction.",
-   "Move slowly and keep your head, hips and lower back still. If your lower back arches or the bell drifts far from your head, use a lighter weight."
-  ],
-  "source": "DATASET"
- },
- "5338": {
-  "instructions": "Stand tall with your feet hip-width apart. Hold a kettlebell upside down by the horns, with the bell above your hands and close to your chest. Brace your abdominals and squeeze your glutes so your ribcage stays down. This is your starting position. Keeping your elbows close to your head, move the kettlebell up past one ear and around until it sits behind your head. Pause here. From this position, extend your elbows to press the kettlebell up and overhead until your arms are straight, keeping your upper arms alongside your head. Bend your elbows to lower the kettlebell back to the pause position behind your head, under control. Continue the circle past the opposite ear and back down to the starting position in front of your chest to complete one repetition. Alternate the direction of the circle on each repetition. Keep your head, hips and lower back still throughout; if your lower back arches or you cannot reach the overhead position without leaning back, use a lighter weight or perform the halo and the extension as separate exercises.",
-  "steps": [
-   "Stand tall with your feet hip-width apart. Hold a kettlebell upside down by the horns, with the bell above your hands and close to your chest. Brace your abdominals and squeeze your glutes so your ribcage stays down. This is your starting position.",
-   "Keeping your elbows close to your head, move the kettlebell up past one ear and around until it sits behind your head. Pause here.",
-   "From this position, extend your elbows to press the kettlebell up and overhead until your arms are straight, keeping your upper arms alongside your head.",
-   "Bend your elbows to lower the kettlebell back to the pause position behind your head, under control.",
-   "Continue the circle past the opposite ear and back down to the starting position in front of your chest to complete one repetition.",
-   "Alternate the direction of the circle on each repetition. Keep your head, hips and lower back still throughout; if your lower back arches or you cannot reach the overhead position without leaning back, use a lighter weight or perform the halo and the extension as separate exercises."
-  ],
-  "source": "DATASET"
- },
  "5339": {
   "instructions": "Hold a kettlebell by the handle in one hand. Stand on one leg, on the same side that you hold the kettlebell. Keeping that knee slightly bent, perform a stiff legged deadlift by bending at the hip, extending your free leg behind you for balance. Continue lowering the kettlebell until you are parallel to the ground, and then return to the upright position.",
   "steps": [
    "Hold a kettlebell by the handle in one hand. Stand on one leg, on the same side that you hold the kettlebell.",
    "Keeping that knee slightly bent, perform a stiff legged deadlift by bending at the hip, extending your free leg behind you for balance.",
    "Continue lowering the kettlebell until you are parallel to the ground, and then return to the upright position."
-  ],
-  "source": "DATASET"
- },
- "5340": {
-  "instructions": "Stand with your feet hip-width apart, holding a kettlebell by the horns with both hands. Press it overhead until your arms are extended, with the bell hanging behind your hands. Brace your abdominals and keep your upper arms vertical and close to your head. This is your starting position. Bend at the elbows to lower the kettlebell behind your head, going as far as your shoulder mobility allows without your elbows flaring outward. Extend your elbows to press the kettlebell back to the starting position, keeping your upper arms still throughout. Keep your ribcage down and avoid arching your lower back as you extend.",
-  "steps": [
-   "Stand with your feet hip-width apart, holding a kettlebell by the horns with both hands. Press it overhead until your arms are extended, with the bell hanging behind your hands.",
-   "Brace your abdominals and keep your upper arms vertical and close to your head. This is your starting position.",
-   "Bend at the elbows to lower the kettlebell behind your head, going as far as your shoulder mobility allows without your elbows flaring outward.",
-   "Extend your elbows to press the kettlebell back to the starting position, keeping your upper arms still throughout.",
-   "Keep your ribcage down and avoid arching your lower back as you extend."
   ],
   "source": "DATASET"
  },
@@ -15833,15 +15727,6 @@
    "Lie on your back on the floor and press a kettlebell to the top position by extending the elbow. Bend the knee on the same side as the kettlebell.",
    "Keeping the kettlebell locked out at all times, pivot to the opposite side and use your non- working arm to assist you in driving forward to the lunge position. Using your free hand, push yourself to a seated position, then progressing to one knee.",
    "While looking up at the kettlebell, slowly stand up. Reverse the motion back to the starting position and repeat."
-  ],
-  "source": "DATASET"
- },
- "5344": {
-  "instructions": "Hold a kickboard out in front of you with both hands and extend your arms while floating face down in the water. Keep your body flat and horizontal. Kick continuously from the hips with relatively straight legs and a loose ankle, moving through the water using leg power alone. Keep your face in the water and lift your head only to breathe. Kickboard sets isolate the legs and are commonly used for cardio conditioning and technique work. A 150 lb person will burn around 250 calories kicking with a board for 30 minutes.",
-  "steps": [
-   "Hold a kickboard out in front of you with both hands and extend your arms while floating face down in the water. Keep your body flat and horizontal.",
-   "Kick continuously from the hips with relatively straight legs and a loose ankle, moving through the water using leg power alone. Keep your face in the water and lift your head only to breathe.",
-   "Kickboard sets isolate the legs and are commonly used for cardio conditioning and technique work. A 150 lb person will burn around 250 calories kicking with a board for 30 minutes."
   ],
   "source": "DATASET"
  },
@@ -16807,30 +16692,12 @@
   ],
   "source": "DATASET"
  },
- "5443": {
-  "instructions": "Seated in a rowing shell, kayak, or canoe, grip the oar or paddle with both hands. Reach forward with your arms extended and knees bent, then drive through your legs as you pull the oar or paddle through the water. Finish the stroke by leaning back slightly and pulling your hands in toward your body, then reverse the motion smoothly to reset for the next stroke. Rowing and paddling sports build back, shoulder, and core strength alongside cardiovascular endurance. A 150 lb person will burn over 400 calories rowing or paddling vigorously for 30 minutes.",
-  "steps": [
-   "Seated in a rowing shell, kayak, or canoe, grip the oar or paddle with both hands. Reach forward with your arms extended and knees bent, then drive through your legs as you pull the oar or paddle through the water.",
-   "Finish the stroke by leaning back slightly and pulling your hands in toward your body, then reverse the motion smoothly to reset for the next stroke.",
-   "Rowing and paddling sports build back, shoulder, and core strength alongside cardiovascular endurance. A 150 lb person will burn over 400 calories rowing or paddling vigorously for 30 minutes."
-  ],
-  "source": "DATASET"
- },
  "5444": {
   "instructions": "To begin, seat yourself on the rower. Make sure that your heels are resting comfortably against the base of the foot pedals and that the straps are secured. Select the program that you wish to use, if applicable. Sit up straight and bend forward at the hips. There are three phases of movement when using a rower. The first phase is when you come forward on the rower. Your knees are bent and against your chest. Your upper body is leaning slightly forward while still maintaining good posture. Next, push against the foot pedals and extend your legs while bringing your hands to your upper abdominal area, squeezing your shoulders back as you do so. To avoid straining your back, use primarily your leg and hip muscles. The recovery phase simply involves straightening your arms, bending the knees, and bringing your body forward again as you transition back into the first phase.",
   "steps": [
    "To begin, seat yourself on the rower. Make sure that your heels are resting comfortably against the base of the foot pedals and that the straps are secured. Select the program that you wish to use, if applicable. Sit up straight and bend forward at the hips.",
    "There are three phases of movement when using a rower. The first phase is when you come forward on the rower. Your knees are bent and against your chest. Your upper body is leaning slightly forward while still maintaining good posture. Next, push against the foot pedals and extend your legs while bringing your hands to your upper abdominal area, squeezing your shoulders back as you do so. To avoid straining your back, use primarily your leg and hip muscles.",
    "The recovery phase simply involves straightening your arms, bending the knees, and bringing your body forward again as you transition back into the first phase."
-  ],
-  "source": "DATASET"
- },
- "5445": {
-  "instructions": "Load a rucksack or weighted vest with a manageable weight, typically 10 to 30% of body weight, and fit it snugly against your back to minimize shifting. Walk at a brisk pace with good posture, keeping the load centered and your core braced. Use trekking poles or adjust your stride on uneven or inclined terrain. Rucking adds resistance to ordinary walking, building leg and back strength alongside cardiovascular fitness. A 150 lb person carrying a 30 lb pack can burn over 400 calories rucking for 30 minutes.",
-  "steps": [
-   "Load a rucksack or weighted vest with a manageable weight, typically 10 to 30% of body weight, and fit it snugly against your back to minimize shifting.",
-   "Walk at a brisk pace with good posture, keeping the load centered and your core braced. Use trekking poles or adjust your stride on uneven or inclined terrain.",
-   "Rucking adds resistance to ordinary walking, building leg and back strength alongside cardiovascular fitness. A 150 lb person carrying a 30 lb pack can burn over 400 calories rucking for 30 minutes."
   ],
   "source": "DATASET"
  },
@@ -16960,15 +16827,6 @@
   ],
   "source": "DATASET"
  },
- "5459": {
-  "instructions": "Stand in a boxing stance with your hands guarding your face and knees slightly bent. Throw combinations of punches into the open air, such as jabs, crosses, hooks, and uppercuts. Incorporate head movement and footwork between combinations, pivoting and stepping as if evading and closing distance on an imaginary opponent. Shadow boxing builds punching technique, coordination, and cardiovascular endurance without any equipment. A 150 lb person will burn around 300 calories shadow boxing for 30 minutes.",
-  "steps": [
-   "Stand in a boxing stance with your hands guarding your face and knees slightly bent. Throw combinations of punches into the open air, such as jabs, crosses, hooks, and uppercuts.",
-   "Incorporate head movement and footwork between combinations, pivoting and stepping as if evading and closing distance on an imaginary opponent.",
-   "Shadow boxing builds punching technique, coordination, and cardiovascular endurance without any equipment. A 150 lb person will burn around 300 calories shadow boxing for 30 minutes."
-  ],
-  "source": "DATASET"
- },
  "5460": {
   "instructions": "Attach a single handle to a low cable. After selecting the correct weight, stand a couple feet back with a wide-split stance. Your arm should be extended and your shoulder forward. This will be your starting position. Perform the movement by retracting the shoulder and flexing the elbow. As you pull, supinate the wrist, turning the palm upward as you go. After a brief pause, return to the starting position.",
   "steps": [
@@ -16998,15 +16856,6 @@
   "instructions": "Reach your left arm across your body and hold it straight.",
   "steps": [
    "Reach your left arm across your body and hold it straight."
-  ],
-  "source": "DATASET"
- },
- "5464": {
-  "instructions": "Set two markers a fixed distance apart, commonly 10 to 20 meters. Starting at one marker, sprint to the other, touch the ground or line, and immediately sprint back. Continue for the prescribed number of shuttles or amount of time, decelerating under control at each turn to reduce strain on the joints. Shuttle runs combine sprinting with change-of-direction demands found in many sports. A 150 lb person will burn around 400 calories doing shuttle runs for 30 minutes.",
-  "steps": [
-   "Set two markers a fixed distance apart, commonly 10 to 20 meters. Starting at one marker, sprint to the other, touch the ground or line, and immediately sprint back.",
-   "Continue for the prescribed number of shuttles or amount of time, decelerating under control at each turn to reduce strain on the joints.",
-   "Shuttle runs combine sprinting with change-of-direction demands found in many sports. A 150 lb person will burn around 400 calories doing shuttle runs for 30 minutes."
   ],
   "source": "DATASET"
  },
@@ -17455,15 +17304,6 @@
   ],
   "source": "DATASET"
  },
- "5510": {
-  "instructions": "On a track or flat straightaway, start from a staggered stance and accelerate as fast as possible over the chosen distance, typically 40 to 400 meters. Drive your knees high, pump your arms aggressively, and maintain a forward lean during acceleration before transitioning to an upright sprinting posture at top speed. Walk or jog back to the start to recover fully between reps. Sprints build explosive power and are one of the most time-efficient forms of cardio conditioning.",
-  "steps": [
-   "On a track or flat straightaway, start from a staggered stance and accelerate as fast as possible over the chosen distance, typically 40 to 400 meters.",
-   "Drive your knees high, pump your arms aggressively, and maintain a forward lean during acceleration before transitioning to an upright sprinting posture at top speed.",
-   "Walk or jog back to the start to recover fully between reps. Sprints build explosive power and are one of the most time-efficient forms of cardio conditioning."
-  ],
-  "source": "DATASET"
- },
  "5511": {
   "instructions": "To set up the chains, begin by looping the leader chain over the sleeves of the bar. The heavy chain should be attached using a snap hook. Adjust the length of the lead chain so that a few links are still on the floor at the top of the movement. Begin by stepping under the bar and placing it across the back of the shoulders. Squeeze your shoulder blades together and rotate your elbows forward, attempting to bend the bar across your shoulders. Remove the bar from the rack, creating a tight arch in your lower back, and step back into position. Place your feet wide for more emphasis on the back, glutes, adductors, and hamstrings. Keep your head facing forward. With your back, shoulders, and core tight, push your knees and butt out and you begin your descent. Sit back with your hips as much as possible. Ideally, your shins should be perpendicular to the ground. Lower bar position necessitates a greater torso lean to keep the bar over the heels. Continue until you break parallel, which is defined as the crease of the hip being in line with the top of the knee. Keeping the weight on your heels and pushing your feet and knees out, drive upward as you lead the movement with your head. Continue upward, maintaining tightness head to toe, until you have returned to the starting position.",
   "steps": [
@@ -17685,42 +17525,6 @@
   ],
   "source": "DATASET"
  },
- "5533": {
-  "instructions": "Float on your back with your body horizontal and ears in the water. Alternate arms in a continuous windmill motion, with one arm pulling underwater while the other recovers above the water. Kick continuously from the hips with relatively straight legs to maintain balance and propulsion. Keep your hips near the surface and your head still, using peripheral vision to stay on course. Backstroke works the back and shoulders while keeping the airway clear for breathing. A 150 lb person will burn about 350 calories swimming backstroke at a moderate pace for 30 minutes.",
-  "steps": [
-   "Float on your back with your body horizontal and ears in the water. Alternate arms in a continuous windmill motion, with one arm pulling underwater while the other recovers above the water.",
-   "Kick continuously from the hips with relatively straight legs to maintain balance and propulsion. Keep your hips near the surface and your head still, using peripheral vision to stay on course.",
-   "Backstroke works the back and shoulders while keeping the airway clear for breathing. A 150 lb person will burn about 350 calories swimming backstroke at a moderate pace for 30 minutes."
-  ],
-  "source": "DATASET"
- },
- "5534": {
-  "instructions": "Begin face down in the water with arms extended in front of you. Sweep both arms out and back in a circular motion while simultaneously drawing your knees up toward your chest. Snap your legs out and together in a whip-like kick as your arms glide forward again, then breathe as your head rises above the water during the arm pull. Glide briefly before repeating the cycle. Breaststroke is a slower but less exhausting stroke than freestyle. A 150 lb person will burn about 350 calories swimming breaststroke at a moderate pace for 30 minutes.",
-  "steps": [
-   "Begin face down in the water with arms extended in front of you. Sweep both arms out and back in a circular motion while simultaneously drawing your knees up toward your chest.",
-   "Snap your legs out and together in a whip-like kick as your arms glide forward again, then breathe as your head rises above the water during the arm pull. Glide briefly before repeating the cycle.",
-   "Breaststroke is a slower but less exhausting stroke than freestyle. A 150 lb person will burn about 350 calories swimming breaststroke at a moderate pace for 30 minutes."
-  ],
-  "source": "DATASET"
- },
- "5535": {
-  "instructions": "Begin face down with both arms extended forward. Sweep both arms out and back together in a simultaneous pulling motion while your hips rise and fall in a dolphin-like undulation. Kick both legs together in a single whip-like motion, timing two kicks per arm cycle. Lift your head and chest to breathe as your arms recover forward over the water. Butterfly is the most demanding swimming stroke, requiring significant upper body and core strength. A 150 lb person will burn over 450 calories swimming butterfly for 30 minutes.",
-  "steps": [
-   "Begin face down with both arms extended forward. Sweep both arms out and back together in a simultaneous pulling motion while your hips rise and fall in a dolphin-like undulation.",
-   "Kick both legs together in a single whip-like motion, timing two kicks per arm cycle. Lift your head and chest to breathe as your arms recover forward over the water.",
-   "Butterfly is the most demanding swimming stroke, requiring significant upper body and core strength. A 150 lb person will burn over 450 calories swimming butterfly for 30 minutes."
-  ],
-  "source": "DATASET"
- },
- "5536": {
-  "instructions": "Push off from the wall or shore into a horizontal position, face down in the water. Extend one arm forward while the other pulls back through the water in a continuous windmill motion, rotating your torso with each stroke. Kick continuously from the hips with relatively straight legs, and turn your head to the side to breathe every two or three strokes. Keep your body long and streamlined to minimize drag. Freestyle is the fastest and most efficient swimming stroke. A 150 lb person will burn around 400 calories swimming freestyle at a moderate pace for 30 minutes.",
-  "steps": [
-   "Push off from the wall or shore into a horizontal position, face down in the water. Extend one arm forward while the other pulls back through the water in a continuous windmill motion, rotating your torso with each stroke.",
-   "Kick continuously from the hips with relatively straight legs, and turn your head to the side to breathe every two or three strokes. Keep your body long and streamlined to minimize drag.",
-   "Freestyle is the fastest and most efficient swimming stroke. A 150 lb person will burn around 400 calories swimming freestyle at a moderate pace for 30 minutes."
-  ],
-  "source": "DATASET"
- },
  "5537": {
   "instructions": "Begin in a seated, upright position. Start by extending your legs in front of you in a V. With your hands on the floor, lean forward as far as possible. Hold for 10 to 20 seconds.",
   "steps": [
@@ -17808,15 +17612,6 @@
    "Swing the dumbbell between your legs, flexing at the hips and bending the knees slightly.",
    "Powerfully reverse the motion by extending at the hips, knees, and ankles to propel yourself upward, swinging the dumbbell over your head.",
    "As you land, absorb the impact through your legs and draw the dumbbell to your torso before the next repetition."
-  ],
-  "source": "DATASET"
- },
- "5547": {
-  "instructions": "Choose a route on pavement, a path, or a trail. Walk at a brisk pace with an upright posture, swinging your arms naturally and taking comfortable, even strides. Maintain a pace fast enough to raise your heart rate while still being able to hold a conversation. Vary the terrain or add inclines to increase intensity. A 150 lb person will burn about 150 calories walking briskly outdoors for 30 minutes, with variable terrain adding more challenge than a treadmill.",
-  "steps": [
-   "Choose a route on pavement, a path, or a trail. Walk at a brisk pace with an upright posture, swinging your arms naturally and taking comfortable, even strides.",
-   "Maintain a pace fast enough to raise your heart rate while still being able to hold a conversation. Vary the terrain or add inclines to increase intensity.",
-   "A 150 lb person will burn about 150 calories walking briskly outdoors for 30 minutes, with variable terrain adding more challenge than a treadmill."
   ],
   "source": "DATASET"
  },

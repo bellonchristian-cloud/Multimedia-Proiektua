@@ -170,4 +170,18 @@ interface ExerciseDao {
 
     @Query("DELETE FROM exercise_muscles")
     suspend fun deleteAllMuscles()
+
+    @Query(
+        """
+        DELETE FROM exercises
+        WHERE id IN (
+            '5209', '5211', '5243', '5290', '5316', '5317', '5318', '5334',
+            '5337', '5338', '5340', '5344', '5443', '5445', '5459', '5464',
+            '5510', '5533', '5534', '5535', '5536', '5547'
+        )
+          AND id NOT IN (SELECT exerciseId FROM plan_exercises)
+          AND id NOT IN (SELECT exerciseId FROM session_exercises)
+        """,
+    )
+    suspend fun deleteRetiredNoMediaExercises()
 }

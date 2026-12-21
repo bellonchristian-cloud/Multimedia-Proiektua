@@ -829,6 +829,9 @@ def find_new_items(free_items: list[dict[str, Any]], catalog_exercises: list[dic
         free_id = str(item.get("id", ""))
         if free_id in DUPLICATE_FREE_IDS:
             continue
+        # Irudirik gabeko ariketak ez dira gehitzen (ezin dira animazio bihurtu eta baztertu ziren).
+        if not item.get("images"):
+            continue
         if name_tokens(str(item.get("name", ""))) in existing_tokens:
             continue
         result.append(item)

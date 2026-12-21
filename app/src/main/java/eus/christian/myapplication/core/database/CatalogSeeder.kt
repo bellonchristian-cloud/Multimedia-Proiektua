@@ -129,6 +129,8 @@ class CatalogSeeder @Inject constructor(
                 // `exercises` y violaría las FK RESTRICT de planes/sesiones (o cascadearía PRs).
                 dao.updateAll(exercises)
                 dao.insertMissing(exercises)
+                // Katalogotik kendutako irudirik gabeko ariketak garbitu (plans/sessionetan erabiliak ez badira).
+                dao.deleteRetiredNoMediaExercises()
                 translations.chunked(500).forEach { dao.upsertTranslations(it) }
                 dao.deleteAllMuscles()
                 muscles.chunked(500).forEach { dao.upsertMuscles(it) }
