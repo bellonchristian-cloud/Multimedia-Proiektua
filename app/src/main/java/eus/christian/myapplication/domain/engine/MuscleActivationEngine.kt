@@ -62,6 +62,12 @@ object MuscleActivationEngine {
         parts.map { it to parent }
     }.toMap()
 
+    /**
+     * Grupos que mezclan entradas de grupo completo con una única subparte regional:
+     * una sola subparte representa al grupo y debe repartirse con su patrón anatómico.
+     */
+    private val REGIONAL_PATTERN_GROUPS = setOf("chest", "abs", "quadriceps")
+
     private const val SECONDARY_SCALE = 0.7
     private const val STABILIZER_SCALE = 0.5
 
@@ -466,14 +472,18 @@ object MuscleActivationEngine {
                     val base = baseStimulus(muscle.role, muscle.coefficient) *
                         patternMultiplier(normalizedName, parent, muscle.role)
                     if (base > 0.0) {
-                        // Pectoral: las entradas con una sola región (p. ej. upper-chest en
-                        // press inclinado) representan el pectoral completo; se reparten con
-                        // el mismo patrón anatómico que el grupo coarse `chest` (72/28 en
-                        // inclinado, 22/78 en declinado, 42/58 en aperturas/cruces, etc.).
-                        val chestLeafParts = SUBPART_GROUPS["chest"]
-                            .orEmpty()
-                            .filter { it in byId.keys }
-                        if (parent == "chest" && chestLeafParts.size == 1) {
+                        // Grupos regionales que el catálogo a veces representa con su ID
+                        // grueso y otras con una sola subparte (p. ej. upper-chest en press
+                        // inclinado, lower-abs en elevación de piernas o central-quad como
+                        // estabilizador): si solo aparece una subparte, se reparte con el
+                        // mismo patrón anatómico que el grupo (72/28 en inclinado, 62/38 en
+                        // elevación de piernas, 40/25/35 en cuádriceps, etc.).
+                        val regionalLeafParts = if (parent in REGIONAL_PATTERN_GROUPS) {
+                            SUBPART_GROUPS[parent].orEmpty().filter { it in byId.keys }
+                        } else {
+                            emptyList()
+                        }
+                        if (regionalLeafParts.size == 1) {
                             distribution(normalizedName, parent).forEach { (partId, share) ->
                                 result.add(
                                     MusclePartActivation(

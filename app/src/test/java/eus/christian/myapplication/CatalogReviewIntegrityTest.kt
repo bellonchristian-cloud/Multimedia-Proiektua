@@ -3,6 +3,8 @@ package eus.christian.myapplication
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import eus.christian.myapplication.core.database.CatalogFile
+import eus.christian.myapplication.core.database.entity.ExerciseMuscleEntity
+import eus.christian.myapplication.domain.engine.ExerciseActivationContext
 import eus.christian.myapplication.domain.engine.MuscleActivationEngine
 import eus.christian.myapplication.domain.model.ExerciseRole
 import kotlin.math.roundToInt
@@ -204,6 +206,65 @@ class CatalogReviewIntegrityTest {
         val londonBridge = byId.getValue("0609").translations.getValue("en")
         assertTrue(londonBridge.steps.isNotEmpty())
         assertEquals("MACHINE_ASSISTED", londonBridge.source)
+    }
+
+    @Test
+    fun allExercisesKeepDetailAndEffectiveSetSharesConsistent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val payload = context.assets.open("catalog/catalog.json")
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val catalog = json.decodeFromString(CatalogFile.serializer(), payload)
+        catalog.exercises.forEach { exercise ->
+            val muscles = exercise.muscles.map {
+                ExerciseMuscleEntity(
+                    exerciseId = exercise.id,
+                    muscleId = it.muscleId,
+                    role = ExerciseRole.valueOf(it.role),
+                    coefficient = it.coefficient,
+                )
+            }
+            val activationContext = ExerciseActivationContext(
+                nameOriginal = exercise.nameOriginal,
+                target = exercise.target,
+                muscleGroup = exercise.muscleGroup,
+                equipment = exercise.equipment,
+                category = exercise.category,
+                bodyPart = exercise.bodyPart,
+            )
+            val raw = MuscleActivationEngine.parts(activationContext, muscles)
+            val display = MuscleActivationEngine.displayParts(activationContext, muscles)
+            assertEquals(exercise.id + ": partes distintas en ficha y motor", raw.map { it.muscleId }.toSet(), display.map { it.muscleId }.toSet())
+            val displayById = display.associateBy { it.muscleId }
+            raw.groupBy { it.coarseMuscleId }.forEach { (group, rawGroup) ->
+                val ratios = rawGroup.map { part ->
+                    displayById.getValue(part.muscleId).stimulus / part.stimulus
+                }
+                ratios.forEach { ratio ->
+                    assertEquals(
+                        "${exercise.id}/$group: la ficha y las series efectivas deben usar el mismo reparto",
+                        ratios.first(),
+                        ratio,
+                        0.0001,
+                    )
+                }
+            }
+            val ids = muscles.map { it.muscleId }.toSet()
+            val regional = mapOf(
+                "chest" to listOf("upper-chest", "lower-chest"),
+                "abs" to listOf("upper-abs", "lower-abs"),
+                "quadriceps" to listOf("central-quad", "inner-quad", "outer-quad"),
+            )
+            regional.forEach { (group, parts) ->
+                if (group !in ids && ids.count { it in parts } == 1) {
+                    val missing = parts.filter { it !in raw.map { part -> part.muscleId } }
+                    assertTrue(
+                        "${exercise.id}/$group: una sola subparte debe repartirse como el grupo (${missing.joinToString()})",
+                        missing.isEmpty(),
+                    )
+                }
+            }
+        }
     }
 
     private fun coarseGroup(muscleId: String): String = when (muscleId) {

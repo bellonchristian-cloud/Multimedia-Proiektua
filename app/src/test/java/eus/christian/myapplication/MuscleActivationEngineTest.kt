@@ -353,6 +353,18 @@ class MuscleActivationEngineTest {
         val bothStimulus = stimulus("barbell incline bench press", both)
         assertEquals(1.0, bothStimulus.getValue("upper-chest"), 0.0001)
         assertEquals(0.35, bothStimulus.getValue("lower-chest"), 0.0001)
+
+        val absLeaf = listOf(muscle("lower-abs", ExerciseRole.PRIMARY, 0.9))
+        val hangingLegRaise = stimulus("hanging leg raise", absLeaf)
+        assertEquals(0.9 * 0.38, hangingLegRaise.getValue("upper-abs"), 0.0001)
+        assertEquals(0.9 * 0.62, hangingLegRaise.getValue("lower-abs"), 0.0001)
+        assertEquals(0.9, hangingLegRaise.values.sum(), 0.0001)
+
+        val quadLeaf = listOf(muscle("central-quad", ExerciseRole.SECONDARY, 0.45))
+        val balanceBoard = stimulus("balance board", quadLeaf)
+        assertEquals(3, balanceBoard.size)
+        assertEquals(0.45 * 0.7, balanceBoard.values.sum(), 0.0001)
+        assertEquals(0.45 * 0.7 * 0.40, balanceBoard.getValue("central-quad"), 0.0001)
     }
 
     @Test
