@@ -732,14 +732,37 @@ def assignment_name(item: dict[str, Any]) -> str:
 
 # ------------------------------------------------------------------- media
 
-def decode_resized(path: Path, size: int) -> np.ndarray:
+def probe_dimensions(path: Path) -> tuple[int, int]:
+    info = subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path),
+    ], text=True).strip()
+    width, height = info.split(",")[:2]
+    return int(width), int(height)
+
+
+def target_dimensions(width: int, height: int, max_side: int = 360) -> tuple[int, int]:
+    """Proporzio originala gordetzen du, alde luzeena 360 px izan arte."""
+    if width >= height:
+        out_w = max_side
+        out_h = max(2, int(round(max_side * height / width / 2)) * 2)
+    else:
+        out_h = max_side
+        out_w = max(2, int(round(max_side * width / height / 2)) * 2)
+    return out_w, out_h
+
+
+def thumbnail_dimensions(width: int, height: int) -> tuple[int, int]:
+    return max(2, int(round(width / 2 / 2)) * 2), max(2, int(round(height / 2 / 2)) * 2)
+
+
+def decode_resized(path: Path, width: int, height: int) -> np.ndarray:
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(path),
-        "-vf", f"scale={size}:{size}:force_original_aspect_ratio=decrease:flags=lanczos,"
-               f"pad={size}:{size}:(ow-iw)/2:(oh-ih)/2:color=white",
+        "-vf", f"scale={width}:{height}:flags=lanczos",
         "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     ])
-    return np.frombuffer(raw, dtype=np.uint8).reshape(size, size, 3)
+    return np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3)
 
 
 def blend_frames(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
@@ -750,17 +773,17 @@ def zoom_frame(image: np.ndarray, factor: float) -> np.ndarray:
     """Escala ligeramente alrededor del centro (para pares de imágenes idénticos)."""
     if abs(factor - 1.0) < 1e-6:
         return image
-    size = image.shape[0]
-    coords = (np.arange(size, dtype=np.float32) - (size - 1) / 2.0) / factor + (size - 1) / 2.0
-    coords = np.clip(coords, 0, size - 1)
-    x0 = np.floor(coords).astype(np.int32)
-    x1 = np.minimum(x0 + 1, size - 1)
-    wx = (coords - x0).astype(np.float32)[None, :, None]
-    y0 = x0[:, None]
-    y1 = x1[:, None]
-    wy = (coords - x0).astype(np.float32)[:, None, None]
-    top = image[y0, x0[None, :], :].astype(np.float32) * (1 - wx) + image[y0, x1[None, :], :].astype(np.float32) * wx
-    bottom = image[y1, x0[None, :], :].astype(np.float32) * (1 - wx) + image[y1, x1[None, :], :].astype(np.float32) * wx
+    height, width = image.shape[:2]
+    y_coords = np.clip((np.arange(height, dtype=np.float32) - (height - 1) / 2.0) / factor + (height - 1) / 2.0, 0, height - 1)
+    x_coords = np.clip((np.arange(width, dtype=np.float32) - (width - 1) / 2.0) / factor + (width - 1) / 2.0, 0, width - 1)
+    x0 = np.floor(x_coords).astype(np.int32)
+    x1 = np.minimum(x0 + 1, width - 1)
+    wx = (x_coords - x0).astype(np.float32)[None, :, None]
+    y0 = np.floor(y_coords).astype(np.int32)
+    y1 = np.minimum(y0 + 1, height - 1)
+    wy = (y_coords - y0).astype(np.float32)[:, None, None]
+    top = image[y0[:, None], x0[None, :], :].astype(np.float32) * (1 - wx) + image[y0[:, None], x1[None, :], :].astype(np.float32) * wx
+    bottom = image[y1[:, None], x0[None, :], :].astype(np.float32) * (1 - wx) + image[y1[:, None], x1[None, :], :].astype(np.float32) * wx
     out = top * (1 - wy) + bottom * wy
     return np.clip(out, 0, 255).astype(np.uint8)
 
@@ -772,8 +795,10 @@ def convert_media(job: tuple[str, str, str, str]) -> tuple[str, str, int, int]:
         src1 = Path(src1_str)
         webp = Path(webp_str)
         jpg = Path(jpg_str)
-        a = decode_resized(src0, 360)
-        b = decode_resized(src1, 360)
+        src_width, src_height = probe_dimensions(src0)
+        out_w, out_h = target_dimensions(src_width, src_height)
+        a = decode_resized(src0, out_w, out_h)
+        b = decode_resized(src1, out_w, out_h)
         if np.array_equal(a, b):
             # Brachialis-SMR, seated floor hamstring eta the straddle: bi JPGak berdinak dira;
             # WebP animatua lortzeko zoom arin eta leun bat eransten dugu.
@@ -790,12 +815,12 @@ def convert_media(job: tuple[str, str, str, str]) -> tuple[str, str, int, int]:
                 blend_frames(b, a, 0.25), blend_frames(b, a, 0.5), blend_frames(b, a, 0.75),
             ]
             durations = [1.0, 0.05, 0.05, 0.05, 1.0, 0.05, 0.05, 0.05]
-        rgba = np.stack([np.dstack([frame, np.full((360, 360), 255, dtype=np.uint8)]) for frame in frames])
+        rgba = np.stack([np.dstack([frame, np.full((out_h, out_w), 255, dtype=np.uint8)]) for frame in frames])
         encode_animation(rgba, durations, webp)
+        thumb_w, thumb_h = thumbnail_dimensions(out_w, out_h)
         subprocess.check_call([
             "ffmpeg", "-y", "-loglevel", "error", "-i", str(src0),
-            "-vf", "scale=180:180:force_original_aspect_ratio=decrease:flags=lanczos,"
-                   "pad=180:180:(ow-iw)/2:(oh-ih)/2:color=white",
+            "-vf", f"scale={thumb_w}:{thumb_h}:flags=lanczos",
             "-frames:v", "1", "-q:v", "2", str(jpg),
         ])
         return webp_str, "ok", webp.stat().st_size, jpg.stat().st_size

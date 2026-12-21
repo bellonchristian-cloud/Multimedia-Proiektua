@@ -14,7 +14,7 @@ Los siguientes recursos incluidos en la app mantienen sus propias licencias y at
 
 - Repositorio: https://github.com/yuhonas/free-exercise-db
 - Datos, instrucciones y metadatos: **Unlicense** (dominio público); el proyecto indica que proceden de una adaptación de `wrkout/exercises.json`.
-- Aporta **330 ejercicios nuevos** (catálogo total: **1.654**; 141 estiramientos y 37 de cardio), todos con animación y miniatura. Sus imágenes (dos JPG por ejercicio, convertidas a WebP animado 360×360 y miniaturas 180×180; se descartaron los 22 ejercicios sin imágenes del origen) provienen de un proyecto upstream y **el propio repositorio advierte de que su titularidad no debe darse por pública**; se incluyen con atribución a `free-exercise-db (yuhonas)` y deben revisarse antes de distribuir la app públicamente. Texto de licencia y aviso en `app/src/main/assets/licenses/FreeExerciseDB-LICENSE.txt` y `FreeExerciseDB-NOTICE.md`.
+- Aporta **330 ejercicios nuevos** (catálogo total: **1.654**; 141 estiramientos y 37 de cardio), todos con animación y miniatura. Sus imágenes (dos JPG por ejercicio, convertidas a WebP animado con la proporción original y hasta 360 px de lado mayor y miniaturas de hasta 180 px; se descartaron los 22 ejercicios sin imágenes del origen) provienen de un proyecto upstream y **el propio repositorio advierte de que su titularidad no debe darse por pública**; se incluyen con atribución a `free-exercise-db (yuhonas)` y deben revisarse antes de distribuir la app públicamente. Texto de licencia y aviso en `app/src/main/assets/licenses/FreeExerciseDB-LICENSE.txt` y `FreeExerciseDB-NOTICE.md`.
 
 ## Mapa muscular
 

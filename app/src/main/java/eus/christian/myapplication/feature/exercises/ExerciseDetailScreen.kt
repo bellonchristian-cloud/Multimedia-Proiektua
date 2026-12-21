@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,6 +108,8 @@ fun ExerciseDetailScreen(
     val displayName = ExerciseNameFormatter.withoutVariant(translation?.name ?: exercise.nameOriginal)
     val originalName = ExerciseNameFormatter.withoutVariant(exercise.nameOriginal)
     val mediaPath = exercise.gifAsset.ifBlank { exercise.imageAsset }
+    var mediaAspect by remember(mediaPath) { mutableFloatStateOf(1f) }
+    val mediaBoxAspect = mediaAspect.coerceIn(1f, 1.95f)
     val categoryLabel = state.categoryLabels[lang] ?: state.categoryLabels["es"].orEmpty()
     val equipmentLabel = state.equipmentLabels[lang] ?: state.equipmentLabels["es"].orEmpty()
     val muscleLabels = state.muscleLabels[lang] ?: state.muscleLabels["es"].orEmpty()
@@ -135,7 +138,7 @@ fun ExerciseDetailScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(mediaBoxAspect)
                 .clip(mediaShape)
                 .background(Color.White)
                 .border(1.dp, colors.border, mediaShape),
@@ -147,6 +150,12 @@ fun ExerciseDetailScreen(
                     contentDescription = displayName,
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.Medium,
+                    onSuccess = { imageState ->
+                        val intrinsic = imageState.painter.intrinsicSize
+                        if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                            mediaAspect = (intrinsic.width / intrinsic.height).coerceAtLeast(1f)
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(8.dp),
