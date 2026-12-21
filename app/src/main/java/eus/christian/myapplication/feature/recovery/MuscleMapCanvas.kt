@@ -6,9 +6,13 @@ import android.graphics.Region
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -23,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -38,6 +43,7 @@ import eus.christian.myapplication.domain.engine.RecoveryEngine
 import eus.christian.myapplication.domain.model.MuscleRecovery
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 private const val FAR_COORD = 10000f
@@ -826,17 +832,59 @@ fun MuscleMapCanvas(
     }
     val highlightFill = colors.ember.copy(alpha = 0.16f)
     val highlightStrokeColor = colors.ember.copy(alpha = 0.95f)
+    val zoomState = remember(asset) { mutableFloatStateOf(MuscleMapTransform.MIN_ZOOM) }
+    val panState = remember(asset) { mutableStateOf(Offset.Zero) }
+    val currentZoom = zoomState.floatValue
+    val currentPan = panState.value
     val interactionModifier = if (interactive) {
-        Modifier.pointerInput(pieces, asset.viewBox) {
+        Modifier.pointerInput(pieces, asset.viewBox, zoomState, panState) {
+            val vb = asset.viewBox
+            val vbWidth = vb.width.toFloat()
+            val vbHeight = vb.height.toFloat()
+            fun fitMetrics(): FloatArray {
+                val baseScale = MuscleMapTransform.fitScale(
+                    viewportWidth = size.width.toFloat(),
+                    viewportHeight = size.height.toFloat(),
+                    viewBoxWidth = vbWidth,
+                    viewBoxHeight = vbHeight,
+                )
+                val contentWidth = vbWidth * baseScale
+                val contentHeight = vbHeight * baseScale
+                return floatArrayOf(
+                    baseScale,
+                    contentWidth,
+                    contentHeight,
+                    (size.width - contentWidth) / 2f,
+                    (size.height - contentHeight) / 2f,
+                )
+            }
             fun hitAt(tap: Offset): MusclePiece? {
-                val vb = asset.viewBox
-                val vbWidth = vb.width.toFloat()
-                val vbHeight = vb.height.toFloat()
-                val scale = min(size.width / vbWidth, size.height / vbHeight)
-                val offsetX = (size.width - vbWidth * scale) / 2f
-                val offsetY = (size.height - vbHeight * scale) / 2f
-                val vx = ((tap.x - offsetX) / scale + vb.originX).toInt()
-                val vy = ((tap.y - offsetY) / scale + vb.originY).toInt()
+                val metrics = fitMetrics()
+                val baseScale = metrics[0]
+                val baseOffsetX = metrics[3]
+                val baseOffsetY = metrics[4]
+                val pan = MuscleMapTransform.clampPan(
+                    pan = panState.value,
+                    zoom = zoomState.floatValue,
+                    viewportWidth = size.width.toFloat(),
+                    viewportHeight = size.height.toFloat(),
+                    contentWidth = metrics[1],
+                    contentHeight = metrics[2],
+                )
+                val viewBoxPoint = MuscleMapTransform.screenToViewBox(
+                    screenPoint = tap,
+                    zoom = zoomState.floatValue,
+                    pan = pan,
+                    viewportWidth = size.width.toFloat(),
+                    viewportHeight = size.height.toFloat(),
+                    baseScale = baseScale,
+                    baseOffsetX = baseOffsetX,
+                    baseOffsetY = baseOffsetY,
+                    originX = vb.originX,
+                    originY = vb.originY,
+                )
+                val vx = viewBoxPoint.x.toInt()
+                val vy = viewBoxPoint.y.toInt()
                 return pieces.asReversed().firstOrNull { parsed ->
                     parsed.region?.contains(vx, vy) == true
                 }
@@ -846,27 +894,110 @@ fun MuscleMapCanvas(
             var lastTapPreSelected: String? = null
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                val hit = hitAt(up.position) ?: return@awaitEachGesture
-                if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
-                up.consume()
-                val timeout = viewConfiguration.doubleTapTimeoutMillis
-                val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
-                if (samePiece) {
-                    val preSelected = lastTapPreSelected
-                    lastTapSlug = null
-                    lastTapDownTime = 0L
-                    lastTapPreSelected = null
-                    val groupId = RecoveryEngine.groupIdFor(hit.slug)
-                    val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
-                    currentFeedback(UiSound.SELECTION)
-                    currentOnMuscleClick(target)
-                } else {
-                    lastTapSlug = hit.slug
-                    lastTapDownTime = down.uptimeMillis
-                    lastTapPreSelected = currentSelectedId
-                    currentFeedback(UiSound.SELECTION)
-                    currentOnMuscleClick(hit.slug)
+                var transformed = false
+                var canceledTap = false
+                var multiTouch = false
+                var pastTouchSlop = false
+                var accumulatedPan = Offset.Zero
+                var accumulatedZoom = 1f
+                var activePointerCount = 1
+                var upPosition: Offset? = null
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty()) {
+                        upPosition = event.changes.firstOrNull()?.position
+                        break
+                    }
+                    val pressedCount = pressed.size
+                    if (pressedCount > 1) multiTouch = true
+                    if (pressedCount != activePointerCount) {
+                        activePointerCount = pressedCount
+                        accumulatedPan = Offset.Zero
+                        accumulatedZoom = 1f
+                        continue
+                    }
+                    val zoomChange = event.calculateZoom()
+                    val panChange = event.calculatePan()
+                    val centroid = event.calculateCentroid(useCurrent = false)
+                    val metrics = fitMetrics()
+                    val atFitScale = zoomState.floatValue <= MuscleMapTransform.MIN_ZOOM + 0.001f
+                    if (pressedCount == 1 && atFitScale) {
+                        // Sin zoom no hay desplazamiento posible dentro de los límites:
+                        // no consumimos para permitir el scroll vertical de la pantalla.
+                        accumulatedPan += panChange
+                        if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                            canceledTap = true
+                        }
+                    } else if (!pastTouchSlop) {
+                        accumulatedPan += panChange
+                        accumulatedZoom *= zoomChange
+                        val zoomMotion = abs(1f - accumulatedZoom) *
+                            min(size.width.toFloat(), size.height.toFloat())
+                        if (zoomMotion > viewConfiguration.touchSlop ||
+                            accumulatedPan.getDistance() > viewConfiguration.touchSlop
+                        ) {
+                            pastTouchSlop = true
+                            val (newZoom, newPan) = MuscleMapTransform.updateTransform(
+                                zoom = zoomState.floatValue,
+                                pan = panState.value,
+                                zoomChange = accumulatedZoom,
+                                panChange = accumulatedPan,
+                                centroid = centroid,
+                                viewportWidth = size.width.toFloat(),
+                                viewportHeight = size.height.toFloat(),
+                                contentWidth = metrics[1],
+                                contentHeight = metrics[2],
+                            )
+                            zoomState.floatValue = newZoom
+                            panState.value = newPan
+                            transformed = true
+                        }
+                    } else if (zoomChange != 1f || panChange != Offset.Zero) {
+                        val (newZoom, newPan) = MuscleMapTransform.updateTransform(
+                            zoom = zoomState.floatValue,
+                            pan = panState.value,
+                            zoomChange = zoomChange,
+                            panChange = panChange,
+                            centroid = centroid,
+                            viewportWidth = size.width.toFloat(),
+                            viewportHeight = size.height.toFloat(),
+                            contentWidth = metrics[1],
+                            contentHeight = metrics[2],
+                        )
+                        zoomState.floatValue = newZoom
+                        panState.value = newPan
+                        transformed = true
+                    }
+                    if (pastTouchSlop) {
+                        event.changes.forEach { change ->
+                            if (change.position != change.previousPosition) change.consume()
+                        }
+                    }
+                    upPosition = pressed.first().position
+                }
+                if (!transformed && !canceledTap && !multiTouch) {
+                    val up = upPosition ?: return@awaitEachGesture
+                    val hit = hitAt(up) ?: return@awaitEachGesture
+                    if (hit.slug in NON_INTERACTIVE_SLUGS) return@awaitEachGesture
+                    val timeout = viewConfiguration.doubleTapTimeoutMillis
+                    val samePiece = lastTapSlug == hit.slug && down.uptimeMillis - lastTapDownTime <= timeout
+                    if (samePiece) {
+                        val preSelected = lastTapPreSelected
+                        lastTapSlug = null
+                        lastTapDownTime = 0L
+                        lastTapPreSelected = null
+                        val groupId = RecoveryEngine.groupIdFor(hit.slug)
+                        val target = if (groupId != null && preSelected != groupId) groupId else hit.slug
+                        currentFeedback(UiSound.SELECTION)
+                        currentOnMuscleClick(target)
+                    } else {
+                        lastTapSlug = hit.slug
+                        lastTapDownTime = down.uptimeMillis
+                        lastTapPreSelected = currentSelectedId
+                        currentFeedback(UiSound.SELECTION)
+                        currentOnMuscleClick(hit.slug)
+                    }
                 }
             }
         }
@@ -882,44 +1013,67 @@ fun MuscleMapCanvas(
         val vb = asset.viewBox
         val vbWidth = vb.width.toFloat()
         val vbHeight = vb.height.toFloat()
-        val scaleValue = min(size.width / vbWidth, size.height / vbHeight)
-        val offsetX = (size.width - vbWidth * scaleValue) / 2f
-        val offsetY = (size.height - vbHeight * scaleValue) / 2f
-        translate(left = offsetX - vb.originX.toFloat() * scaleValue, top = offsetY - vb.originY.toFloat() * scaleValue) {
-            scale(scaleX = scaleValue, scaleY = scaleValue, pivot = Offset.Zero) {
-                val separatorStroke = Stroke(
-                    width = 1.1.dp.toPx() / scaleValue,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                )
-                val splitStroke = Stroke(
-                    width = 1.7.dp.toPx() / scaleValue,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                )
-                val highlightStroke = Stroke(
-                    width = 1.9.dp.toPx() / scaleValue,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                )
-                coloredPieces.forEach { (parsed, color) ->
-                    drawPath(path = parsed.path, color = color)
-                }
-                // Líneas negras entre músculos y subpartes existentes (incluidas las curvas de división).
-                coloredPieces.forEach { (parsed, _) ->
-                    if (parsed.slug != "hair") {
-                        drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+        val scaleValue = MuscleMapTransform.fitScale(
+            viewportWidth = size.width,
+            viewportHeight = size.height,
+            viewBoxWidth = vbWidth,
+            viewBoxHeight = vbHeight,
+        )
+        val contentWidth = vbWidth * scaleValue
+        val contentHeight = vbHeight * scaleValue
+        val offsetX = (size.width - contentWidth) / 2f
+        val offsetY = (size.height - contentHeight) / 2f
+        val zoom = currentZoom.coerceIn(MuscleMapTransform.MIN_ZOOM, MuscleMapTransform.MAX_ZOOM)
+        val pan = MuscleMapTransform.clampPan(
+            pan = currentPan,
+            zoom = zoom,
+            viewportWidth = size.width,
+            viewportHeight = size.height,
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+        )
+        val viewportCenter = Offset(size.width / 2f, size.height / 2f)
+        val strokeScale = (scaleValue * zoom).coerceAtLeast(0.0001f)
+        withTransform({
+            translate(left = pan.x, top = pan.y)
+            scale(scaleX = zoom, scaleY = zoom, pivot = viewportCenter)
+        }) {
+            translate(left = offsetX - vb.originX.toFloat() * scaleValue, top = offsetY - vb.originY.toFloat() * scaleValue) {
+                scale(scaleX = scaleValue, scaleY = scaleValue, pivot = Offset.Zero) {
+                    val separatorStroke = Stroke(
+                        width = 1.1.dp.toPx() / strokeScale,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    )
+                    val splitStroke = Stroke(
+                        width = 1.7.dp.toPx() / strokeScale,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    )
+                    val highlightStroke = Stroke(
+                        width = 1.9.dp.toPx() / strokeScale,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    )
+                    coloredPieces.forEach { (parsed, color) ->
+                        drawPath(path = parsed.path, color = color)
                     }
-                }
-                // Las curvas de división de pecho, hombro y trapecio van algo más marcadas.
-                splitLines.forEach { split ->
-                    clipPath(split.clipPath) {
-                        drawPath(path = split.path, color = SEPARATOR_COLOR, style = splitStroke)
+                    // Líneas negras entre músculos y subpartes existentes (incluidas las curvas de división).
+                    coloredPieces.forEach { (parsed, _) ->
+                        if (parsed.slug != "hair") {
+                            drawPath(path = parsed.path, color = SEPARATOR_COLOR, style = separatorStroke)
+                        }
                     }
-                }
-                highlightedPieces.forEach { parsed ->
-                    drawPath(path = parsed.path, color = highlightFill)
-                    drawPath(path = parsed.path, color = highlightStrokeColor, style = highlightStroke)
+                    // Las curvas de división de pecho, hombro y trapecio van algo más marcadas.
+                    splitLines.forEach { split ->
+                        clipPath(split.clipPath) {
+                            drawPath(path = split.path, color = SEPARATOR_COLOR, style = splitStroke)
+                        }
+                    }
+                    highlightedPieces.forEach { parsed ->
+                        drawPath(path = parsed.path, color = highlightFill)
+                        drawPath(path = parsed.path, color = highlightStrokeColor, style = highlightStroke)
+                    }
                 }
             }
         }
