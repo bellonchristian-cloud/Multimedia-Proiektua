@@ -6,10 +6,11 @@ import re
 STRETCH_NAME_PATTERN = re.compile(r"\bstretch(?:es|ing)?\b", re.IGNORECASE)
 
 # Ejercicios de estiramiento cuyo nombre original no contiene la palabra "stretch".
-STRETCH_EXTRA_IDS = {"0016", "1494", "2203", "2209"}
+STRETCH_EXTRA_IDS = {"0016", "1355", "1494", "2203", "2209"}
 STRETCH_EXTRA_NAMES = {
     "assisted prone hamstring",
     "butterfly yoga pose",
+    "one arm against wall",
     "roller seated shoulder flexor depresor retractor",
     "roller seated single leg shoulder flexor depresor retractor",
 }

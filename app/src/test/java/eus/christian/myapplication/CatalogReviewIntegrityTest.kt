@@ -55,9 +55,9 @@ class CatalogReviewIntegrityTest {
         assertEquals(1324, catalog.exercises.size)
         assertEquals("IDs duplicados", catalog.exercises.size, catalog.exercises.map { it.id }.toSet().size)
         assertEquals(29, catalog.exercises.count { it.isCardio })
-        assertEquals(60, catalog.exercises.count { it.isStretch })
+        assertEquals(61, catalog.exercises.count { it.isStretch })
         assertTrue("Un ejercicio no puede ser cardio y estiramiento", catalog.exercises.none { it.isCardio && it.isStretch })
-        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 31)
+        assertTrue("catalogVersion debe incluir la revisión", catalog.catalogVersion >= 32)
 
         catalog.exercises.forEach { exercise ->
             setOf("es", "eu", "en").forEach { lang ->
@@ -137,6 +137,7 @@ class CatalogReviewIntegrityTest {
         val byId = catalog.exercises.associateBy { it.id }
         assertTrue(byId.getValue("1512").isStretch)
         assertTrue(byId.getValue("0016").isStretch)
+        assertTrue(byId.getValue("1355").isStretch)
         assertTrue(byId.getValue("1494").isStretch)
         assertTrue(byId.getValue("2203").isStretch)
         assertFalse(byId.getValue("3645").isStretch)
