@@ -70,9 +70,10 @@ private fun assetCacheKey(asset: MuscleBodyAsset): String =
 private val HIDDEN_ON_MAP_SLUGS = setOf("head", "hair")
 
 /**
- * Músculos profundos, ocultos bajo la capa superficial o que solo estabilizan:
- * siguen en la taxonomía, recuperación y listas, pero no se dibujan como piezas
- * inventadas en el mapa corporal superficial.
+ * Músculos profundos, ocultos bajo la capa superficial, estabilizadores o
+ * cuyas piezas superpuestas se reasignan a una fibra superficial existente
+ * (`serratus` a las costillas del oblicuo): siguen en la taxonomía, recuperación
+ * y listas, pero no se dibujan como piezas propias inventadas.
  */
 internal val MAP_HIDDEN_MUSCLE_IDS = setOf(
     "pectoralis-minor",
@@ -88,7 +89,11 @@ internal val MAP_HIDDEN_MUSCLE_IDS = setOf(
     "multifidus",
     "quadratus-lumborum",
     "psoas-major",
+    "serratus",
 )
+
+/** Piezas del asset cuyos blobs superpuestos se reasignan a fibras vecinas existentes. */
+private val REASSIGNED_ASSET_SLUGS = setOf("hip-flexors", "serratus")
 
 /** Piezas que se dibujan pero no se pueden seleccionar (no tienen seguimiento de recuperación). */
 private val NON_INTERACTIVE_SLUGS = setOf("head", "hair", "hands", "feet", "knees", "ankles")
@@ -550,10 +555,11 @@ private fun addQuadricepsSide(
     }
 }
 
-/** Aductores: una pieza ya dibujada o un corte medial para el grácil; el resto queda como aductores. */
+/** Aductores: el grácil es la pieza más alargada; en el frente, la fibra superior del aductor se divide para los flexores de cadera. */
 private fun addAdductorsSide(
     paths: List<String>,
     centerX: Float,
+    isBack: Boolean,
     pieces: MutableList<MusclePiece>,
     splitLines: MutableList<SplitLine>,
 ) {
@@ -563,11 +569,17 @@ private fun addAdductorsSide(
         val gracilis = infos.maxByOrNull { info ->
             info.bounds.height() / max(info.bounds.width(), 1f)
         }
+        val adductorPieces = infos.filter { it !== gracilis }
+        val upperAdductor = if (!isBack) {
+            adductorPieces.minByOrNull { it.bounds.centerY() }
+        } else {
+            null
+        }
         infos.forEach { info ->
-            if (info === gracilis) {
-                pieces.add(piece("gracilis", "gracilis", info.path))
-            } else {
-                pieces.add(piece("adductors", "adductors", info.path))
+            when {
+                info === gracilis -> pieces.add(piece("gracilis", "gracilis", info.path))
+                info === upperAdductor -> addHipFlexorsFromUpperAdductor(info, centerX, pieces, splitLines)
+                else -> pieces.add(piece("adductors", "adductors", info.path))
             }
         }
         return
@@ -585,6 +597,31 @@ private fun addAdductorsSide(
     if (gracilis != null && adductors != null) {
         pieces.add(piece("gracilis", "gracilis", gracilis))
         pieces.add(piece("adductors", "adductors", adductors))
+        splitLines.add(SplitLine(split.cut, info.path))
+    } else {
+        pieces.add(piece("adductors", "adductors", info.path))
+    }
+}
+
+/** Divide la fibra superior del aductor: la parte alta es flexor de cadera y el resto aductor. */
+private fun addHipFlexorsFromUpperAdductor(
+    info: PathInfo,
+    centerX: Float,
+    pieces: MutableList<MusclePiece>,
+    splitLines: MutableList<SplitLine>,
+) {
+    val split = horizontalSplit(
+        bounds = info.bounds,
+        centerX = centerX,
+        outerFraction = 0.44f,
+        innerFraction = 0.40f,
+        bowFraction = 0.02f,
+    )
+    val upper = intersectPath(info.androidPath, split.first)
+    val lower = intersectPath(info.androidPath, split.second)
+    if (upper != null && lower != null) {
+        pieces.add(piece("hip-flexors", "hip-flexors", upper))
+        pieces.add(piece("adductors", "adductors", lower))
         splitLines.add(SplitLine(split.cut, info.path))
     } else {
         pieces.add(piece("adductors", "adductors", info.path))
@@ -781,7 +818,11 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
     val pieces = mutableListOf<MusclePiece>()
     val splitLines = mutableListOf<SplitLine>()
     asset.parts.forEach { part ->
-        if (part.slug in DERIVED_SUBGROUP_SLUGS || part.slug in HIDDEN_ON_MAP_SLUGS) return@forEach
+        if (
+            part.slug in DERIVED_SUBGROUP_SLUGS ||
+            part.slug in HIDDEN_ON_MAP_SLUGS ||
+            part.slug in REASSIGNED_ASSET_SLUGS
+        ) return@forEach
         when (part.slug) {
             "abs" -> {
                 addAbsSide(part.left, pieces)
@@ -840,8 +881,8 @@ private fun buildMap(asset: MuscleBodyAsset): BuiltMuscleMap {
             }
             "adductors" -> {
                 addPlain(part.common, "adductors", pieces)
-                addAdductorsSide(part.left, centerX, pieces, splitLines)
-                addAdductorsSide(part.right, centerX, pieces, splitLines)
+                addAdductorsSide(part.left, centerX, isBack, pieces, splitLines)
+                addAdductorsSide(part.right, centerX, isBack, pieces, splitLines)
             }
             "upper-back" -> {
                 addPlain(part.common, "upper-back", pieces)

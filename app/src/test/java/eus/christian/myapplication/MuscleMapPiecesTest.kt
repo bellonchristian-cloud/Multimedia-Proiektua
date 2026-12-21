@@ -37,7 +37,7 @@ class MuscleMapPiecesTest {
             val missing = expected - drawn
             val hiddenDrawn = drawn intersect MAP_HIDDEN_MUSCLE_IDS
             assertTrue("$gender: músculos superficiales sin pieza dibujada: $missing", missing.isEmpty())
-            assertTrue("$gender: músculos profundos/estabilizadores dibujados: $hiddenDrawn", hiddenDrawn.isEmpty())
+            assertTrue("$gender: músculos ocultos o reasignados dibujados como pieza propia: $hiddenDrawn", hiddenDrawn.isEmpty())
         }
     }
 }
