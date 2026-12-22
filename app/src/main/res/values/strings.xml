@@ -603,6 +603,8 @@
     <string name="recovery_checkin_accurate">Cuadra</string>
     <string name="recovery_checkin_not_accurate">No cuadra</string>
     <string name="recovery_checkin_direction">¿Cómo te sientes?</string>
+    <string name="recovery_checkin_algorithm_notice">El ajuste del algoritmo depende de «No cuadra» y del porcentaje percibido; «Cuadra», el motivo y la nota no lo modifican.</string>
+    <string name="recovery_checkin_reason_informative">Motivo (no altera el algoritmo)</string>
     <string name="recovery_checkin_slider_predicted">Predicción: %1$d %%</string>
     <string name="recovery_checkin_slider_perceived">Percibida: %1$d %%</string>
     <string name="recovery_checkin_slider_description">Porcentaje de recuperación percibida</string>

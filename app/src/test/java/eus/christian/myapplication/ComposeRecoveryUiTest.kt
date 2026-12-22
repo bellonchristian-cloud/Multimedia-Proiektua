@@ -120,10 +120,16 @@ class ComposeRecoveryUiTest {
         composeRule.waitUntilIdle { viewModel.state.value.checkin != null }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Check-in de recuperación").assertExists()
+        composeRule.onNodeWithText(
+            "El ajuste del algoritmo depende de «No cuadra» y del porcentaje percibido; «Cuadra», el motivo y la nota no lo modifican.",
+        ).assertExists()
 
         composeRule.onAllNodesWithText("No cuadra")[0].performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Porcentaje de recuperación percibida").assertExists()
+        composeRule.onAllNodesWithText("Motivo (no altera el algoritmo)")[0]
+            .performScrollTo()
+            .assertExists()
         composeRule.onAllNodesWithText("Estrés")[0].performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Guardar").performClick()

@@ -818,6 +818,12 @@ private fun CheckinEditDialog(
                         onClick = { onAccurate(false) },
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.recovery_checkin_algorithm_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
                 if (!edit.isAccurate) {
                     Spacer(Modifier.height(6.dp))
                     CheckinAdjustmentControls(
@@ -897,6 +903,12 @@ private fun CheckinDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(R.string.recovery_checkin_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.recovery_checkin_algorithm_notice),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
@@ -1107,6 +1119,12 @@ private fun CheckinAdjustmentControls(
                 .semantics { contentDescription = sliderDescription },
         )
         Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.recovery_checkin_reason_informative),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textTertiary,
+        )
+        Spacer(Modifier.height(2.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CheckinReason.entries.forEach { item ->
                 FilterChip(

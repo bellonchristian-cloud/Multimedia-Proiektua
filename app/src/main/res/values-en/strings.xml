@@ -603,6 +603,8 @@
     <string name="recovery_checkin_accurate">Matches</string>
     <string name="recovery_checkin_not_accurate">Does not match</string>
     <string name="recovery_checkin_direction">How do you feel?</string>
+    <string name="recovery_checkin_algorithm_notice">The algorithm adjustment depends on “Does not match” and the perceived percentage; “Matches”, the reason and the note do not change it.</string>
+    <string name="recovery_checkin_reason_informative">Reason (does not change the algorithm)</string>
     <string name="recovery_checkin_slider_predicted">Prediction: %1$d %%</string>
     <string name="recovery_checkin_slider_perceived">Perceived: %1$d %%</string>
     <string name="recovery_checkin_slider_description">Perceived recovery percentage</string>
