@@ -603,8 +603,10 @@
     <string name="recovery_checkin_accurate">Bat dator</string>
     <string name="recovery_checkin_not_accurate">Ez dator bat</string>
     <string name="recovery_checkin_direction">Nola sentitzen zara?</string>
-    <string name="recovery_checkin_algorithm_notice">Algoritmoaren doikuntza «Ez dator bat» eta hautemandako ehunekoaren mende dago; «Bat dator», arrazoia eta oharra ez dute hura aldatzen.</string>
-    <string name="recovery_checkin_reason_informative">Arrazoia (ez du algoritmoa aldatzen)</string>
+    <string name="recovery_checkin_algorithm_notice">«Bat dator» aukerak ez du algoritmoa aldatzen; «Ez dator bat» motiborik gabeak ehunekoarekin berriz kalibratzen du, eta motiboarekin, aldea azalduta geratzen da berriz kalibratu gabe.</string>
+    <string name="recovery_checkin_reason_informative">Arrazoia (aukeratzen baduzu, algoritmoa ez da aldatzen)</string>
+    <string name="recovery_checkin_reason_explains">Motiboarekin: aldea azaltzen du; algoritmoa ez da aldatzen eta ehuneko hori bakarrik gordetzen da.</string>
+    <string name="recovery_checkin_reason_calibrates">Motiborik gabe: hautemandako ehunekoak muskuluaren algoritmoa berriz kalibratzen du.</string>
     <string name="recovery_checkin_slider_predicted">Aurreikuspena: %1$d %%</string>
     <string name="recovery_checkin_slider_perceived">Sumatuta: %1$d %%</string>
     <string name="recovery_checkin_slider_description">Sumatutako berreskurapen-ehunekoa</string>

@@ -1134,6 +1134,18 @@ private fun CheckinAdjustmentControls(
                 )
             }
         }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(
+                if (reason == CheckinReason.NO_REASON) {
+                    R.string.recovery_checkin_reason_calibrates
+                } else {
+                    R.string.recovery_checkin_reason_explains
+                },
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary,
+        )
         Spacer(Modifier.height(4.dp))
         OutlinedTextField(
             value = note,

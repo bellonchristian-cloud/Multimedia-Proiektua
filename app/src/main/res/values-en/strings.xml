@@ -603,8 +603,10 @@
     <string name="recovery_checkin_accurate">Matches</string>
     <string name="recovery_checkin_not_accurate">Does not match</string>
     <string name="recovery_checkin_direction">How do you feel?</string>
-    <string name="recovery_checkin_algorithm_notice">The algorithm adjustment depends on “Does not match” and the perceived percentage; “Matches”, the reason and the note do not change it.</string>
-    <string name="recovery_checkin_reason_informative">Reason (does not change the algorithm)</string>
+    <string name="recovery_checkin_algorithm_notice">“Matches” does not change the algorithm; “Does not match” without a reason recalibrates it with the percentage, and with a reason the difference is explained without recalibrating.</string>
+    <string name="recovery_checkin_reason_informative">Reason (choosing one leaves the algorithm unchanged)</string>
+    <string name="recovery_checkin_reason_explains">With a reason: it explains the difference; the algorithm does not change and only this percentage is saved.</string>
+    <string name="recovery_checkin_reason_calibrates">No reason: the perceived percentage recalibrates the algorithm for the muscle.</string>
     <string name="recovery_checkin_slider_predicted">Prediction: %1$d %%</string>
     <string name="recovery_checkin_slider_perceived">Perceived: %1$d %%</string>
     <string name="recovery_checkin_slider_description">Perceived recovery percentage</string>

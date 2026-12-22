@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -183,6 +184,9 @@ class RecoveryFlowTest {
         val context = database.recoveryDao().getContext(today)
         assertNotNull(context)
         assertEquals(false, context!!.sleepAdequate)
+        // Con motivo explicado no se recalibra el algoritmo; solo se guarda el porcentaje del momento.
+        assertNull(database.recoveryDao().getCalibration("biceps"))
+        assertTrue(database.recoveryDao().getCalibrationEvents("biceps").isEmpty())
 
         repository.submitCheckin(
             muscleId = "abs",
@@ -244,6 +248,18 @@ class RecoveryFlowTest {
         assertEquals(60.0, adjusted.perceivedRecovery!!, 0.001)
         assertEquals(CheckinReason.SLEEP, adjusted.reasonCode)
         assertEquals("dormido", adjusted.note)
+        assertNull(database.recoveryDao().getCalibration("chest"))
+
+        repository.updateCheckin(
+            checkinId = checkin.id,
+            isAccurate = false,
+            perceivedRecovery = 60.0,
+            reason = CheckinReason.NO_REASON,
+            note = "sin motivo",
+            now = now.plusSeconds(150),
+        )
+        val calibrated = database.recoveryDao().getCheckinById(checkin.id)!!
+        assertEquals(CheckinReason.NO_REASON, calibrated.reasonCode)
         val calibration = database.recoveryDao().getCalibration("chest")
         assertNotNull(calibration)
         assertEquals(72.0 * 1.05, calibration!!.halfLifeHours, 0.001)

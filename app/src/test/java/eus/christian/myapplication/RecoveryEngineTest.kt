@@ -334,6 +334,12 @@ class RecoveryEngineTest {
         assertEquals(-1, CheckinEngine.errorDirection(50.0, 80.0))
         assertEquals(0, CheckinEngine.errorDirection(80.0, 79.5))
 
+        assertTrue(CheckinEngine.shouldCalibrate(isAccurate = false, reason = CheckinReason.NO_REASON))
+        assertTrue(CheckinEngine.shouldCalibrate(isAccurate = false, reason = null))
+        assertFalse(CheckinEngine.shouldCalibrate(isAccurate = true, reason = null))
+        assertFalse(CheckinEngine.shouldCalibrate(isAccurate = false, reason = CheckinReason.SLEEP))
+        assertFalse(CheckinEngine.shouldCalibrate(isAccurate = false, reason = CheckinReason.STRESS))
+
         val bounded = CheckinEngine.directCalibration(150.0, 1.6, 10.0, 100.0)
         assertEquals(120.0, bounded.halfLifeAfter, 0.0001)
         assertEquals(1.5, bounded.stimulusScaleAfter, 0.0001)

@@ -120,18 +120,22 @@ class ComposeRecoveryUiTest {
         composeRule.waitUntilIdle { viewModel.state.value.checkin != null }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Check-in de recuperación").assertExists()
-        composeRule.onNodeWithText(
-            "El ajuste del algoritmo depende de «No cuadra» y del porcentaje percibido; «Cuadra», el motivo y la nota no lo modifican.",
-        ).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.recovery_checkin_algorithm_notice)).assertExists()
 
         composeRule.onAllNodesWithText("No cuadra")[0].performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Porcentaje de recuperación percibida").assertExists()
-        composeRule.onAllNodesWithText("Motivo (no altera el algoritmo)")[0]
+        composeRule.onAllNodesWithText(context.getString(R.string.recovery_checkin_reason_informative))[0]
+            .performScrollTo()
+            .assertExists()
+        composeRule.onAllNodesWithText(context.getString(R.string.recovery_checkin_reason_calibrates))[0]
             .performScrollTo()
             .assertExists()
         composeRule.onAllNodesWithText("Estrés")[0].performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(context.getString(R.string.recovery_checkin_reason_explains))[0]
+            .performScrollTo()
+            .assertExists()
         composeRule.onNodeWithText("Guardar").performClick()
         composeRule.waitUntilIdle { viewModel.state.value.checkin == null }
         composeRule.waitForIdle()
@@ -150,6 +154,7 @@ class ComposeRecoveryUiTest {
         assertTrue(checkins.filter { it.muscleId !in chestIds }.all { it.isAccurate })
         assertTrue(chestIds.all { id -> checkins.first { it.muscleId == id }.reasonCode?.name == "STRESS" })
         assertEquals(true, viewModel.state.value.overview!!.checkedToday.containsAll(chestIds))
+        assertEquals(null, database.recoveryDao().getCalibration("chest"))
 
         composeRule.onNodeWithText("Historial de check-ins")
             .performScrollTo()

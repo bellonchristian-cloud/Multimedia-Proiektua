@@ -249,7 +249,7 @@ class RecoveryRepositoryImpl @Inject constructor(
         var hasAdjustment = false
         var previousDirection = 0
         checkins.forEach { checkin ->
-            if (!checkin.isAccurate) {
+            if (CheckinEngine.shouldCalibrate(checkin.isAccurate, checkin.reasonCode)) {
                 val perceived = checkin.perceivedRecovery ?: return@forEach
                 val direction = CheckinEngine.errorDirection(checkin.predictedRecovery, perceived)
                 val update = CheckinEngine.directCalibration(
@@ -342,9 +342,10 @@ class RecoveryRepositoryImpl @Inject constructor(
                     stimulusScaleAfter = currentScale,
                 ),
             )
-        } else if (perceivedRecovery != null) {
+        } else if (perceivedRecovery != null && CheckinEngine.shouldCalibrate(isAccurate, normalizedReason)) {
             // El ajuste se aplica solo a este músculo (y, si viene de grupo, a sus partes),
-            // nunca como contexto global para el resto del cuerpo.
+            // nunca como contexto global para el resto del cuerpo. Si hay motivo contextual,
+            // explica la diferencia y no recalibra: solo se guarda el porcentaje del momento.
             val update = CheckinEngine.directCalibration(
                 currentHalfLife = currentHalfLife,
                 currentStimulusScale = currentScale,
@@ -365,10 +366,7 @@ class RecoveryRepositoryImpl @Inject constructor(
                     ),
                 )
             }
-            val auditNote = listOfNotNull(
-                normalizedReason?.takeIf { it != CheckinReason.NO_REASON }?.name,
-                note?.trim()?.takeIf { it.isNotEmpty() },
-            ).joinToString(" | ").ifEmpty { null }
+            val auditNote = note?.trim()?.takeIf { it.isNotEmpty() }
             recoveryDao.insertCalibrationEvent(
                 CalibrationEventEntity(
                     id = UUID.randomUUID().toString(),

@@ -14,6 +14,10 @@ object CheckinEngine {
     const val REVERSAL_DAMPING = 0.5
     private const val MAX_ERROR = 0.5
 
+    /** Solo un desacuerdo sin motivo recalibra el modelo; un motivo explica la diferencia. */
+    fun shouldCalibrate(isAccurate: Boolean, reason: CheckinReason?): Boolean =
+        !isAccurate && (reason == null || reason == CheckinReason.NO_REASON)
+
     fun errorDirection(predictedRecovery: Double, perceivedRecovery: Double): Int {
         val diff = predictedRecovery - perceivedRecovery
         return when {
@@ -26,7 +30,7 @@ object CheckinEngine {
     /** Última dirección de ajuste con cambio efectivo (ignora aciertos y diferencias mínimas). */
     fun lastErrorDirection(checkins: List<DailyCheckinEntity>): Int =
         checkins.asReversed().asSequence()
-            .filter { !it.isAccurate }
+            .filter { shouldCalibrate(it.isAccurate, it.reasonCode) }
             .mapNotNull { checkin ->
                 val perceived = checkin.perceivedRecovery ?: return@mapNotNull null
                 errorDirection(checkin.predictedRecovery, perceived).takeIf { it != 0 }
