@@ -875,6 +875,7 @@ fun WorkoutScreen(
     if (showFinishConfirm) {
         AlertDialog(
             onDismissRequest = { showFinishConfirm = false },
+            modifier = Modifier.width(280.dp),
             title = { Text(stringResource(R.string.workout_finish_title)) },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -904,18 +905,22 @@ fun WorkoutScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showFinishConfirm = false
-                        viewModel.finishSession(onDone)
-                    },
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.workout_finish))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFinishConfirm = false }) {
-                    Text(stringResource(R.string.common_cancel))
+                    TextButton(onClick = { showFinishConfirm = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            showFinishConfirm = false
+                            viewModel.finishSession(onDone)
+                        },
+                    ) {
+                        Text(stringResource(R.string.workout_finish))
+                    }
                 }
             },
         )
