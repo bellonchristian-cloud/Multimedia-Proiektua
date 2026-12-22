@@ -17,6 +17,7 @@ import eus.christian.myapplication.domain.model.MuscleRecovery
 import eus.christian.myapplication.domain.model.RecoveryOverview
 import eus.christian.myapplication.domain.repository.RecoveryRepository
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,15 +26,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal const val DEFAULT_CHECKIN_STEP = 20.0
+
 internal fun adjustedRecovery(base: Double, direction: CheckinDirection): Double = when (direction) {
-    CheckinDirection.LESS_RECOVERED -> (base - 20.0).coerceIn(0.0, 100.0)
-    CheckinDirection.MORE_RECOVERED -> (base + 20.0).coerceIn(0.0, 100.0)
+    CheckinDirection.LESS_RECOVERED -> (base - DEFAULT_CHECKIN_STEP).coerceIn(0.0, 100.0)
+    CheckinDirection.MORE_RECOVERED -> (base + DEFAULT_CHECKIN_STEP).coerceIn(0.0, 100.0)
 }
 
 data class CheckinEntryState(
     val muscle: MuscleRecovery,
     val adjusted: Boolean = false,
     val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val perceivedPercent: Int? = null,
     val reason: CheckinReason = CheckinReason.NO_REASON,
     val note: String = "",
 ) {
@@ -41,7 +45,8 @@ data class CheckinEntryState(
         get() = if (!adjusted) {
             muscle.recoveryPercent
         } else {
-            adjustedRecovery(muscle.recoveryPercent, direction)
+            perceivedPercent?.toDouble()?.coerceIn(0.0, 100.0)
+                ?: adjustedRecovery(muscle.recoveryPercent, direction)
         }
 
     val isAccurate: Boolean get() = !adjusted
@@ -51,9 +56,14 @@ data class CheckinGroupState(
     val groupId: String,
     val adjusted: Boolean = false,
     val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val perceivedPercent: Int? = null,
     val reason: CheckinReason = CheckinReason.NO_REASON,
     val note: String = "",
 )
+
+internal fun CheckinGroupState.effectivePerceivedPercent(baseAvg: Double): Double =
+    perceivedPercent?.toDouble()?.coerceIn(0.0, 100.0)
+        ?: adjustedRecovery(baseAvg, direction)
 
 data class CheckinDialogState(
     val entries: List<CheckinEntryState> = emptyList(),
@@ -65,9 +75,18 @@ data class CheckinEditState(
     val checkin: DailyCheckinEntity,
     val isAccurate: Boolean,
     val direction: CheckinDirection = CheckinDirection.LESS_RECOVERED,
+    val perceivedPercent: Int? = null,
     val reason: CheckinReason = CheckinReason.NO_REASON,
     val note: String = "",
-)
+) {
+    val perceivedRecovery: Double
+        get() = if (isAccurate) {
+            checkin.predictedRecovery
+        } else {
+            perceivedPercent?.toDouble()?.coerceIn(0.0, 100.0)
+                ?: adjustedRecovery(checkin.predictedRecovery, direction)
+        }
+}
 
 data class RecoveryUiState(
     val loading: Boolean = true,
@@ -212,7 +231,23 @@ class RecoveryViewModel @Inject constructor(
     }
 
     fun setGroupDirection(groupId: String, direction: CheckinDirection) {
-        updateGroup(groupId) { it.copy(direction = direction) }
+        updateGroup(groupId) { it.copy(direction = direction, perceivedPercent = null) }
+    }
+
+    fun setGroupPerceivedPercent(groupId: String, percent: Int) {
+        val dialog = _state.value.checkin ?: return
+        val baseAvg = groupBaseAverage(dialog, groupId)
+        val normalized = percent.coerceIn(0, 100)
+        updateGroup(groupId) { group ->
+            group.copy(
+                perceivedPercent = normalized,
+                direction = if (normalized.toDouble() >= baseAvg) {
+                    CheckinDirection.MORE_RECOVERED
+                } else {
+                    CheckinDirection.LESS_RECOVERED
+                },
+            )
+        }
     }
 
     fun setGroupReason(groupId: String, reason: CheckinReason) {
@@ -245,7 +280,21 @@ class RecoveryViewModel @Inject constructor(
     }
 
     fun setCheckinDirection(muscleId: String, direction: CheckinDirection) {
-        updateEntry(muscleId) { it.copy(direction = direction) }
+        updateEntry(muscleId) { it.copy(direction = direction, perceivedPercent = null) }
+    }
+
+    fun setCheckinPerceivedPercent(muscleId: String, percent: Int) {
+        val normalized = percent.coerceIn(0, 100)
+        updateEntry(muscleId) { entry ->
+            entry.copy(
+                perceivedPercent = normalized,
+                direction = if (normalized.toDouble() >= entry.muscle.recoveryPercent) {
+                    CheckinDirection.MORE_RECOVERED
+                } else {
+                    CheckinDirection.LESS_RECOVERED
+                },
+            )
+        }
     }
 
     fun setCheckinReason(muscleId: String, reason: CheckinReason) {
@@ -269,6 +318,11 @@ class RecoveryViewModel @Inject constructor(
                     checkin = checkin,
                     isAccurate = checkin.isAccurate,
                     direction = direction,
+                    perceivedPercent = if (checkin.isAccurate) {
+                        null
+                    } else {
+                        perceived.roundToInt().coerceIn(0, 100)
+                    },
                     reason = checkin.reasonCode ?: CheckinReason.NO_REASON,
                     note = checkin.note.orEmpty(),
                 ),
@@ -293,7 +347,21 @@ class RecoveryViewModel @Inject constructor(
     }
 
     fun setEditDirection(direction: CheckinDirection) {
-        updateEdit { it.copy(direction = direction) }
+        updateEdit { it.copy(direction = direction, perceivedPercent = null) }
+    }
+
+    fun setEditPerceivedPercent(percent: Int) {
+        val normalized = percent.coerceIn(0, 100)
+        updateEdit { edit ->
+            edit.copy(
+                perceivedPercent = normalized,
+                direction = if (normalized.toDouble() >= edit.checkin.predictedRecovery) {
+                    CheckinDirection.MORE_RECOVERED
+                } else {
+                    CheckinDirection.LESS_RECOVERED
+                },
+            )
+        }
     }
 
     fun setEditReason(reason: CheckinReason) {
@@ -314,7 +382,7 @@ class RecoveryViewModel @Inject constructor(
             val perceived = if (edit.isAccurate) {
                 edit.checkin.predictedRecovery
             } else {
-                adjustedRecovery(edit.checkin.predictedRecovery, edit.direction)
+                edit.perceivedRecovery
             }
             val reason = if (edit.isAccurate) null else edit.reason
             val note = if (edit.isAccurate) null else edit.note
@@ -356,6 +424,11 @@ class RecoveryViewModel @Inject constructor(
         }
     }
 
+    private fun groupBaseAverage(dialog: CheckinDialogState, groupId: String): Double {
+        val entries = dialog.entries.filter { muscleSectionByMuscle[it.muscle.muscleId] == groupId }
+        return if (entries.isEmpty()) 100.0 else entries.sumOf { it.muscle.recoveryPercent } / entries.size
+    }
+
     fun confirmCheckin() {
         val dialog = _state.value.checkin ?: return
         if (_state.value.checkinSaving) return
@@ -364,17 +437,25 @@ class RecoveryViewModel @Inject constructor(
             val now = clock.now()
             val today = clock.today()
             val groupsById = dialog.groups.associateBy { it.groupId }
+            val groupBaseByGroup = dialog.groups.associate { group ->
+                group.groupId to groupBaseAverage(dialog, group.groupId)
+            }
             val submissions = dialog.entries.map { entry ->
-                val group = muscleSectionByMuscle[entry.muscle.muscleId]?.let { groupsById[it] }
+                val groupId = muscleSectionByMuscle[entry.muscle.muscleId]
+                val group = groupId?.let { groupsById[it] }
                 val adjustedByGroup = !entry.adjusted && group?.adjusted == true
                 val adjusted = entry.adjusted || adjustedByGroup
-                val direction = if (entry.adjusted) entry.direction else group?.direction ?: entry.direction
                 val reason = if (entry.adjusted) entry.reason else group?.reason ?: entry.reason
                 val note = if (entry.adjusted) entry.note else group?.note ?: entry.note
-                val perceived = if (adjusted) {
-                    adjustedRecovery(entry.muscle.recoveryPercent, direction)
-                } else {
-                    entry.muscle.recoveryPercent
+                val perceived = when {
+                    !adjusted -> entry.muscle.recoveryPercent
+                    entry.adjusted -> entry.perceivedRecovery
+                    group != null -> {
+                        val baseAvg = groupBaseByGroup.getValue(group.groupId)
+                        val groupDelta = group.effectivePerceivedPercent(baseAvg) - baseAvg
+                        (entry.muscle.recoveryPercent + groupDelta).coerceIn(0.0, 100.0)
+                    }
+                    else -> entry.muscle.recoveryPercent
                 }
                 CheckinSubmission(
                     muscleId = entry.muscle.muscleId,

@@ -32,6 +32,7 @@ import eus.christian.myapplication.core.designsystem.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import eus.christian.myapplication.core.designsystem.components.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -559,10 +562,12 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
                 ?: state.selectedMuscleId?.let { muscleSectionByMuscle[it] },
             onToggleAdjusted = viewModel::setCheckinAdjusted,
             onDirection = viewModel::setCheckinDirection,
+            onPerceivedPercent = viewModel::setCheckinPerceivedPercent,
             onReason = viewModel::setCheckinReason,
             onNote = viewModel::setCheckinNote,
             onToggleGroupAdjusted = viewModel::setGroupAdjusted,
             onGroupDirection = viewModel::setGroupDirection,
+            onGroupPerceivedPercent = viewModel::setGroupPerceivedPercent,
             onGroupReason = viewModel::setGroupReason,
             onGroupNote = viewModel::setGroupNote,
             onConfirm = viewModel::confirmCheckin,
@@ -578,6 +583,7 @@ fun RecoveryScreen(viewModel: RecoveryViewModel = hiltViewModel()) {
             labelFor = { id -> viewModel.muscleLabel(id, lang) },
             onAccurate = viewModel::setEditAccurate,
             onDirection = viewModel::setEditDirection,
+            onPerceivedPercent = viewModel::setEditPerceivedPercent,
             onReason = viewModel::setEditReason,
             onNote = viewModel::setEditNote,
             onConfirm = viewModel::confirmEditCheckin,
@@ -764,6 +770,7 @@ private fun CheckinEditDialog(
     labelFor: (String) -> String,
     onAccurate: (Boolean) -> Unit,
     onDirection: (CheckinDirection) -> Unit,
+    onPerceivedPercent: (Int) -> Unit,
     onReason: (CheckinReason) -> Unit,
     onNote: (String) -> Unit,
     onConfirm: () -> Unit,
@@ -774,7 +781,7 @@ private fun CheckinEditDialog(
     val effective = if (edit.isAccurate) {
         predicted
     } else {
-        adjustedRecovery(edit.checkin.predictedRecovery, edit.direction).roundToInt()
+        edit.perceivedRecovery.roundToInt().coerceIn(0, 100)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -814,10 +821,13 @@ private fun CheckinEditDialog(
                 if (!edit.isAccurate) {
                     Spacer(Modifier.height(6.dp))
                     CheckinAdjustmentControls(
+                        predictedPercent = predicted,
+                        perceivedPercent = effective,
                         direction = edit.direction,
                         reason = edit.reason,
                         note = edit.note,
                         onDirection = onDirection,
+                        onPerceivedPercent = onPerceivedPercent,
                         onReason = onReason,
                         onNote = onNote,
                     )
@@ -846,10 +856,12 @@ private fun CheckinDialog(
     initialExpandedGroup: String?,
     onToggleAdjusted: (String, Boolean) -> Unit,
     onDirection: (String, CheckinDirection) -> Unit,
+    onPerceivedPercent: (String, Int) -> Unit,
     onReason: (String, CheckinReason) -> Unit,
     onNote: (String, String) -> Unit,
     onToggleGroupAdjusted: (String, Boolean) -> Unit,
     onGroupDirection: (String, CheckinDirection) -> Unit,
+    onGroupPerceivedPercent: (String, Int) -> Unit,
     onGroupReason: (String, CheckinReason) -> Unit,
     onGroupNote: (String, String) -> Unit,
     onConfirm: () -> Unit,
@@ -898,11 +910,9 @@ private fun CheckinDialog(
                     } else {
                         groupMuscles.sumOf { it.muscle.recoveryPercent } / groupMuscles.size
                     }
-                    val groupEffectiveAvg = if (groupEntry.adjusted) {
-                        adjustedRecovery(groupBaseAvg, groupEntry.direction)
-                    } else {
-                        groupBaseAvg
-                    }
+                    val groupPerceived = groupEntry.effectivePerceivedPercent(groupBaseAvg)
+                    val groupEffectiveAvg = if (groupEntry.adjusted) groupPerceived else groupBaseAvg
+                    val groupDelta = if (groupEntry.adjusted) groupPerceived - groupBaseAvg else 0.0
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -975,10 +985,13 @@ private fun CheckinDialog(
                             if (groupEntry.adjusted) {
                                 Spacer(Modifier.height(4.dp))
                                 CheckinAdjustmentControls(
+                                    predictedPercent = groupBaseAvg.roundToInt(),
+                                    perceivedPercent = groupPerceived.roundToInt().coerceIn(0, 100),
                                     direction = groupEntry.direction,
                                     reason = groupEntry.reason,
                                     note = groupEntry.note,
                                     onDirection = { onGroupDirection(section.id, it) },
+                                    onPerceivedPercent = { onGroupPerceivedPercent(section.id, it) },
                                     onReason = { onGroupReason(section.id, it) },
                                     onNote = { onGroupNote(section.id, it) },
                                 )
@@ -991,6 +1004,7 @@ private fun CheckinDialog(
                                         entry = entry,
                                         label = labelFor(id),
                                         groupEntry = groupEntry,
+                                        groupDeltaPercent = groupDelta,
                                         expanded = id in expandedParts,
                                         onToggleExpanded = {
                                             expandedParts = if (id in expandedParts) {
@@ -1001,6 +1015,7 @@ private fun CheckinDialog(
                                         },
                                         onToggleAdjusted = { adjusted -> onToggleAdjusted(id, adjusted) },
                                         onDirection = { direction -> onDirection(id, direction) },
+                                        onPerceivedPercent = { percent -> onPerceivedPercent(id, percent) },
                                         onReason = { reason -> onReason(id, reason) },
                                         onNote = { note -> onNote(id, note) },
                                     )
@@ -1051,13 +1066,18 @@ private fun CheckinChoiceChip(
 
 @Composable
 private fun CheckinAdjustmentControls(
+    predictedPercent: Int,
+    perceivedPercent: Int,
     direction: CheckinDirection,
     reason: CheckinReason,
     note: String,
     onDirection: (CheckinDirection) -> Unit,
+    onPerceivedPercent: (Int) -> Unit,
     onReason: (CheckinReason) -> Unit,
     onNote: (String) -> Unit,
 ) {
+    val colors = LocalExtendedColors.current
+    val sliderDescription = stringResource(R.string.recovery_checkin_slider_description)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -1071,6 +1091,21 @@ private fun CheckinAdjustmentControls(
                 label = { Text(stringResource(R.string.recovery_checkin_more_recovered)) },
             )
         }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.recovery_checkin_slider_predicted, predictedPercent) + " · " +
+                stringResource(R.string.recovery_checkin_slider_perceived, perceivedPercent),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary,
+        )
+        Slider(
+            value = perceivedPercent.toFloat().coerceIn(0f, 100f),
+            onValueChange = { onPerceivedPercent(it.roundToInt().coerceIn(0, 100)) },
+            valueRange = 0f..100f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = sliderDescription },
+        )
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CheckinReason.entries.forEach { item ->
@@ -1098,10 +1133,12 @@ private fun CheckinMuscleEntry(
     entry: CheckinEntryState,
     label: String,
     groupEntry: CheckinGroupState,
+    groupDeltaPercent: Double,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     onToggleAdjusted: (Boolean) -> Unit,
     onDirection: (CheckinDirection) -> Unit,
+    onPerceivedPercent: (Int) -> Unit,
     onReason: (CheckinReason) -> Unit,
     onNote: (String) -> Unit,
 ) {
@@ -1109,11 +1146,12 @@ private fun CheckinMuscleEntry(
     val predicted = entry.muscle.recoveryPercent.roundToInt()
     val adjustedByGroup = !entry.adjusted && groupEntry.adjusted
     val effectiveAdjusted = entry.adjusted || adjustedByGroup
-    val effectiveDirection = if (entry.adjusted) entry.direction else groupEntry.direction
-    val perceived = if (effectiveAdjusted) {
-        adjustedRecovery(entry.muscle.recoveryPercent, effectiveDirection).roundToInt()
-    } else {
-        predicted
+    val perceived = when {
+        entry.adjusted -> entry.perceivedRecovery.roundToInt().coerceIn(0, 100)
+        adjustedByGroup -> (entry.muscle.recoveryPercent + groupDeltaPercent)
+            .coerceIn(0.0, 100.0)
+            .roundToInt()
+        else -> predicted
     }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(
@@ -1183,10 +1221,13 @@ private fun CheckinMuscleEntry(
                 if (entry.adjusted) {
                     Spacer(Modifier.height(4.dp))
                     CheckinAdjustmentControls(
+                        predictedPercent = predicted,
+                        perceivedPercent = entry.perceivedRecovery.roundToInt().coerceIn(0, 100),
                         direction = entry.direction,
                         reason = entry.reason,
                         note = entry.note,
                         onDirection = onDirection,
+                        onPerceivedPercent = onPerceivedPercent,
                         onReason = onReason,
                         onNote = onNote,
                     )

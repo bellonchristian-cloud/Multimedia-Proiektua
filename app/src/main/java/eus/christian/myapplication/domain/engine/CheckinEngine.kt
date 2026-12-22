@@ -1,6 +1,7 @@
 package eus.christian.myapplication.domain.engine
 
 import eus.christian.myapplication.core.database.entity.ContextLogEntity
+import eus.christian.myapplication.core.database.entity.DailyCheckinEntity
 import eus.christian.myapplication.domain.model.CalibrationUpdate
 import eus.christian.myapplication.domain.model.ContextUpdateResult
 import eus.christian.myapplication.domain.model.CheckinReason
@@ -9,13 +10,35 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 object CheckinEngine {
-    private const val MIN_ADJUST_DIFF = 10.0
+    const val MIN_ADJUST_DIFF = 1.0
+    const val REVERSAL_DAMPING = 0.5
+    private const val MAX_ERROR = 0.5
+
+    fun errorDirection(predictedRecovery: Double, perceivedRecovery: Double): Int {
+        val diff = predictedRecovery - perceivedRecovery
+        return when {
+            abs(diff) < MIN_ADJUST_DIFF -> 0
+            diff > 0.0 -> 1
+            else -> -1
+        }
+    }
+
+    /** Última dirección de ajuste con cambio efectivo (ignora aciertos y diferencias mínimas). */
+    fun lastErrorDirection(checkins: List<DailyCheckinEntity>): Int =
+        checkins.asReversed().asSequence()
+            .filter { !it.isAccurate }
+            .mapNotNull { checkin ->
+                val perceived = checkin.perceivedRecovery ?: return@mapNotNull null
+                errorDirection(checkin.predictedRecovery, perceived).takeIf { it != 0 }
+            }
+            .firstOrNull() ?: 0
 
     fun directCalibration(
         currentHalfLife: Double,
         currentStimulusScale: Double,
         predictedRecovery: Double,
         perceivedRecovery: Double,
+        previousErrorDirection: Int = 0,
     ): CalibrationUpdate {
         if (abs(predictedRecovery - perceivedRecovery) < MIN_ADJUST_DIFF) {
             return CalibrationUpdate(
@@ -26,7 +49,17 @@ object CheckinEngine {
                 changed = false,
             )
         }
-        val error = ((predictedRecovery - perceivedRecovery) / 100.0).coerceIn(-0.5, 0.5)
+        val rawError = ((predictedRecovery - perceivedRecovery) / 100.0).coerceIn(-MAX_ERROR, MAX_ERROR)
+        val currentDirection = when {
+            rawError > 0.0 -> 1
+            rawError < 0.0 -> -1
+            else -> 0
+        }
+        val previousDirection = previousErrorDirection.coerceIn(-1, 1)
+        val reversal = previousDirection != 0 &&
+            currentDirection != 0 &&
+            currentDirection != previousDirection
+        val error = if (reversal) rawError * REVERSAL_DAMPING else rawError
         val factor = 1.0 + error * 0.25
         val newHalfLife = (currentHalfLife * factor).coerceIn(24.0, 120.0)
         val newStimulusScale = (currentStimulusScale * (1.0 + error * 0.10)).coerceIn(0.6, 1.5)

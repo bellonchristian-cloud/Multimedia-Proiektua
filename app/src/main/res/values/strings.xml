@@ -603,6 +603,9 @@
     <string name="recovery_checkin_accurate">Cuadra</string>
     <string name="recovery_checkin_not_accurate">No cuadra</string>
     <string name="recovery_checkin_direction">¿Cómo te sientes?</string>
+    <string name="recovery_checkin_slider_predicted">Predicción: %1$d %%</string>
+    <string name="recovery_checkin_slider_perceived">Percibida: %1$d %%</string>
+    <string name="recovery_checkin_slider_description">Porcentaje de recuperación percibida</string>
     <string name="recovery_checkin_less_recovered">Menos recuperado</string>
     <string name="recovery_checkin_more_recovered">Más recuperado</string>
     <string name="recovery_checkin_reason">Motivo</string>

@@ -247,18 +247,22 @@ class RecoveryRepositoryImpl @Inject constructor(
         var halfLife = RecoveryEngine.defaultHalfLife(muscleId)
         var stimulusScale = 1.0
         var hasAdjustment = false
+        var previousDirection = 0
         checkins.forEach { checkin ->
             if (!checkin.isAccurate) {
                 val perceived = checkin.perceivedRecovery ?: return@forEach
+                val direction = CheckinEngine.errorDirection(checkin.predictedRecovery, perceived)
                 val update = CheckinEngine.directCalibration(
                     currentHalfLife = halfLife,
                     currentStimulusScale = stimulusScale,
                     predictedRecovery = checkin.predictedRecovery,
                     perceivedRecovery = perceived,
+                    previousErrorDirection = previousDirection,
                 )
                 halfLife = update.halfLifeAfter
                 stimulusScale = update.stimulusScaleAfter
                 if (update.changed) hasAdjustment = true
+                if (direction != 0) previousDirection = direction
             }
         }
         if (hasAdjustment) {
@@ -318,6 +322,9 @@ class RecoveryRepositoryImpl @Inject constructor(
         val calibration = recoveryDao.getCalibration(muscleId)
         val currentHalfLife = calibration?.halfLifeHours ?: RecoveryEngine.defaultHalfLife(muscleId)
         val currentScale = calibration?.stimulusScale ?: 1.0
+        val previousDirection = CheckinEngine.lastErrorDirection(
+            recoveryDao.getCheckinsForMuscle(muscleId).filter { it.id != checkinId },
+        )
 
         if (isAccurate) {
             recoveryDao.insertCalibrationEvent(
@@ -343,6 +350,7 @@ class RecoveryRepositoryImpl @Inject constructor(
                 currentStimulusScale = currentScale,
                 predictedRecovery = predictedRecovery,
                 perceivedRecovery = perceivedRecovery,
+                previousErrorDirection = previousDirection,
             )
             if (update.changed) {
                 recoveryDao.upsertCalibrations(

@@ -123,7 +123,8 @@ class ComposeRecoveryUiTest {
 
         composeRule.onAllNodesWithText("No cuadra")[0].performClick()
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithText("Estrés")[0].performClick()
+        composeRule.onNodeWithContentDescription("Porcentaje de recuperación percibida").assertExists()
+        composeRule.onAllNodesWithText("Estrés")[0].performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Guardar").performClick()
         composeRule.waitUntilIdle { viewModel.state.value.checkin == null }
@@ -151,4 +152,45 @@ class ComposeRecoveryUiTest {
         composeRule.onAllNodesWithText("Editar")[0].assertExists()
         composeRule.onAllNodesWithText("Eliminar")[0].assertExists()
     }
+
+    @Test
+    fun sliderCustomPerceivedPercentageIsSavedForGroup() = runBlocking<Unit> {
+        composeRule.setContent {
+            AppTheme {
+                RecoveryScreen(viewModel = viewModel)
+            }
+        }
+        composeRule.waitUntilIdle {
+            !viewModel.state.value.loading && viewModel.state.value.bodyAsset != null
+        }
+        composeRule.waitForIdle()
+        viewModel.selectMuscle("chest")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Empezar check-in")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntilIdle { viewModel.state.value.checkin != null }
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText("No cuadra")[0].performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Porcentaje de recuperación percibida").assertExists()
+        viewModel.setGroupPerceivedPercent("chest", 37)
+        composeRule.waitForIdle()
+        val group = viewModel.state.value.checkin!!.groups.first { it.groupId == "chest" }
+        assertEquals(37, group.perceivedPercent)
+        viewModel.confirmCheckin()
+        composeRule.waitUntilIdle { viewModel.state.value.checkin == null }
+        composeRule.waitForIdle()
+
+        val chestIds = listOf("chest", "upper-chest", "lower-chest", "pectoralis-minor")
+        val checkins = database.recoveryDao().getCheckinsForDate(today)
+        chestIds.forEach { id ->
+            val checkin = checkins.first { it.muscleId == id }
+            assertFalse(checkin.isAccurate)
+            assertEquals(37.0, checkin.perceivedRecovery!!, 0.001)
+        }
+        assertTrue(checkins.first { it.muscleId == "biceps" }.isAccurate)
+    }
+
 }

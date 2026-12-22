@@ -603,6 +603,9 @@
     <string name="recovery_checkin_accurate">Matches</string>
     <string name="recovery_checkin_not_accurate">Does not match</string>
     <string name="recovery_checkin_direction">How do you feel?</string>
+    <string name="recovery_checkin_slider_predicted">Prediction: %1$d %%</string>
+    <string name="recovery_checkin_slider_perceived">Perceived: %1$d %%</string>
+    <string name="recovery_checkin_slider_description">Perceived recovery percentage</string>
     <string name="recovery_checkin_less_recovered">Less recovered</string>
     <string name="recovery_checkin_more_recovered">More recovered</string>
     <string name="recovery_checkin_reason">Reason</string>

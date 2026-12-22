@@ -302,9 +302,37 @@ class RecoveryEngineTest {
         val decreased = CheckinEngine.directCalibration(48.0, 1.0, predictedRecovery = 60.0, perceivedRecovery = 90.0)
         assertTrue(decreased.halfLifeAfter < decreased.halfLifeBefore)
 
-        val smallDiff = CheckinEngine.directCalibration(48.0, 1.0, 80.0, 75.0)
+        val smallDiff = CheckinEngine.directCalibration(48.0, 1.0, 80.0, 79.5)
         assertFalse(smallDiff.changed)
         assertEquals(48.0, smallDiff.halfLifeAfter, 0.0001)
+
+        val fineDiff = CheckinEngine.directCalibration(48.0, 1.0, 80.0, 75.0)
+        assertTrue(fineDiff.changed)
+        assertEquals(48.0 * (1.0 + 0.05 * 0.25), fineDiff.halfLifeAfter, 0.0001)
+
+        // Un cambio de dirección se amortigua a la mitad para buscar un punto medio.
+        val sameDirection = CheckinEngine.directCalibration(
+            48.0, 1.0, predictedRecovery = 80.0, perceivedRecovery = 50.0,
+            previousErrorDirection = 1,
+        )
+        assertEquals(48.0 * 1.075, sameDirection.halfLifeAfter, 0.0001)
+        val reversal = CheckinEngine.directCalibration(
+            48.0, 1.0, predictedRecovery = 50.0, perceivedRecovery = 80.0,
+            previousErrorDirection = 1,
+        )
+        val fullReverse = CheckinEngine.directCalibration(
+            48.0, 1.0, predictedRecovery = 50.0, perceivedRecovery = 80.0,
+            previousErrorDirection = 0,
+        )
+        assertTrue(reversal.changed)
+        assertTrue(reversal.halfLifeAfter > fullReverse.halfLifeAfter)
+        assertEquals((48.0 + fullReverse.halfLifeAfter) / 2.0, reversal.halfLifeAfter, 0.0001)
+        assertEquals(48.0 * (1.0 - 0.15 * 0.25), reversal.halfLifeAfter, 0.0001)
+        assertEquals(1.0 - 0.15 * 0.10, reversal.stimulusScaleAfter, 0.0001)
+
+        assertEquals(1, CheckinEngine.errorDirection(80.0, 50.0))
+        assertEquals(-1, CheckinEngine.errorDirection(50.0, 80.0))
+        assertEquals(0, CheckinEngine.errorDirection(80.0, 79.5))
 
         val bounded = CheckinEngine.directCalibration(150.0, 1.6, 10.0, 100.0)
         assertEquals(120.0, bounded.halfLifeAfter, 0.0001)

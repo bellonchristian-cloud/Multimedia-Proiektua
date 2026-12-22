@@ -211,20 +211,22 @@ Si se acumulan varios, se multiplican con suelo `0.50`. El multiplicador escala 
 ### 4.5 Check-in diario y adaptación (política híbrida)
 
 1. **Selección**: músculos con recuperación < 90 % o entrenados en las últimas 72 h, ordenados de menor a mayor recuperación, máximo 3 tarjetas por día (más opción de ver todos). Si no hay ninguno, mensaje "todo recuperado" y check-in opcional.
-2. **Pregunta**: se muestra `%` predicho; usuario responde "Cuadra" o "No cuadra". Si no cuadra: motivo (`SLEEP`, `CALORIES`, `OTHER_EFFORT`, `STRESS`, `ILLNESS`, `NO_REASON`) + nota opcional; se registra `DailyCheckin` (único por fecha/músculo).
+2. **Pregunta**: se muestra `%` predicho; usuario responde "Cuadra" o "No cuadra". Si no cuadra: dirección rápida (menos/más recuperado, ±20 por defecto), **deslizador de recuperación percibida 0–100 %** para afinar el porcentaje (en grupos, músculos y edición histórica), motivo (`SLEEP`, `CALORIES`, `OTHER_EFFORT`, `STRESS`, `ILLNESS`, `NO_REASON`) + nota opcional; se registra `DailyCheckin` (único por fecha/músculo).
 3. **Reglas**:
    - **Acierto (por defecto)**: el control de cada grupo/músculo aparece marcado en «Cuadra»; sin cambio de parámetros se guarda el check-in como acierto. Solo si el usuario cambia a «No cuadra» se ajusta la percepción y se piden dirección/motivo/nota.
    - **Motivo contextual**: se guarda `ContextLog` (compartido por día) y se aplica el modificador de 4.4. Si el mismo motivo aparece ≥ 3 veces en 14 días para un músculo, se ajusta su `halfLifeHours` un **3 %** en dirección a la queja (más fatiga → alargar) con límite 24–120 h, y se registra `CalibrationEvent(CHECKIN_CONTEXT_REPEAT)`; como máximo un ajuste de este tipo por músculo cada 7 días.
-   - **Sin motivo (`NO_REASON`)**: corrección directa acotada hacia la recuperación percibida (si el usuario no introduce valor percibido, se estima ±15 % opuesto al sentido del desacuerdo):
+   - **Sin motivo (`NO_REASON`)**: corrección directa acotada hacia la recuperación percibida usando el porcentaje exacto (del deslizador o ±20 por defecto según la dirección):
      ```
      error = clamp((predicha - percibida) / 100, -0.5, 0.5)
+     si la dirección del error invierte la del último ajuste efectivo del músculo:
+         error = error * 0.5             # amortiguación 0,5: busca el punto medio
      factor = 1 + error * 0.25            # paso máximo ±12,5 %
      halfLifeHours = clamp(halfLifeHours * factor, 24, 120)
      stimulusScale = clamp(stimulusScale * (1 + error * 0.10), 0.6, 1.5)
      ```
-     Se registra `CalibrationEvent(CHECKIN_NO_REASON)` con valores antes/después.
-   - Si `|predicha - percibida| < 10` puntos no se aplica ajuste directo.
-4. **Historial y edición**: en Recuperación todos los grupos/músculos son desplegables (con sus subpartes dentro; en el check-in las subpartes también se despliegan de forma anidada) y el historial de check-ins es un desplegable agrupado por día (cada día se despliega con su recuento; el día más reciente se abre al mostrar el historial). Cada check-in del historial se puede **editar** (Cuadra/No cuadra, dirección, motivo y nota) o **eliminar** con confirmación; ambas acciones recalculan la calibración del músculo desde sus check-ins restantes y limpian el evento de calibración asociado.
+     Se registra `CalibrationEvent(CHECKIN_NO_REASON)` con valores antes/después. Si un día el ajuste sube y al siguiente el usuario indica lo contrario, el segundo paso no deshace el primero por igual: se aplica a la mitad, tendiendo al punto medio entre ambos. El recálculo por edición/borrado reproduce la secuencia en orden con la misma amortiguación.
+   - Si `|predicha - percibida| < 1` punto no se aplica ajuste directo.
+4. **Historial y edición**: en Recuperación todos los grupos/músculos son desplegables (con sus subpartes dentro; en el check-in las subpartes también se despliegan de forma anidada) y el historial de check-ins es un desplegable agrupado por día (cada día se despliega con su recuento; el día más reciente se abre al mostrar el historial). Cada check-in del historial se puede **editar** (Cuadra/No cuadra, dirección, porcentaje percibido con deslizador, motivo y nota) o **eliminar** con confirmación; ambas acciones recalculan la calibración del músculo desde sus check-ins restantes (con la amortiguación de inversiones) y limpian el evento de calibración asociado.
 5. **Recordatorio**: notificación local diaria a la hora configurada (por defecto 20:00), permiso `POST_NOTIFICATIONS`; si no hay permiso, banner en Inicio/Recuperación. Fase 2.
 
 ## 5. Doble progresión ajustable

@@ -603,6 +603,9 @@
     <string name="recovery_checkin_accurate">Bat dator</string>
     <string name="recovery_checkin_not_accurate">Ez dator bat</string>
     <string name="recovery_checkin_direction">Nola sentitzen zara?</string>
+    <string name="recovery_checkin_slider_predicted">Aurreikuspena: %1$d %%</string>
+    <string name="recovery_checkin_slider_perceived">Sumatuta: %1$d %%</string>
+    <string name="recovery_checkin_slider_description">Sumatutako berreskurapen-ehunekoa</string>
     <string name="recovery_checkin_less_recovered">Gutxiago berreskuratuta</string>
     <string name="recovery_checkin_more_recovered">Gehiago berreskuratuta</string>
     <string name="recovery_checkin_reason">Arrazoia</string>

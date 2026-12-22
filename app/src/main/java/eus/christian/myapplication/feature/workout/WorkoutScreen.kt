@@ -874,7 +874,24 @@ fun WorkoutScreen(
             onDismissRequest = { showFinishConfirm = false },
             title = { Text(stringResource(R.string.workout_finish_title)) },
             text = {
-                Text(stringResource(R.string.workout_finish_message))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.workout_finish_message))
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = {
+                            showFinishConfirm = false
+                            viewModel.discardSession(onDone)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.workout_finish_without_saving),
+                            color = colors.danger,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -887,21 +904,8 @@ fun WorkoutScreen(
                 }
             },
             dismissButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(
-                        onClick = {
-                            showFinishConfirm = false
-                            viewModel.discardSession(onDone)
-                        },
-                    ) {
-                        Text(
-                            text = stringResource(R.string.workout_finish_without_saving),
-                            color = colors.danger,
-                        )
-                    }
-                    TextButton(onClick = { showFinishConfirm = false }) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
+                TextButton(onClick = { showFinishConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )

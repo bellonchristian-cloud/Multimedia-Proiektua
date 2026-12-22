@@ -133,6 +133,42 @@ class RecoveryFlowTest {
     }
 
     @Test
+    fun reversingCheckinDampensAdjustmentToMidpoint() = runBlocking {
+        repository.submitCheckin(
+            muscleId = "chest",
+            predictedRecovery = 80.0,
+            perceivedRecovery = 50.0,
+            isAccurate = false,
+            reason = CheckinReason.NO_REASON,
+            note = null,
+            today = today,
+            now = now,
+        )
+        val first = database.recoveryDao().getCalibration("chest")!!
+        assertEquals(72.0 * 1.075, first.halfLifeHours, 0.001)
+        assertEquals(1.03, first.stimulusScale, 0.001)
+
+        val nextDay = today.plusDays(1)
+        repository.submitCheckin(
+            muscleId = "chest",
+            predictedRecovery = 50.0,
+            perceivedRecovery = 80.0,
+            isAccurate = false,
+            reason = CheckinReason.NO_REASON,
+            note = null,
+            today = nextDay,
+            now = now.plusSeconds(86_400),
+        )
+        val second = database.recoveryDao().getCalibration("chest")!!
+        val fullReverse = first.halfLifeHours * 0.925
+        val midpoint = (first.halfLifeHours + fullReverse) / 2.0
+        assertEquals(midpoint, second.halfLifeHours, 0.001)
+        assertEquals(first.halfLifeHours * 0.9625, second.halfLifeHours, 0.001)
+        assertEquals(first.stimulusScale * 0.985, second.stimulusScale, 0.001)
+        assertEquals(2, database.recoveryDao().getCalibrationEvents("chest").size)
+    }
+
+    @Test
     fun contextualReasonStoresContextAndAccurateStoresEvent() = runBlocking {
         repository.submitCheckin(
             muscleId = "biceps",
