@@ -1,5 +1,6 @@
 package eus.christian.myapplication.feature.workout
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,12 +41,14 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -876,17 +879,24 @@ fun WorkoutScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.workout_finish_message))
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
                         onClick = {
                             showFinishConfirm = false
                             viewModel.discardSession(onDone)
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, colors.danger),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = colors.danger,
+                        ),
                     ) {
                         Text(
                             text = stringResource(R.string.workout_finish_without_saving),
-                            color = colors.danger,
+                            style = MaterialTheme.typography.labelLarge,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
